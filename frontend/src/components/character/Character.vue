@@ -45,7 +45,7 @@ const getImageUrl = (url) => {
 <template>
     <!-- Card Container -->
     <div
-        class="card bg-base-300 shadow-xl border border-base-200/20 hover:shadow-2xl hover:-translate-y-1 transition-all duration-300 overflow-hidden group aspect-[2/3] w-full relative cursor-pointer">
+        class="card bg-base-300 shadow-xl border border-base-200/20 hover:shadow-2xl hover:-translate-y-1 transition-all duration-300 overflow-hidden group h-[32rem] relative cursor-pointer">
         
         <!-- Full Background Image -->
         <div class="absolute inset-0 w-full h-full z-0">

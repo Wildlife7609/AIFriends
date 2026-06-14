@@ -4,11 +4,8 @@ from web.models.character import Character
 from web.models.user import UserProfile
 from django.contrib.auth.models import User
 from django.db.models import Q
-from rest_framework.permissions import AllowAny
 
 class CharacterGetListView(APIView):
-    permission_classes = [AllowAny]
-    
     def get(self, request):
         try:
             # 1. Handle pagination offset

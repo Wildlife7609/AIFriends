@@ -115,12 +115,12 @@ onMounted(() => {
                 </div>
 
                 <!-- Skeletons while loading initially -->
-                <div v-if="isLoadingCharacters && characterList.length === 0" class="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-9 mt-12 justify-items-center w-full px-9">
-                    <div v-for="i in 4" :key="i" class="skeleton aspect-[2/3] w-full rounded-2xl"></div>
+                <div v-if="isLoadingCharacters && characterList.length === 0" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                    <div v-for="i in 4" :key="i" class="skeleton h-[32rem] w-full rounded-2xl"></div>
                 </div>
 
                 <!-- Characters Grid -->
-                <div v-else-if="characterList.length > 0" class="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-9 mt-12 justify-items-center w-full px-9">
+                <div v-else-if="characterList.length > 0" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
                     <Character 
                         v-for="char in characterList" 
                         :key="char.id" 
