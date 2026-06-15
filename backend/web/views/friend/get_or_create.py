@@ -52,6 +52,7 @@ class FriendGetOrCreateView(APIView):
                         'greeting': character.greeting,
                         'tags': character.tags,
                         'chat_count': character.chat_count,
+                        'is_public': character.is_public,
                     }
                 }
             })

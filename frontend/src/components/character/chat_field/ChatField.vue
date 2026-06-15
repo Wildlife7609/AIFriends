@@ -110,7 +110,7 @@ const formatTime = (dateStr) => {
             <!-- Message history -->
             <template v-for="msg in messages" :key="msg.id">
                 <!-- Character message -->
-                <div class="flex items-end gap-2">
+                <div v-if="msg.output" class="flex items-end gap-2">
                     <div class="avatar shrink-0">
                         <div class="w-12 h-12 rounded-full bg-base-300 overflow-hidden ring-2 ring-white/20">
                             <img v-if="friend.character.photo" :src="friend.character.photo" class="object-cover w-full h-full" />
