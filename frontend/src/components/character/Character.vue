@@ -1,8 +1,8 @@
 <script setup>
-import { computed } from 'vue';
-import { useRouter } from 'vue-router';
-
-const router = useRouter();
+import { computed, ref } from 'vue';
+import api from '@/js/http/api.js';
+import ChatField from './chat_field/ChatField.vue';
+import { useUserStore } from '@/stores/user';
 
 const props = defineProps({
     character: {
@@ -10,6 +10,70 @@ const props = defineProps({
         required: true
     }
 })
+
+const emit = defineEmits(['author-click', 'click']);
+const userStore = useUserStore();
+
+// --- Chat Modal State ---
+const isChatOpen = ref(false)
+const isLoadingFriend = ref(false)
+const friend = ref(null)
+const messages = ref([])
+const isTyping = ref(false)
+
+const openChat = async () => {
+    if (!userStore.isLogin()) return
+    isChatOpen.value = true
+    if (friend.value) return  // already loaded
+
+    isLoadingFriend.value = true
+    try {
+        const res = await api.post('/api/friend/get_or_create/', {
+            character_id: props.character.id
+        })
+        if (res.data.result) {
+            friend.value = res.data.data
+        }
+    } catch (err) {
+        console.error(err)
+    } finally {
+        isLoadingFriend.value = false
+    }
+}
+
+const closeChat = () => {
+    isChatOpen.value = false
+}
+
+const handleSend = async (text) => {
+    if (!friend.value || isTyping.value) return
+    isTyping.value = true
+    // Optimistic: add user message immediately so UI feels instant
+    const tempMsg = {
+        id: Date.now(),
+        user_message: text,
+        output: '',
+        create_time: new Date().toISOString()
+    }
+    messages.value.push(tempMsg)
+
+    try {
+        // TODO: call your AI chat API here
+        // const res = await api.post('/api/friend/chat/', { friend_id: friend.value.friend_id, message: text })
+        // const data = res.data
+        // tempMsg.output = data.output
+        // tempMsg.id = data.id
+
+        // Placeholder response until AI API is wired up
+        await new Promise(r => setTimeout(r, 1200))
+        tempMsg.output = `(AI response to: "${text}") — connect your AI API here!`
+    } catch (err) {
+        console.error(err)
+        tempMsg.output = '[Error getting response]'
+    } finally {
+        isTyping.value = false
+    }
+}
 
 // Determine if the character is "New" (created in the last 3 days)
 const isNew = computed(() => {
@@ -21,10 +85,9 @@ const isNew = computed(() => {
     return diffDays <= 3;
 });
 
-const goToUserSpace = () => {
-    if (props.character.author?.id) {
-        router.push(`/space/${props.character.author.id}`);
-    }
+const goToUserSpace = (event) => {
+    event.stopPropagation();
+    emit('author-click', props.character.author?.id);
 };
 
 // Helper to get array of tags (max 3)
@@ -45,6 +108,7 @@ const getImageUrl = (url) => {
 <template>
     <!-- Card Container -->
     <div
+        @click="openChat"
         class="card bg-base-300 shadow-xl border border-base-200/20 hover:shadow-2xl hover:-translate-y-1 transition-all duration-300 overflow-hidden group h-[32rem] relative cursor-pointer">
         
         <!-- Full Background Image -->
@@ -57,12 +121,17 @@ const getImageUrl = (url) => {
         <!-- Dark Gradient Overlay for Readability -->
         <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-black/10 z-0 pointer-events-none group-hover:from-black/95 transition-colors duration-500"></div>
 
-        <!-- Private Badge (Top Right) -->
-        <div v-if="!character.is_public" class="absolute top-4 right-4 z-20 badge bg-black/40 backdrop-blur-md text-white border-white/10 px-3 py-2 text-xs font-bold tracking-wide rounded-full shadow-sm">
+        <!-- Private Badge (Top Left) -->
+        <div v-if="!character.is_public" class="absolute top-4 left-4 z-20 badge bg-black/40 backdrop-blur-md text-white border-white/10 px-3 py-2 text-xs font-bold tracking-wide rounded-full shadow-sm">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" class="w-3 h-3 mr-1">
               <path fill-rule="evenodd" d="M8 1a3.5 3.5 0 0 0-3.5 3.5V7A1.5 1.5 0 0 0 3 8.5v5A1.5 1.5 0 0 0 4.5 15h7a1.5 1.5 0 0 0 1.5-1.5v-5A1.5 1.5 0 0 0 11.5 7V4.5A3.5 3.5 0 0 0 8 1Zm2 6V4.5a2 2 0 1 0-4 0V7h4Z" clip-rule="evenodd" />
             </svg>
             Private
+        </div>
+
+        <!-- Actions (Top Right) -->
+        <div v-if="$slots.actions" class="absolute top-4 right-4 z-20 flex gap-2">
+            <slot name="actions"></slot>
         </div>
 
         <!-- Card Content (Pushed to bottom) -->
@@ -130,11 +199,57 @@ const getImageUrl = (url) => {
                     <span class="text-xs">{{ character.chat_count || 0 }}</span>
                 </div>
             </div>
-            
         </div>
-    </div>
+
+        <!-- Chat Modal: inside card div but Teleport moves it to <body> -->
+        <Teleport to="body">
+        <Transition name="chat-modal">
+            <div v-if="isChatOpen"
+                class="fixed inset-0 z-[9999] flex items-center justify-center p-4"
+                @click.self="closeChat">
+                <!-- Backdrop -->
+                <div class="absolute inset-0 bg-black/60 backdrop-blur-sm"></div>
+
+                <!-- Modal panel -->
+                <div class="relative z-10 w-full max-w-lg h-[85vh] rounded-3xl overflow-hidden shadow-2xl flex flex-col border border-white/10">
+                    <!-- Close button -->
+                    <button @click="closeChat"
+                        class="absolute top-4 right-4 z-50 btn btn-circle btn-sm bg-base-100/80 backdrop-blur-sm border-base-300 hover:bg-error hover:text-error-content hover:border-error transition-colors shadow-md">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+
+                    <!-- Loading state -->
+                    <div v-if="isLoadingFriend" class="flex-1 flex flex-col items-center justify-center gap-4">
+                        <span class="loading loading-spinner loading-lg text-primary"></span>
+                        <p class="text-base-content/50 text-sm">Opening chat...</p>
+                    </div>
+
+                    <!-- ChatField -->
+                    <ChatField
+                        v-else-if="friend"
+                        :friend="friend"
+                        :messages="messages"
+                        :isTyping="isTyping"
+                        @send="handleSend"
+                        class="flex-1 min-h-0"
+                    />
+                </div>
+            </div>
+        </Transition>
+        </Teleport>
+    </div>  <!-- end card -->
 </template>
 
 <style scoped>
-/* Any custom tweaks go here */
+.chat-modal-enter-active,
+.chat-modal-leave-active {
+    transition: opacity 0.25s ease, transform 0.25s ease;
+}
+.chat-modal-enter-from,
+.chat-modal-leave-to {
+    opacity: 0;
+    transform: scale(0.95);
+}
 </style>

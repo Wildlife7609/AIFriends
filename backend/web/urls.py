@@ -12,8 +12,18 @@ from web.views.create.character.update import CharacterUpdateView
 from web.views.create.character.get_single import CharacterGetSingleView
 from web.views.create.character.get_list import CharacterGetListView
 from web.views.create.character.remove import CharacterRemoveView
+from web.views.homepage.index import HomepageIndexView
+from web.views.friend.get_list import FriendGetListView
+from web.views.friend.get_or_create import FriendGetOrCreateView
+from web.views.friend.remove import FriendRemoveView
 
 urlpatterns = [
+    path('api/homepage/index/', HomepageIndexView.as_view(), name='homepage_index'),
+
+    # Friend
+    path('api/friend/get_list/', FriendGetListView.as_view(), name='friend_get_list'),
+    path('api/friend/get_or_create/', FriendGetOrCreateView.as_view(), name='friend_get_or_create'),
+    path('api/friend/remove/', FriendRemoveView.as_view(), name='friend_remove'),
     path('api/user/account/login/', LoginView.as_view(), name='user_account_login'),
     path('api/user/account/register/', RegisterView.as_view(), name='user_account_register'),
     path('api/user/account/logout/', LogoutView.as_view(), name='user_account_logout'),

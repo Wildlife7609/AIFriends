@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onBeforeUnmount, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
+import { useUserStore } from '@/stores/user'
 import api from '@/js/http/api.js'
 
 import Photo from '@/components/photo/Photo.vue'
@@ -14,6 +15,7 @@ import VoiceId from './components/VoiceId.vue'
 import IsPublic from './components/IsPublic.vue'
 
 const router = useRouter()
+const userStore = useUserStore()
 
 // Track active timeouts to prevent memory leaks
 const activeTimeouts = []
@@ -101,7 +103,7 @@ const submitCharacter = async () => {
             showToast('Character created successfully!', true)
             // Redirect after success (e.g., to dashboard)
             safeSetTimeout(() => {
-                router.push('/')
+                router.push(`/space/${userStore.id}`)
             }, 1000)
         } else {
             showToast(data.msg || 'Creation failed', false)

@@ -27,9 +27,9 @@ class CharacterGetSingleView(APIView):
             data = {
                 'id': character.id,
                 'name': character.name,
-                'photo': character.photo.url,
+                'photo': character.photo.url if character.photo else '',
                 'prompt': character.prompt,
-                'background_image': character.background_image.url,
+                'background_image': character.background_image.url if character.background_image else '',
                 'is_public': character.is_public,
                 'greeting': character.greeting,
                 'profile': character.profile,

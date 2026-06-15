@@ -13,24 +13,11 @@ class CharacterGetListView(APIView):
             
             # 2. Check if user_id is provided
             user_id = request.query_params.get('user_id')
+            user = User.objects.get(id=user_id)
+            user_profile = UserProfile.objects.get(user=user)
             
-            filters = Q()
-            if user_id:
-                user = User.objects.get(id=user_id)
-                user_profile = UserProfile.objects.get(user=user)
-                
-                # If logged in user is viewing their own list, show all characters
-                if request.user.is_authenticated and request.user.id == int(user_id):
-                    filters = Q(author=user_profile)
-                else:
-                    # Otherwise, only show public characters of this user
-                    filters = Q(author=user_profile, is_public=True)
-            else:
-                # Default: show all public characters if no user_id is specified
-                filters = Q(is_public=True)
-                
             # 3. Fetch characters with limit and offset (20 items per page)
-            character_raw = Character.objects.filter(filters).select_related('author', 'author__user').order_by('-id')[items_count:items_count + 20]
+            character_raw = Character.objects.filter(author=user_profile).order_by('-id')[items_count:items_count + 1]
             
             # 4. Serialize data
             data = []
@@ -57,13 +44,13 @@ class CharacterGetListView(APIView):
             return Response({
                 'result': True,
                 'msg': 'Success',
+                'user_profile': {
+                    'user_id': user.id,
+                    'username': user.username,
+                    'photo': user_profile.photo.url if user_profile.photo else '',
+                    'profile': user_profile.profile,
+                },
                 'data': data
-            })
-
-        except User.DoesNotExist:
-             return Response({
-                'result': False,
-                'msg': 'User not found'
             })
         except Exception as e:
             return Response({
