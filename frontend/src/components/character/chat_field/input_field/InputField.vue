@@ -1,55 +1,88 @@
 <script setup>
-import { ref, onMounted, watch, nextTick } from 'vue'
+import { ref, nextTick } from 'vue'
+import streamApi from '@/js/http/streamApi.js'
 
 const props = defineProps({
-    disabled: {
-        type: Boolean,
-        default: false
-    },
-    placeholder: {
-        type: String,
-        default: 'Type a message...'
+    friendId: {
+        type: [Number, String],
+        required: true
     }
 })
 
-const emit = defineEmits(['send', 'voice'])
+const emit = defineEmits(['pushBackMessage', 'addToLastMessage'])
 
 const inputText = ref('')
+const isSending = ref(false)
 const inputRef = ref(null)
 
-onMounted(() => {
-    // Focus the input field after modal entry transition finishes
-    setTimeout(() => {
-        inputRef.value?.focus()
-    }, 300)
-})
+function focus() {
+    nextTick(() => inputRef.value?.focus())
+}
 
-// Auto-refocus the input field when it transitions from disabled back to enabled
-watch(
-    () => props.disabled,
-    (newVal) => {
-        if (!newVal) {
-            nextTick(() => {
-                inputRef.value?.focus()
-            })
-        }
-    }
-)
-
-const handleSend = () => {
-    const text = inputText.value.trim()
-    if (!text || props.disabled) return
-    emit('send', text)
+function close() {
     inputText.value = ''
+    isSending.value = false
+}
+
+const handleSend = async () => {
+    const text = inputText.value.trim()
+    if (!text || isSending.value) return
+
+    isSending.value = true
+    inputText.value = ''
+
+    // 1. Push user message
+    emit('pushBackMessage', {
+        role: 'user',
+        content: text,
+        time: new Date().toISOString()
+    })
+
+    // 2. Push empty assistant placeholder (triggers typing dots)
+    emit('pushBackMessage', {
+        role: 'assistant',
+        content: '',
+        time: null
+    })
+
+    try {
+        await streamApi('/api/friend/chat/', {
+            method: 'POST',
+            body: {
+                friend_id: props.friendId,
+                message: text
+            },
+            onmessage(json, isDone) {
+                if (isDone) return
+                if (json.content) {
+                    // Stream chunk into the last assistant message
+                    emit('addToLastMessage', json.content)
+                } else if (json.meta) {
+                    // Finalize: set the exact saved output and timestamp
+                    emit('addToLastMessage', null, json.meta)
+                }
+            },
+            onerror(err) {
+                console.error(err)
+                emit('addToLastMessage', '[Error getting response]')
+            }
+        })
+    } catch (err) {
+        console.error(err)
+    } finally {
+        isSending.value = false
+        nextTick(() => inputRef.value?.focus())
+    }
 }
 
 const handleKeydown = (e) => {
-    // Send on Enter, newline on Shift+Enter
     if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault()
         handleSend()
     }
 }
+
+defineExpose({ focus, close })
 </script>
 
 <template>
@@ -61,35 +94,23 @@ const handleKeydown = (e) => {
                 autofocus
                 v-model="inputText"
                 @keydown="handleKeydown"
-                :disabled="disabled"
-                :placeholder="placeholder"
+                :disabled="isSending"
+                placeholder="Type a message..."
                 rows="1"
                 class="w-full resize-none rounded-2xl px-4 py-2.5 text-base leading-relaxed bg-white/10 border border-white/20 text-white placeholder-white/40 focus:outline-none focus:border-white/40 transition-all duration-200 max-h-32 overflow-y-auto backdrop-blur-sm"
-                :class="{ 'opacity-50 cursor-not-allowed': disabled }"
+                :class="{ 'opacity-50 cursor-not-allowed': isSending }"
                 style="field-sizing: content;"
             />
         </div>
 
-        <!-- Voice button -->
-        <button
-            @click="emit('voice')"
-            :disabled="disabled"
-            class="w-10 h-10 rounded-full flex items-center justify-center bg-white/10 hover:bg-white/20 border border-white/20 text-white hover:scale-105 active:scale-95 transition-all duration-200 shrink-0"
-            :class="{ 'opacity-50 cursor-not-allowed': disabled }"
-            title="Voice input">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
-            </svg>
-        </button>
-
         <!-- Send button -->
         <button
             @click="handleSend"
-            :disabled="disabled || !inputText.trim()"
+            :disabled="isSending || !inputText.trim()"
             class="w-10 h-10 rounded-full flex items-center justify-center bg-primary hover:bg-primary/80 border-0 text-primary-content hover:scale-105 active:scale-95 transition-all duration-200 shrink-0 shadow-lg shadow-primary/40"
-            :class="{ 'opacity-40 cursor-not-allowed': disabled || !inputText.trim() }"
+            :class="{ 'opacity-40 cursor-not-allowed': isSending || !inputText.trim() }"
             title="Send (Enter)">
-            <span v-if="disabled" class="loading loading-spinner loading-sm"></span>
+            <span v-if="isSending" class="loading loading-spinner loading-sm"></span>
             <svg v-else xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M3.478 2.405a.75.75 0 00-.926.94l2.432 7.905H13.5a.75.75 0 010 1.5H4.984l-2.432 7.905a.75.75 0 00.926.94 60.519 60.519 0 0018.445-8.986.75.75 0 000-1.218A60.517 60.517 0 003.478 2.405z" />
             </svg>

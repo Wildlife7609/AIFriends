@@ -9,10 +9,10 @@ def update_memory(friend):
     if not messages:
         return
     
-    # Format the messages for the memory update prompt
+    # Format only the user messages for memory analysis
     conversation_text = ""
     for msg in reversed(messages):
-        conversation_text += f"User: {msg.user_message}\nAI: {msg.output}\n\n"
+        conversation_text += f"User: {msg.user_message}\n"
         
     api_key = os.environ.get("GEMINI_API_KEY")
     if not api_key:
@@ -27,16 +27,17 @@ def update_memory(friend):
     prompt = (
         f"You are an assistant responsible for updating the long-term memory of a character named {friend.character.name}.\n"
         f"Current Long-term Memory:\n{friend.memory or 'None'}\n\n"
-        f"Recent conversation:\n{conversation_text}\n"
-        "Please extract any new facts, user preferences, or details about the user and character from the recent conversation "
-        "and merge them into the Long-term Memory. Keep it concise, organized, and write in the same language as the conversation."
+        f"Recent user messages:\n{conversation_text}\n"
+        "Based on what the user said, extract any new facts, preferences, habits, or personal details about the user. "
+        "Merge them into the Long-term Memory. Keep it concise, organized, and write in the same language as the conversation."
     )
     
     try:
-        response = llm.invoke([SystemMessage(content=prompt)])
+        from langchain_core.messages import HumanMessage
+        response = llm.invoke([HumanMessage(content=prompt)])
         new_memory = str(response.content).strip()
         if new_memory:
             friend.memory = new_memory
             friend.save()
     except Exception as e:
-        print(f"Error updating memory: {e}")
+        pass

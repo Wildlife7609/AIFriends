@@ -1,5 +1,6 @@
 import os
 import json
+import threading
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
@@ -14,7 +15,7 @@ from web.views.friend.message.memory.update import update_memory
 from typing import Annotated, Sequence
 from dataclasses import dataclass, field
 from langchain_core.messages import BaseMessage, HumanMessage, AIMessage, SystemMessage, BaseMessageChunk
-from langchain_openai import ChatOpenAI
+from langchain_google_genai import ChatGoogleGenerativeAI
 from langgraph.graph import StateGraph, START, END
 from langgraph.graph.message import add_messages
 
@@ -85,29 +86,23 @@ class FriendChatView(APIView):
             def call_model(state: AgentState):
                 messages = state.messages
                 
-                # Default to Gemini
+                # Default to Gemini native SDK (supports Google Search grounding)
                 api_key = os.environ.get("GEMINI_API_KEY")
                 if not api_key:
                     raise ValueError("GEMINI_API_KEY is not configured in .env file.")
 
-                llm = ChatOpenAI(
+                from google.genai import types as genai_types
+
+                llm = ChatGoogleGenerativeAI(
                     model="gemini-3.5-flash",
-                    api_key=api_key,
-                    base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
-                    streaming=True,
-                    model_kwargs={
-                        "stream_options": {
-                            "include_usage": True,
-                        }
-                    }
+                    google_api_key=api_key,
                 )
-                
-                # Attempt to bind Google Search tool, fallback if API doesn't support it
-                try:
-                    llm_with_search = llm.bind(tools=[{"google_search": {}}])
-                    response = llm_with_search.invoke(messages)
-                except Exception:
-                    response = llm.invoke(messages)
+
+                # Bind Google Search grounding tool (native Gemini feature)
+                google_search_tool = genai_types.Tool(google_search=genai_types.GoogleSearch())
+                llm_with_search = llm.bind(tools=[google_search_tool])
+
+                response = llm_with_search.invoke(messages)
 
                 return {"messages": [response]}
 
@@ -127,7 +122,17 @@ class FriendChatView(APIView):
                 for msg, metadata in app.stream(inputs, stream_mode="messages"):
                     if isinstance(msg, BaseMessageChunk):
                         if msg.content:
-                            content_str = str(msg.content)
+                            if isinstance(msg.content, list):
+                                content_str = ""
+                                for part in msg.content:
+                                    if isinstance(part, dict):
+                                        content_str += part.get("text", "")
+                                    elif hasattr(part, "text"):
+                                        content_str += part.text
+                                    elif isinstance(part, str):
+                                        content_str += part
+                            else:
+                                content_str = str(msg.content)
                             ai_response_text += content_str
                             yield f"data: {json.dumps({'content': content_str}, ensure_ascii=False)}\n\n"
                         if hasattr(msg, 'usage_metadata') and msg.usage_metadata:
@@ -157,8 +162,10 @@ class FriendChatView(APIView):
                 character.chat_count += 1
                 character.save()
 
-                # Update memory
-                update_memory(friend)
+                # Update memory every 10 conversations asynchronously
+                total_messages = Message.objects.filter(friend=friend).count()
+                if total_messages % 10 == 0:
+                    threading.Thread(target=update_memory, args=(friend,), daemon=True).start()
 
                 # Yield final message metadata
                 meta_data = {
@@ -170,10 +177,10 @@ class FriendChatView(APIView):
                 }
                 yield f"data: {json.dumps({'meta': meta_data}, ensure_ascii=False)}\n\n"
                 yield "data: [DONE]\n\n"
-                print(final_usage)
 
             response = StreamingHttpResponse(event_stream(), content_type="text/event-stream")
             response['Cache-Control'] = 'no-cache'
+            response['X-Accel-Buffering'] = 'no'  # 禁止 nginx 缓冲
             return response
 
         except Exception as e:

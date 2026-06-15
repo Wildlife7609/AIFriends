@@ -1,7 +1,6 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, ref, useTemplateRef } from 'vue';
 import api from '@/js/http/api.js';
-import streamApi from '@/js/http/streamApi.js';
 import ChatField from './chat_field/ChatField.vue';
 import { useUserStore } from '@/stores/user';
 
@@ -15,88 +14,32 @@ const props = defineProps({
 const emit = defineEmits(['author-click', 'click']);
 const userStore = useUserStore();
 
-// --- Chat Modal State ---
-const isChatOpen = ref(false)
+const chatFieldRef = useTemplateRef('chat-field-ref')
 const isLoadingFriend = ref(false)
 const friend = ref(null)
-const messages = ref([])
-const isTyping = ref(false)
-const isFullscreen = ref(false)
 
 const openChat = async () => {
     if (!userStore.isLogin()) return
-    isChatOpen.value = true
-    if (friend.value) return  // already loaded
 
-    isLoadingFriend.value = true
-    try {
-        const res = await api.post('/api/friend/get_or_create/', {
-            character_id: props.character.id
-        })
-        if (res.data.result) {
-            friend.value = res.data.data
-            messages.value = res.data.data.messages || []
-        }
-    } catch (err) {
-        console.error(err)
-    } finally {
-        isLoadingFriend.value = false
-    }
-}
-
-const closeChat = () => {
-    isChatOpen.value = false
-    isFullscreen.value = false
-}
-
-const toggleFullscreen = () => {
-    isFullscreen.value = !isFullscreen.value
-}
-
-const handleSend = async (text) => {
-    if (!friend.value || isTyping.value) return
-    isTyping.value = true
-    // Optimistic: add user message immediately so UI feels instant
-    const tempMsg = {
-        id: Date.now(),
-        user_message: text,
-        output: '',
-        create_time: new Date().toISOString()
-    }
-    messages.value.push(tempMsg)
-
-    try {
-        await streamApi('/api/friend/chat/', {
-            method: 'POST',
-            body: {
-                friend_id: friend.value.friend_id,
-                message: text
-            },
-            onmessage(json, isDone) {
-                if (isDone) {
-                    return
-                }
-                if (json.content) {
-                    tempMsg.output += json.content
-                } else if (json.meta) {
-                    tempMsg.id = json.meta.id
-                    tempMsg.output = json.meta.output // Sync with exact backend saved response
-                }
-            },
-            onerror(err) {
-                console.error(err)
-                tempMsg.output = '[Error getting response]'
-                isTyping.value = false
+    // Load friend data once, then open modal
+    if (!friend.value) {
+        isLoadingFriend.value = true
+        try {
+            const res = await api.post('/api/friend/get_or_create/', {
+                character_id: props.character.id
+            })
+            if (res.data.result) {
+                friend.value = res.data.data
             }
-        })
-    } catch (err) {
-        console.error(err)
-        if (!tempMsg.output) {
-            tempMsg.output = '[Error getting response]'
+        } catch (err) {
+            console.error(err)
+            return
+        } finally {
+            isLoadingFriend.value = false
         }
-    } finally {
-        isTyping.value = false
     }
+
+    chatFieldRef.value.showModal()
 }
 
 // Determine if the character is "New" (created in the last 3 days)
@@ -117,15 +60,13 @@ const goToUserSpace = (event) => {
 // Helper to get array of tags (max 3)
 const tagList = computed(() => {
     if (!props.character.tags) return [];
-    // Split by comma or space and remove empty
     return props.character.tags.split(/[, ]+/).filter(t => t.trim().length > 0).slice(0, 3);
 })
 
-// Ensures media paths work depending on how your Vite/Django proxy is setup
 const getImageUrl = (url) => {
     if (!url) return '';
     if (url.startsWith('http')) return url;
-    return url; 
+    return url;
 }
 </script>
 
@@ -225,72 +166,12 @@ const getImageUrl = (url) => {
             </div>
         </div>
 
-        <!-- Chat Modal: inside card div but Teleport moves it to <body> -->
-        <Teleport to="body">
-        <Transition name="chat-modal">
-            <div v-if="isChatOpen"
-                class="fixed inset-0 z-[9999] flex items-center justify-center"
-                :class="isFullscreen ? 'p-0' : 'p-4'"
-                @click.self="closeChat">
-                <!-- Backdrop -->
-                <div class="absolute inset-0 bg-black/60 backdrop-blur-sm"></div>
-
-                <!-- Modal panel -->
-                <div class="relative z-10 flex flex-col border border-white/10 shadow-2xl transition-all duration-300 overflow-hidden"
-                    :class="isFullscreen ? 'w-full h-full rounded-none' : 'w-full max-w-lg h-[85vh] rounded-3xl'">
-                    <!-- Controls header (top right) -->
-                    <div class="absolute top-4 right-4 z-50 flex items-center gap-2">
-                        <!-- Fullscreen toggle -->
-                        <button @click="toggleFullscreen"
-                            class="btn btn-circle btn-sm bg-base-100/80 backdrop-blur-sm border-base-300 hover:bg-base-200 transition-colors shadow-md text-base-content"
-                            :title="isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'">
-                            <svg v-if="!isFullscreen" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" />
-                            </svg>
-                            <svg v-else xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5M15 15l5.25 5.25" />
-                            </svg>
-                        </button>
-
-                        <!-- Close button -->
-                        <button @click="closeChat"
-                            class="btn btn-circle btn-sm bg-base-100/80 backdrop-blur-sm border-base-300 hover:bg-error hover:text-error-content hover:border-error transition-colors shadow-md">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                            </svg>
-                        </button>
-                    </div>
-
-                    <!-- Loading state -->
-                    <div v-if="isLoadingFriend" class="flex-1 flex flex-col items-center justify-center gap-4 bg-base-300">
-                        <span class="loading loading-spinner loading-lg text-primary"></span>
-                        <p class="text-base-content/50 text-sm">Opening chat...</p>
-                    </div>
-
-                    <!-- ChatField -->
-                    <ChatField
-                        v-else-if="friend"
-                        :friend="friend"
-                        :messages="messages"
-                        :isTyping="isTyping"
-                        @send="handleSend"
-                        class="flex-1 min-h-0"
-                    />
-                </div>
-            </div>
-        </Transition>
-        </Teleport>
+        <!-- ChatField (uses native <dialog>, teleports itself) -->
+        <ChatField
+            ref="chat-field-ref"
+            :friend="friend"
+        />
     </div>  <!-- end card -->
 </template>
 
-<style scoped>
-.chat-modal-enter-active,
-.chat-modal-leave-active {
-    transition: opacity 0.25s ease, transform 0.25s ease;
-}
-.chat-modal-enter-from,
-.chat-modal-leave-to {
-    opacity: 0;
-    transform: scale(0.95);
-}
-</style>
+<style scoped></style>
