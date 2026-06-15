@@ -134,7 +134,7 @@ class FriendChatView(APIView):
                                     elif isinstance(part, str):
                                         content_str += part
                             else:
-                                content_str = str(msg.content)
+                                content_str = msg.content
                             ai_response_text += content_str
                             yield f"data: {json.dumps({'content': content_str}, ensure_ascii=False)}\n\n"
                         if hasattr(msg, 'usage_metadata') and msg.usage_metadata:
