@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import api from '@/js/http/api.js';
+import streamApi from '@/js/http/streamApi.js';
 import ChatField from './chat_field/ChatField.vue';
 import { useUserStore } from '@/stores/user';
 
@@ -20,6 +21,7 @@ const isLoadingFriend = ref(false)
 const friend = ref(null)
 const messages = ref([])
 const isTyping = ref(false)
+const isFullscreen = ref(false)
 
 const openChat = async () => {
     if (!userStore.isLogin()) return
@@ -33,6 +35,7 @@ const openChat = async () => {
         })
         if (res.data.result) {
             friend.value = res.data.data
+            messages.value = res.data.data.messages || []
         }
     } catch (err) {
         console.error(err)
@@ -43,6 +46,11 @@ const openChat = async () => {
 
 const closeChat = () => {
     isChatOpen.value = false
+    isFullscreen.value = false
+}
+
+const toggleFullscreen = () => {
+    isFullscreen.value = !isFullscreen.value
 }
 
 const handleSend = async (text) => {
@@ -58,18 +66,34 @@ const handleSend = async (text) => {
     messages.value.push(tempMsg)
 
     try {
-        // TODO: call your AI chat API here
-        // const res = await api.post('/api/friend/chat/', { friend_id: friend.value.friend_id, message: text })
-        // const data = res.data
-        // tempMsg.output = data.output
-        // tempMsg.id = data.id
-
-        // Placeholder response until AI API is wired up
-        await new Promise(r => setTimeout(r, 1200))
-        tempMsg.output = `(AI response to: "${text}") — connect your AI API here!`
+        await streamApi('/api/friend/chat/', {
+            method: 'POST',
+            body: {
+                friend_id: friend.value.friend_id,
+                message: text
+            },
+            onmessage(json, isDone) {
+                if (isDone) {
+                    return
+                }
+                if (json.content) {
+                    tempMsg.output += json.content
+                } else if (json.meta) {
+                    tempMsg.id = json.meta.id
+                    tempMsg.output = json.meta.output // Sync with exact backend saved response
+                }
+            },
+            onerror(err) {
+                console.error(err)
+                tempMsg.output = '[Error getting response]'
+                isTyping.value = false
+            }
+        })
     } catch (err) {
         console.error(err)
-        tempMsg.output = '[Error getting response]'
+        if (!tempMsg.output) {
+            tempMsg.output = '[Error getting response]'
+        }
     } finally {
         isTyping.value = false
     }
@@ -109,7 +133,7 @@ const getImageUrl = (url) => {
     <!-- Card Container -->
     <div
         @click="openChat"
-        class="card bg-base-300 shadow-xl border border-base-200/20 hover:shadow-2xl hover:-translate-y-1 transition-all duration-300 overflow-hidden group h-[32rem] relative cursor-pointer">
+        class="card bg-base-300 shadow-xl border border-base-200/20 rounded-3xl hover:shadow-2xl hover:-translate-y-1 transition-all duration-300 overflow-hidden group h-[32rem] relative cursor-pointer">
         
         <!-- Full Background Image -->
         <div class="absolute inset-0 w-full h-full z-0">
@@ -205,23 +229,40 @@ const getImageUrl = (url) => {
         <Teleport to="body">
         <Transition name="chat-modal">
             <div v-if="isChatOpen"
-                class="fixed inset-0 z-[9999] flex items-center justify-center p-4"
+                class="fixed inset-0 z-[9999] flex items-center justify-center"
+                :class="isFullscreen ? 'p-0' : 'p-4'"
                 @click.self="closeChat">
                 <!-- Backdrop -->
                 <div class="absolute inset-0 bg-black/60 backdrop-blur-sm"></div>
 
                 <!-- Modal panel -->
-                <div class="relative z-10 w-full max-w-lg h-[85vh] rounded-3xl overflow-hidden shadow-2xl flex flex-col border border-white/10">
-                    <!-- Close button -->
-                    <button @click="closeChat"
-                        class="absolute top-4 right-4 z-50 btn btn-circle btn-sm bg-base-100/80 backdrop-blur-sm border-base-300 hover:bg-error hover:text-error-content hover:border-error transition-colors shadow-md">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                        </svg>
-                    </button>
+                <div class="relative z-10 flex flex-col border border-white/10 shadow-2xl transition-all duration-300 overflow-hidden"
+                    :class="isFullscreen ? 'w-full h-full rounded-none' : 'w-full max-w-lg h-[85vh] rounded-3xl'">
+                    <!-- Controls header (top right) -->
+                    <div class="absolute top-4 right-4 z-50 flex items-center gap-2">
+                        <!-- Fullscreen toggle -->
+                        <button @click="toggleFullscreen"
+                            class="btn btn-circle btn-sm bg-base-100/80 backdrop-blur-sm border-base-300 hover:bg-base-200 transition-colors shadow-md text-base-content"
+                            :title="isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'">
+                            <svg v-if="!isFullscreen" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" />
+                            </svg>
+                            <svg v-else xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5M15 15l5.25 5.25" />
+                            </svg>
+                        </button>
+
+                        <!-- Close button -->
+                        <button @click="closeChat"
+                            class="btn btn-circle btn-sm bg-base-100/80 backdrop-blur-sm border-base-300 hover:bg-error hover:text-error-content hover:border-error transition-colors shadow-md">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                        </button>
+                    </div>
 
                     <!-- Loading state -->
-                    <div v-if="isLoadingFriend" class="flex-1 flex flex-col items-center justify-center gap-4">
+                    <div v-if="isLoadingFriend" class="flex-1 flex flex-col items-center justify-center gap-4 bg-base-300">
                         <span class="loading loading-spinner loading-lg text-primary"></span>
                         <p class="text-base-content/50 text-sm">Opening chat...</p>
                     </div>

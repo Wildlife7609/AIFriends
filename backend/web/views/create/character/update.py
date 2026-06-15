@@ -45,6 +45,9 @@ class CharacterUpdateView(APIView):
             if 'voice_id' in request.data:
                 character.voice_id = request.data.get('voice_id', '').strip()[:100]
 
+            if 'model_provider' in request.data:
+                character.model_provider = request.data.get('model_provider', 'gemini').strip()[:50]
+
             if 'is_public' in request.data:
                 is_public_raw = request.data.get('is_public')
                 character.is_public = str(is_public_raw).lower() == 'true'

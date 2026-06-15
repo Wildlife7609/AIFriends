@@ -16,6 +16,7 @@ from web.views.homepage.index import HomepageIndexView
 from web.views.friend.get_list import FriendGetListView
 from web.views.friend.get_or_create import FriendGetOrCreateView
 from web.views.friend.remove import FriendRemoveView
+from web.views.friend.chat import FriendChatView
 
 urlpatterns = [
     path('api/homepage/index/', HomepageIndexView.as_view(), name='homepage_index'),
@@ -24,6 +25,7 @@ urlpatterns = [
     path('api/friend/get_list/', FriendGetListView.as_view(), name='friend_get_list'),
     path('api/friend/get_or_create/', FriendGetOrCreateView.as_view(), name='friend_get_or_create'),
     path('api/friend/remove/', FriendRemoveView.as_view(), name='friend_remove'),
+    path('api/friend/chat/', FriendChatView.as_view(), name='friend_chat'),
     path('api/user/account/login/', LoginView.as_view(), name='user_account_login'),
     path('api/user/account/register/', RegisterView.as_view(), name='user_account_register'),
     path('api/user/account/logout/', LogoutView.as_view(), name='user_account_logout'),

@@ -36,6 +36,7 @@ class FriendGetListView(APIView):
                         'tags': character.tags,
                         'chat_count': character.chat_count,
                         'is_public': character.is_public,
+                        'model_provider': character.model_provider,
                         'author': {
                             'id': author.user.id,
                             'username': author.user.username,

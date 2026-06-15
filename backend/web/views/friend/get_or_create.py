@@ -34,6 +34,16 @@ class FriendGetOrCreateView(APIView):
                 character=character
             )
 
+            # Load message history
+            messages_list = []
+            for m in friend.messages.order_by('create_time'):
+                messages_list.append({
+                    'id': m.id,
+                    'user_message': m.user_message,
+                    'output': m.output,
+                    'create_time': m.create_time.isoformat()
+                })
+
             return Response({
                 'result': True,
                 'created': created,
@@ -43,6 +53,7 @@ class FriendGetOrCreateView(APIView):
                     'memory': friend.memory,
                     'last_chat_time': friend.last_chat_time,
                     'create_time': friend.create_time,
+                    'messages': messages_list,
                     'character': {
                         'id': character.id,
                         'name': character.name,
@@ -53,6 +64,7 @@ class FriendGetOrCreateView(APIView):
                         'tags': character.tags,
                         'chat_count': character.chat_count,
                         'is_public': character.is_public,
+                        'model_provider': character.model_provider,
                     }
                 }
             })

@@ -27,6 +27,11 @@ class Character(models.Model):
     profile = models.TextField(max_length=100000)
     tags = models.CharField(max_length=500, blank=True, null=True)
     voice_id = models.CharField(max_length=100, blank=True, null=True)
+    model_provider = models.CharField(
+        max_length=50, 
+        default='gemini', 
+        choices=[('gemini', 'Gemini'), ('deepseek', 'DeepSeek')]
+    )
     chat_count = models.IntegerField(default=0)
 
     def __str__(self):

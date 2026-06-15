@@ -35,7 +35,8 @@ const bgRef = useTemplateRef('bgRef')
 
 // Data-driven state for textual fields
 const character = ref({
-    is_public: true
+    is_public: true,
+    model_provider: 'gemini'
 })
 
 // Loading & Toast State
@@ -61,7 +62,7 @@ const submitCharacter = async () => {
     try {
         isSubmitting.value = true
 
-        const { name, profile, prompt, greeting, tags, voice_id: voiceId, is_public: isPublic } = character.value
+        const { name, profile, prompt, greeting, tags, voice_id: voiceId, model_provider: modelProvider, is_public: isPublic } = character.value
 
         const photoFile = photoRef.value?.getUploadFile()
         const bgFile = bgRef.value?.getUploadFile()
@@ -94,6 +95,7 @@ const submitCharacter = async () => {
         if (greeting) formData.append('greeting', greeting)
         if (tags) formData.append('tags', tags)
         if (voiceId) formData.append('voice_id', voiceId)
+        formData.append('model_provider', modelProvider || 'gemini')
         formData.append('is_public', isPublic ? 'true' : 'false')
 
         const res = await api.post('/api/create/character/create/', formData)

@@ -24,6 +24,7 @@ class CharacterCreateView(APIView):
             greeting = request.data.get('greeting', '').strip()[:500]
             tags = request.data.get('tags', '').strip()[:500]
             voice_id = request.data.get('voice_id', '').strip()[:100]
+            model_provider = request.data.get('model_provider', 'gemini').strip()[:50]
 
             # File inputs
             photo = request.FILES.get('photo', None)
@@ -60,7 +61,8 @@ class CharacterCreateView(APIView):
                 greeting=greeting,
                 profile=profile,
                 tags=tags,
-                voice_id=voice_id
+                voice_id=voice_id,
+                model_provider=model_provider
             )
 
             return Response({

@@ -1,5 +1,6 @@
 <script setup>
 import { ref, nextTick, watch } from 'vue'
+import { marked } from 'marked'
 import CharacterPhotoField from './character_photo_field/CharacterPhotoField.vue'
 import InputField from './input_field/InputField.vue'
 
@@ -43,7 +44,16 @@ const handleSend = (text) => {
 const formatTime = (dateStr) => {
     if (!dateStr) return ''
     const d = new Date(dateStr)
-    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    return d.toLocaleTimeString([], { 
+        hour: '2-digit', 
+        minute: '2-digit', 
+        timeZone: 'America/Los_Angeles' 
+    })
+}
+
+const renderMarkdown = (text) => {
+    if (!text) return ''
+    return marked.parse(text)
 }
 </script>
 
@@ -101,14 +111,23 @@ const formatTime = (dateStr) => {
                     </div>
                 </div>
                 <div class="max-w-[85%]">
-                    <div class="bg-white/15 backdrop-blur-md text-white rounded-2xl rounded-bl-sm px-4 py-2.5 text-base leading-relaxed shadow-md border border-white/10">
-                        {{ friend.character.greeting }}
+                    <div class="bg-white/15 backdrop-blur-md text-white rounded-2xl rounded-bl-sm px-4 py-2.5 text-base leading-relaxed shadow-md border border-white/10 markdown-content" v-html="renderMarkdown(friend.character.greeting)">
                     </div>
                 </div>
             </div>
 
             <!-- Message history -->
             <template v-for="msg in messages" :key="msg.id">
+                <!-- User message -->
+                <div class="flex items-end gap-2 flex-row-reverse">
+                    <div class="max-w-[85%]">
+                        <div class="bg-primary/90 text-primary-content rounded-2xl rounded-br-sm px-4 py-2.5 text-base leading-relaxed shadow-md whitespace-pre-wrap">
+                            {{ msg.user_message }}
+                        </div>
+                        <p class="text-xs text-white/30 mt-1 mr-1 text-right">{{ formatTime(msg.create_time) }}</p>
+                    </div>
+                </div>
+
                 <!-- Character message -->
                 <div v-if="msg.output" class="flex items-end gap-2">
                     <div class="avatar shrink-0">
@@ -118,20 +137,9 @@ const formatTime = (dateStr) => {
                         </div>
                     </div>
                     <div class="max-w-[85%]">
-                        <div class="bg-white/15 backdrop-blur-md text-white rounded-2xl rounded-bl-sm px-4 py-2.5 text-base leading-relaxed shadow-md border border-white/10 whitespace-pre-wrap">
-                            {{ msg.output }}
+                        <div class="bg-white/15 backdrop-blur-md text-white rounded-2xl rounded-bl-sm px-4 py-2.5 text-base leading-relaxed shadow-md border border-white/10 markdown-content" v-html="renderMarkdown(msg.output)">
                         </div>
                         <p class="text-xs text-white/30 mt-1 ml-1">{{ formatTime(msg.create_time) }}</p>
-                    </div>
-                </div>
-
-                <!-- User message -->
-                <div class="flex items-end gap-2 flex-row-reverse">
-                    <div class="max-w-[85%]">
-                        <div class="bg-primary/90 text-primary-content rounded-2xl rounded-br-sm px-4 py-2.5 text-base leading-relaxed shadow-md whitespace-pre-wrap">
-                            {{ msg.user_message }}
-                        </div>
-                        <p class="text-xs text-white/30 mt-1 mr-1 text-right">{{ formatTime(msg.create_time) }}</p>
                     </div>
                 </div>
             </template>
@@ -166,4 +174,68 @@ const formatTime = (dateStr) => {
     </div>
 </template>
 
-<style scoped></style>
+<style scoped>
+.markdown-content :deep(h1), .markdown-content :deep(h2), .markdown-content :deep(h3) {
+    font-weight: bold;
+    margin-top: 0.5em;
+    margin-bottom: 0.25em;
+}
+.markdown-content :deep(h1) { font-size: 1.3em; }
+.markdown-content :deep(h2) { font-size: 1.2em; }
+.markdown-content :deep(h3) { font-size: 1.1em; }
+.markdown-content :deep(p) {
+    margin-bottom: 0.5em;
+}
+.markdown-content :deep(p:last-child) {
+    margin-bottom: 0;
+}
+.markdown-content :deep(ul) {
+    list-style-type: disc;
+    margin-left: 1.25rem;
+    margin-bottom: 0.5em;
+}
+.markdown-content :deep(ol) {
+    list-style-type: decimal;
+    margin-left: 1.25rem;
+    margin-bottom: 0.5em;
+}
+.markdown-content :deep(li) {
+    margin-bottom: 0.25em;
+}
+.markdown-content :deep(code) {
+    background-color: rgba(255, 255, 255, 0.15);
+    padding: 0.125rem 0.25rem;
+    border-radius: 0.25rem;
+    font-family: monospace;
+    font-size: 0.9em;
+}
+.markdown-content :deep(pre) {
+    background-color: rgba(0, 0, 0, 0.3);
+    padding: 0.75rem;
+    border-radius: 0.5rem;
+    overflow-x: auto;
+    margin-top: 0.5em;
+    margin-bottom: 0.5em;
+}
+.markdown-content :deep(pre code) {
+    background-color: transparent;
+    padding: 0;
+    font-size: 0.85em;
+}
+.markdown-content :deep(strong) {
+    font-weight: bold;
+}
+.markdown-content :deep(em) {
+    font-style: italic;
+}
+.markdown-content :deep(blockquote) {
+    border-left: 3px solid rgba(255, 255, 255, 0.3);
+    padding-left: 0.75rem;
+    color: rgba(255, 255, 255, 0.7);
+    margin: 0.5em 0;
+}
+.markdown-content :deep(a) {
+    color: #38bdf8;
+    text-decoration: underline;
+}
+</style>
