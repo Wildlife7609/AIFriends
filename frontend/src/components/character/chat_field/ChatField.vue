@@ -22,6 +22,7 @@ async function showModal() {
 function closeModal() {
     isOpen.value = false
     isFullscreen.value = false
+    history.value = []
     inputRef.value?.close()
 }
 

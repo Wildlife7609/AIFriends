@@ -1,5 +1,5 @@
 <script setup>
-import { ref, nextTick, onMounted } from 'vue'
+import { ref, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { marked } from 'marked'
 import api from '@/js/http/api.js'
 
@@ -21,9 +21,105 @@ const props = defineProps({
 const emit = defineEmits(['pushFrontMessage'])
 
 const containerRef = ref(null)
+const sentinelRef = ref(null)
 
-onMounted(() => {
-    scrollToBottom()
+let isLoading = false
+let hasMessages = true
+let lastMessageId = 0
+
+function checkSentinelVisible() {
+    if (!sentinelRef.value || !containerRef.value) return false
+    const sentinelRect = sentinelRef.value.getBoundingClientRect()
+    const scrollRect = containerRef.value.getBoundingClientRect()
+    return sentinelRect.top < scrollRect.bottom && sentinelRect.bottom > scrollRect.top
+}
+
+async function loadMore() {
+    if (isLoading || !hasMessages) return
+    isLoading = true
+
+    let newMessages = []
+    try {
+        const res = await api.get('/api/friend/message/get_history/', {
+            params: {
+                last_message_id: lastMessageId,
+                friend_id: props.friendId,
+            }
+        })
+        const data = res.data
+        if (data.result === 'success') {
+            newMessages = data.messages
+        }
+    } catch (err) {
+        console.error(err)
+    } finally {
+        isLoading = false
+
+        if (newMessages.length === 0) {
+            hasMessages = false
+        } else {
+            const oldHeight = containerRef.value.scrollHeight
+            const oldTop = containerRef.value.scrollTop
+
+            for (const m of newMessages) {
+                emit('pushFrontMessage', {
+                    id: `ai-${m.id}`,
+                    role: 'assistant',
+                    content: m.output,
+                    time: m.create_time
+                })
+                emit('pushFrontMessage', {
+                    id: `user-${m.id}`,
+                    role: 'user',
+                    content: m.user_message,
+                    time: m.create_time
+                })
+                lastMessageId = m.id
+            }
+
+            await nextTick()
+
+            const newHeight = containerRef.value.scrollHeight
+            containerRef.value.scrollTop = oldTop + newHeight - oldHeight
+
+            if (checkSentinelVisible()) {
+                await loadMore()
+            }
+        }
+    }
+}
+
+let observer = null
+onMounted(async () => {
+    // If history has initial messages, find the oldest message ID to start paginating from
+    if (props.history && props.history.length > 0) {
+        // Find the oldest message id
+        const oldestMsg = props.history.find(m => m.id)
+        if (oldestMsg) {
+            lastMessageId = oldestMsg.id
+        }
+    }
+
+    await loadMore()
+
+    observer = new IntersectionObserver(
+        entries => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    loadMore()
+                }
+            })
+        },
+        { root: containerRef.value, rootMargin: '2px', threshold: 0 }
+    )
+
+    if (sentinelRef.value) {
+        observer.observe(sentinelRef.value)
+    }
+})
+
+onBeforeUnmount(() => {
+    observer?.disconnect()
 })
 
 function scrollToBottom() {
@@ -53,7 +149,9 @@ defineExpose({ scrollToBottom })
 </script>
 
 <template>
-    <div ref="containerRef" class="flex-1 overflow-y-auto px-4 py-4 space-y-4 scroll-smooth min-h-0">
+    <div ref="containerRef" class="flex-1 overflow-y-auto px-4 py-4 space-y-4 scroll-smooth min-h-0 no-scrollbar">
+        <!-- Sentinel for scroll detection -->
+        <div ref="sentinelRef" class="h-2 shrink-0"></div>
 
         <!-- Greeting bubble (only if no history yet) -->
         <div v-if="character.greeting && history.length === 0" class="flex items-end gap-2">
@@ -71,7 +169,7 @@ defineExpose({ scrollToBottom })
         </div>
 
         <!-- Message history -->
-        <template v-for="(msg, index) in history" :key="index">
+        <template v-for="(msg, index) in history" :key="msg.id || index">
 
             <!-- User message -->
             <div v-if="msg.role === 'user'" class="flex items-end gap-2 flex-row-reverse">
@@ -116,6 +214,17 @@ defineExpose({ scrollToBottom })
 </template>
 
 <style scoped>
+/* 隐藏 Chrome, Safari 和 Opera 的滚动条 */
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}
+
+/* 隐藏 IE, Edge 和 Firefox 的滚动条 */
+.no-scrollbar {
+    -ms-overflow-style: none; /* IE and Edge */
+    scrollbar-width: none; /* Firefox */
+}
+
 .markdown-content :deep(h1), .markdown-content :deep(h2), .markdown-content :deep(h3) {
     font-weight: bold;
     margin-top: 0.5em;

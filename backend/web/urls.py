@@ -17,8 +17,10 @@ from web.views.friend.get_list import FriendGetListView
 from web.views.friend.get_or_create import FriendGetOrCreateView
 from web.views.friend.remove import FriendRemoveView
 from web.views.friend.chat import FriendChatView
+from web.views.friend.message.get_history import GetHistoryView
 
 urlpatterns = [
+    path('api/friend/message/get_history/', GetHistoryView.as_view(), name='friend_message_get_history'),
     path('api/homepage/index/', HomepageIndexView.as_view(), name='homepage_index'),
 
     # Friend

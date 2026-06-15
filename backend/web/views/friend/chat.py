@@ -45,6 +45,7 @@ class FriendChatView(APIView):
             # 1. Read request parameters
             friend_id = request.data.get('friend_id')
             user_message_text = request.data.get('message', '').strip()
+            search_enabled = request.data.get('search_enabled', False)
 
             if not friend_id:
                 return Response({'result': False, 'msg': 'friend_id is required.'})
@@ -91,18 +92,19 @@ class FriendChatView(APIView):
                 if not api_key:
                     raise ValueError("GEMINI_API_KEY is not configured in .env file.")
 
-                from google.genai import types as genai_types
-
                 llm = ChatGoogleGenerativeAI(
                     model="gemini-3.5-flash",
                     google_api_key=api_key,
                 )
 
-                # Bind Google Search grounding tool (native Gemini feature)
-                google_search_tool = genai_types.Tool(google_search=genai_types.GoogleSearch())
-                llm_with_search = llm.bind(tools=[google_search_tool])
-
-                response = llm_with_search.invoke(messages)
+                if search_enabled:
+                    from google.genai import types as genai_types
+                    # Bind Google Search grounding tool (native Gemini feature)
+                    google_search_tool = genai_types.Tool(google_search=genai_types.GoogleSearch())
+                    llm_with_search = llm.bind(tools=[google_search_tool])
+                    response = llm_with_search.invoke(messages)
+                else:
+                    response = llm.invoke(messages)
 
                 return {"messages": [response]}
 
