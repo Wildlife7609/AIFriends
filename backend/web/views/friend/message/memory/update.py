@@ -9,19 +9,27 @@ def update_memory(friend):
     if not messages:
         return
     
-    # Format only the user messages for memory analysis
+    # Format user messages and key AI question contexts for memory analysis
     conversation_text = ""
     for msg in reversed(messages):
         conversation_text += f"User: {msg.user_message}\n"
+        # Only include AI's message if it is a question (contains a question mark), and keep it under 50 characters
+        if msg.output and ('?' in msg.output or '？' in msg.output):
+            ai_reply = msg.output.strip()
+            if len(ai_reply) > 50:
+                ai_reply = "..." + ai_reply[-50:]  # Frequently the question is at the end
+            conversation_text += f"AI: {ai_reply}\n"
         
     api_key = os.environ.get("GEMINI_API_KEY")
     if not api_key:
         return
-        
+
+    base_url = os.environ.get("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/")
+    
     llm = ChatOpenAI(
         model="gemini-3.5-flash",
         api_key=api_key,
-        base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
+        base_url=base_url,
     )
     
     prompt = (

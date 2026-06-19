@@ -27,6 +27,11 @@ class Message(models.Model):
     input_tokens = models.IntegerField(default=0)
     output_tokens = models.IntegerField(default=0)
     total_tokens = models.IntegerField(default=0)
+    message_type = models.CharField(
+        max_length=10, 
+        default='text', 
+        choices=[('text', 'Text'), ('image', 'Image')]
+    )
     create_time = models.DateTimeField(default=now)
 
     def __str__(self):

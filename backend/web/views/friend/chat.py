@@ -65,6 +65,23 @@ class FriendChatView(APIView):
             
             prompt_text = character.prompt or ''
             prompt_text += f'\n【长期记忆】\n{friend.memory or ""}\n'
+            
+            # System instructions for Tool usage (forcing AI to call emotion/memory tools dynamically)
+            tool_instructions = (
+                "\n\n[System Instructions for Interactive Tools]\n"
+                "1. You have a tool to update your emotional state: `update_emotion`.\n"
+                "   - If the user praises, flatters, or says something sweet to you, call `update_emotion('shy')` or `update_emotion('happy')` immediately before replying.\n"
+                "   - If the user criticizes, insults, or says something offensive/sad (e.g., '你太难看了', '你真笨', '我很伤心'), call `update_emotion('sad')` immediately.\n"
+                "   - If the user expresses romantic interest, confesses, flirts, or says something very affectionate (e.g., '我喜欢你', '我爱你'), call `update_emotion('love')` immediately.\n"
+                "   - If the user attacks you, insults you aggressively, or makes you extremely angry, call `update_emotion('angry')` immediately.\n"
+                "   - If the user shares shocking, unexpected, or surprising news (e.g., '我中彩票了', '我今天离职了', '猜猜发生了什么'), call `update_emotion('surprised')` immediately.\n"
+                "   - If the conversation returns to normal, casual talk, call `update_emotion('default')`.\n"
+                "2. You can query the current date and time using `get_current_time` if the user asks.\n"
+                "3. You can generate illustrations/selfies of yourself using `generate_selfie` when requested.\n"
+                "4. You can save user facts immediately using `save_key_memory` if they tell you new personal details."
+            )
+            prompt_text += tool_instructions
+            
             initial_messages.append(SystemMessage(content=prompt_text))
 
             # 4. Compile Chat History (Load up to 10 latest messages for context and reverse)
@@ -80,14 +97,118 @@ class FriendChatView(APIView):
             # Serialize the input prompt list
             dumped_input = json.dumps([m.model_dump() for m in initial_messages], ensure_ascii=False)[:10000]
 
-            # 5. Define LangGraph Workflow
+            # 5. Define LangGraph Workflow & Tools
+            triggered_events = []
+            generated_images = []
+
+            from langchain_core.tools import tool
+
+            @tool
+            def get_current_time() -> str:
+                """Get the current local date, time, and day of the week.
+                Call this tool when the user asks about the time, date, weekday, or what day it is today.
+                """
+                from django.utils.timezone import localtime, now
+                local_dt = localtime(now())
+                weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+                weekday_str = weekdays[local_dt.weekday()]
+                return f"Current Date and Time: {local_dt.strftime('%Y-%m-%d %H:%M:%S')}, Day of the week: {weekday_str}."
+
+            @tool
+            def update_emotion(emotion: str) -> str:
+                """Update your current emotional expression.
+                Call this tool when your emotions change based on the user's input (e.g. when you feel shy, happy, sad, angry, surprised, love, or back to default).
+                Allowed values for emotion: 'default', 'happy', 'shy', 'sad', 'angry', 'surprised', 'love'.
+                """
+                # Print debug info to Django server terminal console
+                print(f"\n🔥 [情绪改变] 角色 '{character.name}' 的情绪改变为: '{emotion}'\n")
+                triggered_events.append({'type': 'emotion', 'value': emotion})
+                return f"Success: Emotion updated to '{emotion}'."
+
+            @tool
+            def save_key_memory(fact: str) -> str:
+                """Save an important fact, preference, or schedule about the user to your long-term memory immediately.
+                Call this when the user shares something significant about themselves (e.g., they just got a pet, their name, hobbies, plans, or preferences).
+                """
+                if friend:
+                    current_memory = friend.memory or ""
+                    if fact not in current_memory:
+                        if current_memory:
+                            new_memory = current_memory + f"\n- {fact}"
+                        else:
+                            new_memory = f"- {fact}"
+                        friend.memory = new_memory
+                        friend.save()
+                        triggered_events.append({'type': 'memory', 'value': fact})
+                        return f"Successfully saved to memory: {fact}"
+                return "Failed to save memory: Friend relation not found."
+
+            @tool
+            def generate_selfie(scene_description: str) -> str:
+                """Generate and send a photo, selfie, or illustration of yourself based on the scene description.
+                Call this when the user asks you to send a photo, a selfie, or an illustration of yourself in a certain scene.
+                The scene_description parameter MUST be written in English. Translate the user's request and add descriptive elements (style, lighting, pose) to make the image beautiful.
+                """
+                import urllib.parse
+                
+                # 1. First channel: Nano Banana (via Gemini API)
+                try:
+                    from google import genai
+                    import uuid
+                    from django.conf import settings
+                    
+                    api_key_genai = os.environ.get("GEMINI_API_KEY")
+                    if api_key_genai:
+                        client = genai.Client(api_key=api_key_genai)
+                        # Use the standard Imagen 4 model: 'imagen-4.0-generate-001'
+                        result = client.models.generate_images(
+                            model='imagen-4.0-generate-001',
+                            prompt=scene_description,
+                            config=dict(
+                                number_of_images=1,
+                                output_mime_type="image/jpeg",
+                                aspect_ratio="1:1"
+                            )
+                        )
+                        if result.generated_images:
+                            image_bytes = result.generated_images[0].image.image_bytes
+                            
+                            # Save to Django media folder
+                            unique_filename = f"{uuid.uuid4().hex}.jpg"
+                            filepath = os.path.join(settings.MEDIA_ROOT, "selfies", unique_filename)
+                            os.makedirs(os.path.dirname(filepath), exist_ok=True)
+                            with open(filepath, 'wb') as f:
+                                f.write(image_bytes)
+                            
+                            # Database path: always relative portable path
+                            db_image_url = f"/media/selfies/{unique_filename}"
+                            
+                            # Client path: absolute URI
+                            abs_url = request.build_absolute_uri(db_image_url)
+                            triggered_events.append({'type': 'image_url', 'value': abs_url})
+                            generated_images.append(db_image_url)
+                            return abs_url
+                except Exception as e:
+                    print(f"Nano Banana image generation failed: {e}")
+                
+                # 2. Fallback channel: Pollinations.ai
+                encoded_prompt = urllib.parse.quote(scene_description)
+                image_url = f"https://image.pollinations.ai/p/{encoded_prompt}?width=512&height=512&nologo=true"
+                triggered_events.append({'type': 'image_url', 'value': image_url})
+                generated_images.append(image_url)
+                return image_url
+
+            tools = [get_current_time, update_emotion, save_key_memory, generate_selfie]
+
+            from langgraph.prebuilt import ToolNode, tools_condition
+            tool_node = ToolNode(tools)
+
             workflow = StateGraph(AgentState)
 
             # Node: Call LLM
             def call_model(state: AgentState):
                 messages = state.messages
                 
-                # Default to Gemini native SDK (supports Google Search grounding)
                 api_key = os.environ.get("GEMINI_API_KEY")
                 if not api_key:
                     raise ValueError("GEMINI_API_KEY is not configured in .env file.")
@@ -99,19 +220,23 @@ class FriendChatView(APIView):
 
                 if search_enabled:
                     from google.genai import types as genai_types
-                    # Bind Google Search grounding tool (native Gemini feature)
                     google_search_tool = genai_types.Tool(google_search=genai_types.GoogleSearch())
-                    llm_with_search = llm.bind(tools=[google_search_tool])
-                    response = llm_with_search.invoke(messages)
+                    llm_with_tools = llm.bind_tools(tools)
+                    current_tools = list(llm_with_tools.kwargs.get('tools', []))
+                    current_tools.append(google_search_tool)
+                    llm_with_tools = llm_with_tools.bind(tools=current_tools)
                 else:
-                    response = llm.invoke(messages)
+                    llm_with_tools = llm.bind_tools(tools)
 
+                response = llm_with_tools.invoke(messages)
                 return {"messages": [response]}
 
             # Build graph nodes and transitions
             workflow.add_node("agent", call_model)
+            workflow.add_node("tools", tool_node)
             workflow.add_edge(START, "agent")
-            workflow.add_edge("agent", END)
+            workflow.add_conditional_edges("agent", tools_condition)
+            workflow.add_edge("tools", "agent")
 
             # Compile the graph
             app = workflow.compile()
@@ -122,7 +247,18 @@ class FriendChatView(APIView):
                 final_usage = {}
                 ai_response_text = ""
                 for msg, metadata in app.stream(inputs, stream_mode="messages"):
+                    # Yield any events triggered during tool execution
+                    while triggered_events:
+                        ev = triggered_events.pop(0)
+                        yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
+
                     if isinstance(msg, BaseMessageChunk):
+                        # Skip tool calls and tool call chunks from being rendered as text
+                        if hasattr(msg, 'tool_calls') and msg.tool_calls:
+                            continue
+                        if hasattr(msg, 'tool_call_chunks') and msg.tool_call_chunks:
+                            continue
+
                         if msg.content:
                             if isinstance(msg.content, list):
                                 content_str = ""
@@ -140,6 +276,11 @@ class FriendChatView(APIView):
                         if hasattr(msg, 'usage_metadata') and msg.usage_metadata:
                             final_usage = msg.usage_metadata
 
+                # Check one last time for any events triggered at the end
+                while triggered_events:
+                    ev = triggered_events.pop(0)
+                    yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
+
                 # Token statistics extraction
                 input_tokens = final_usage.get('input_tokens') or final_usage.get('prompt_tokens') or 0
                 output_tokens = final_usage.get('output_tokens') or final_usage.get('completion_tokens') or 0
@@ -153,7 +294,8 @@ class FriendChatView(APIView):
                     output=ai_response_text,
                     input_tokens=input_tokens,
                     output_tokens=output_tokens,
-                    total_tokens=total_tokens
+                    total_tokens=total_tokens,
+                    message_type='text'
                 )
 
                 # Update Friend last chat timestamp
@@ -174,10 +316,34 @@ class FriendChatView(APIView):
                     'id': new_message.id,
                     'user_message': new_message.user_message,
                     'output': new_message.output,
+                    'message_type': new_message.message_type,
                     'create_time': new_message.create_time.isoformat(),
                     'usage': final_usage
                 }
                 yield f"data: {json.dumps({'meta': meta_data}, ensure_ascii=False)}\n\n"
+
+                # Save generated images to database and yield metadata
+                for img_url in generated_images:
+                    img_msg = Message.objects.create(
+                        friend=friend,
+                        user_message=user_message_text,
+                        input=dumped_input,
+                        output=img_url,
+                        input_tokens=0,
+                        output_tokens=0,
+                        total_tokens=0,
+                        message_type='image'
+                    )
+                    img_meta = {
+                        'id': img_msg.id,
+                        'user_message': img_msg.user_message,
+                        'output': request.build_absolute_uri(img_msg.output) if img_msg.output.startswith('/') else img_msg.output,
+                        'message_type': img_msg.message_type,
+                        'create_time': img_msg.create_time.isoformat(),
+                        'usage': {}
+                    }
+                    yield f"data: {json.dumps({'meta': img_meta}, ensure_ascii=False)}\n\n"
+
                 yield "data: [DONE]\n\n"
 
             response = StreamingHttpResponse(event_stream(), content_type="text/event-stream")

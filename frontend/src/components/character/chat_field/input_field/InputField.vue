@@ -9,7 +9,7 @@ const props = defineProps({
     }
 })
 
-const emit = defineEmits(['pushBackMessage', 'addToLastMessage'])
+const emit = defineEmits(['pushBackMessage', 'addToLastMessage', 'emotionChange'])
 
 const inputText = ref('')
 const isSending = ref(false)
@@ -66,8 +66,21 @@ const handleSend = async () => {
                     // Stream chunk into the last assistant message
                     emit('addToLastMessage', json.content)
                 } else if (json.meta) {
-                    // Finalize: set the exact saved output and timestamp
-                    emit('addToLastMessage', null, json.meta)
+                    if (json.meta.message_type === 'image') {
+                        // Image-type message: push as a new chat card rather than overwriting the text message placeholder
+                        emit('pushBackMessage', {
+                            role: 'assistant',
+                            content: json.meta.output,
+                            message_type: 'image',
+                            time: json.meta.create_time
+                        })
+                    } else {
+                        // Finalize the text message placeholder
+                        emit('addToLastMessage', null, json.meta)
+                    }
+                } else if (json.type === 'emotion') {
+                    // Bubble the emotion change up to the parent component
+                    emit('emotionChange', json.value)
                 }
             },
             onerror(err) {

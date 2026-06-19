@@ -66,6 +66,7 @@ async function loadMore() {
                     id: `ai-${m.id}`,
                     role: 'assistant',
                     content: m.output,
+                    message_type: m.message_type,
                     time: m.create_time
                 })
                 emit('pushFrontMessage', {
@@ -101,6 +102,7 @@ onMounted(async () => {
     }
 
     await loadMore()
+    scrollToBottom()
 
     observer = new IntersectionObserver(
         entries => {
@@ -202,6 +204,9 @@ defineExpose({ scrollToBottom })
                         </div>
                     </div>
                     <!-- Content when streaming or complete -->
+                    <div v-else-if="msg.message_type === 'image'" class="overflow-hidden rounded-2xl rounded-bl-sm shadow-md border border-white/10 max-w-xs sm:max-w-sm">
+                        <img :src="msg.content" alt="Selfie" class="object-cover w-full h-auto max-h-80 hover:scale-105 transition-transform duration-300" />
+                    </div>
                     <div v-else
                         class="bg-white/15 backdrop-blur-md text-white rounded-2xl rounded-bl-sm px-4 py-2.5 text-base leading-relaxed shadow-md border border-white/10 markdown-content"
                         v-html="renderMarkdown(msg.content)">

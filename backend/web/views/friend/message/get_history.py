@@ -33,10 +33,14 @@ class GetHistoryView(APIView):
         
         messages_data = []
         for m in messages:
+            output_val = m.output
+            if m.message_type == 'image' and output_val and output_val.startswith('/'):
+                output_val = request.build_absolute_uri(output_val)
             messages_data.append({
                 'id': m.id,
                 'user_message': m.user_message,
-                'output': m.output,
+                'output': output_val,
+                'message_type': m.message_type,
                 'create_time': m.create_time.isoformat()
             })
             
