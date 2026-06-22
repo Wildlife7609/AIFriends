@@ -64,6 +64,16 @@ class FriendChatView(APIView):
             initial_messages: list[BaseMessage] = []
             
             prompt_text = character.prompt or ''
+            
+            # Retrieve relevant character lore from LanceDB if indexed successfully
+            if character.lore_status == 'success':
+                from web.utils.vector_db import query_character_lore
+                lore_chunks = query_character_lore(character.id, user_message_text, top_k=3)
+                if lore_chunks:
+                    prompt_text += "\n【相关背景设定】\n"
+                    for idx, chunk in enumerate(lore_chunks, 1):
+                        prompt_text += f"{idx}. {chunk}\n"
+
             prompt_text += f'\n【长期记忆】\n{friend.memory or ""}\n'
             
             # System instructions for Tool usage (forcing AI to call emotion/memory tools dynamically)

@@ -25,6 +25,7 @@ class CharacterCreateView(APIView):
             tags = request.data.get('tags', '').strip()[:500]
             voice_id = request.data.get('voice_id', '').strip()[:100]
             model_provider = request.data.get('model_provider', 'gemini').strip()[:50]
+            lore_text = request.data.get('lore_text', '').strip()
 
             # File inputs
             photo = request.FILES.get('photo', None)
@@ -62,8 +63,13 @@ class CharacterCreateView(APIView):
                 profile=profile,
                 tags=tags,
                 voice_id=voice_id,
-                model_provider=model_provider
+                model_provider=model_provider,
+                lore_text=lore_text
             )
+
+            # Trigger vector indexing asynchronously
+            from web.utils.vector_db import index_character_lore
+            index_character_lore(character.id, lore_text)
 
             return Response({
                 'result': True,

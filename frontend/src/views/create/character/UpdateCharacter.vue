@@ -12,6 +12,7 @@ import Greeting from './components/Greeting.vue'
 import Tags from './components/Tags.vue'
 import VoiceId from './components/VoiceId.vue'
 import IsPublic from './components/IsPublic.vue'
+import Lore from './components/Lore.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -26,6 +27,7 @@ const safeSetTimeout = (fn, delay) => {
 
 onBeforeUnmount(() => {
     activeTimeouts.forEach(clearTimeout)
+    stopPollingLoreStatus()
 })
 
 // Refs to grab data from child components (File uploads only)
@@ -34,6 +36,41 @@ const bgRef = useTemplateRef('bgRef')
 
 // Data-driven state for textual fields
 const character = ref({})
+const originalLoreText = ref('')
+let pollInterval = null
+
+const startPollingLoreStatus = () => {
+    if (pollInterval) return
+    pollInterval = setInterval(async () => {
+        try {
+            const res = await api.get('/api/create/character/get_single/', {
+                params: {
+                    character_id: characterId.value
+                }
+            })
+            const data = res.data
+            if (data.result === true) {
+                character.value.lore_status = data.data.lore_status
+                character.value.lore_error = data.data.lore_error
+                if (data.data.lore_status === 'success' || data.data.lore_status === 'failed') {
+                    stopPollingLoreStatus()
+                }
+            } else {
+                stopPollingLoreStatus()
+            }
+        } catch (error) {
+            console.error('Error polling lore status:', error)
+            stopPollingLoreStatus()
+        }
+    }, 2000)
+}
+
+const stopPollingLoreStatus = () => {
+    if (pollInterval) {
+        clearInterval(pollInterval)
+        pollInterval = null
+    }
+}
 
 // Loading & Toast State
 const isFetching = ref(true)
@@ -78,11 +115,16 @@ onMounted(async () => {
             const charData = data.data
             // Pre-fill all fields beautifully using data-driven approach
             character.value = charData
+            originalLoreText.value = charData.lore_text || ''
 
             // Photos
             initialPhoto.value = charData.photo
             // Background image needs special handling since it doesn't use props currently
             if (bgRef.value) bgRef.value.previewUrl = charData.background_image
+            
+            if (charData.lore_status === 'indexing' || charData.lore_status === 'pending') {
+                startPollingLoreStatus()
+            }
         } else {
             showToast(data.msg || 'Failed to fetch character', false)
             safeSetTimeout(() => router.push('/404'), 1500)
@@ -99,7 +141,7 @@ const submitCharacter = async () => {
     try {
         isSubmitting.value = true
 
-        const { name, profile, prompt, greeting, tags, voice_id: voiceId, model_provider: modelProvider, is_public: isPublic } = character.value
+        const { name, profile, prompt, greeting, tags, voice_id: voiceId, model_provider: modelProvider, is_public: isPublic, lore_text: loreText } = character.value
 
         const photoFile = photoRef.value?.getUploadFile()
         const bgFile = bgRef.value?.getUploadFile()
@@ -129,6 +171,7 @@ const submitCharacter = async () => {
 
         if (prompt) formData.append('prompt', prompt)
         if (greeting) formData.append('greeting', greeting)
+        if (loreText !== undefined) formData.append('lore_text', loreText)
         if (tags) formData.append('tags', tags)
         if (voiceId) formData.append('voice_id', voiceId)
         formData.append('model_provider', modelProvider || 'gemini')
@@ -140,7 +183,8 @@ const submitCharacter = async () => {
 
         if (data.result === true) {
             showToast('Character updated successfully!', true)
-            // Redirect after success (e.g., to dashboard)
+            // If the lore was updated, we could start polling if they stay on page,
+            // but since we are redirecting, we just let it redirect.
             safeSetTimeout(() => {
                 router.push('/')
             }, 1000)
@@ -214,6 +258,12 @@ const submitCharacter = async () => {
                                 class="bg-base-200/40 rounded-2xl p-6 flex flex-col gap-5 border border-base-200 shadow-sm">
                                 <Prompt v-model="character.prompt"></Prompt>
                                 <Greeting v-model="character.greeting"></Greeting>
+                                <Lore 
+                                    v-model="character.lore_text" 
+                                    :status="character.lore_status" 
+                                    :error="character.lore_error" 
+                                    @retry="submitCharacter"
+                                ></Lore>
                                 <div class="flex flex-col sm:flex-row gap-5">
                                     <Tags v-model="character.tags" class="flex-1"></Tags>
                                     <VoiceId v-model="character.voice_id" class="flex-1"></VoiceId>

@@ -1,0 +1,3 @@
+lancedb
+pyarrow
+ipython

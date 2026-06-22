@@ -33,6 +33,9 @@ class Character(models.Model):
         choices=[('gemini', 'Gemini'), ('deepseek', 'DeepSeek')]
     )
     chat_count = models.IntegerField(default=0)
+    lore_text = models.TextField(blank=True, default='')
+    lore_status = models.CharField(max_length=20, default='pending')  # 'pending', 'indexing', 'success', 'failed'
+    lore_error = models.TextField(blank=True, default='')
 
     def __str__(self):
         return f"{self.author.user.username} - {self.name} - {localtime(self.create_time).strftime('%Y-%m-%d %H:%M:%S')}"

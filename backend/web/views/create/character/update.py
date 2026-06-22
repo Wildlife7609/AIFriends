@@ -52,6 +52,36 @@ class CharacterUpdateView(APIView):
                 is_public_raw = request.data.get('is_public')
                 character.is_public = str(is_public_raw).lower() == 'true'
 
+            # ---------- lore 文本处理（支持 GB18030） ----------
+            import chardet
+            lore_changed = False
+            # 支持两种方式：直接字段或上传文件
+            # ---------- lore 文本处理（支持 GB18030，限制大小） ----------
+            if 'lore_file' in request.FILES:
+                # 读取二进制并检测大小（默认10 MB）
+                raw_bytes = request.FILES['lore_file'].read()
+                MAX_SIZE = 10 * 1024 * 1024  # 10 MB
+                if len(raw_bytes) > MAX_SIZE:
+                    return Response({
+                        'result': False,
+                        'msg': f'Uploaded file exceeds the maximum allowed size of {MAX_SIZE // (1024*1024)} MB.'
+                    })
+                # 检测并解码字符集
+                try:
+                    new_lore = raw_bytes.decode('utf-8')
+                except UnicodeDecodeError:
+                    detected = chardet.detect(raw_bytes)
+                    encoding = detected.get('encoding') or 'utf-8'
+                    new_lore = raw_bytes.decode(encoding, errors='replace')
+                new_lore = new_lore.strip()
+            else:
+                new_lore = request.data.get('lore_text', '').strip()
+
+            if character.lore_text != new_lore or character.lore_status == 'failed':
+                character.lore_text = new_lore
+                character.lore_status = 'pending'
+                lore_changed = True
+
             # 4. Update File Fields (only if new files are uploaded)
             if 'photo' in request.FILES:
                 character.photo = request.FILES.get('photo')
@@ -62,6 +92,10 @@ class CharacterUpdateView(APIView):
             # 5. Update timestamp and save
             character.update_time = now()
             character.save()
+
+            if lore_changed:
+                from web.utils.vector_db import index_character_lore
+                index_character_lore(character.id, character.lore_text)
 
             return Response({
                 'result': True,

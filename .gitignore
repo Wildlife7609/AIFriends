@@ -14,3 +14,7 @@ static/
 .env
 *.env
 backend/.env
+
+# 向量数据库本地文件
+lancedb/
+backend/lancedb/

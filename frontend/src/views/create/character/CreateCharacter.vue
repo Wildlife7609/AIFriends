@@ -13,6 +13,7 @@ import Greeting from './components/Greeting.vue'
 import Tags from './components/Tags.vue'
 import VoiceId from './components/VoiceId.vue'
 import IsPublic from './components/IsPublic.vue'
+import Lore from './components/Lore.vue'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -36,7 +37,8 @@ const bgRef = useTemplateRef('bgRef')
 // Data-driven state for textual fields
 const character = ref({
     is_public: true,
-    model_provider: 'gemini'
+    model_provider: 'gemini',
+    lore_text: ''
 })
 
 // Loading & Toast State
@@ -62,7 +64,7 @@ const submitCharacter = async () => {
     try {
         isSubmitting.value = true
 
-        const { name, profile, prompt, greeting, tags, voice_id: voiceId, model_provider: modelProvider, is_public: isPublic } = character.value
+        const { name, profile, prompt, greeting, tags, voice_id: voiceId, model_provider: modelProvider, is_public: isPublic, lore_text: loreText } = character.value
 
         const photoFile = photoRef.value?.getUploadFile()
         const bgFile = bgRef.value?.getUploadFile()
@@ -93,6 +95,7 @@ const submitCharacter = async () => {
         
         if (prompt) formData.append('prompt', prompt)
         if (greeting) formData.append('greeting', greeting)
+        if (loreText) formData.append('lore_text', loreText)
         if (tags) formData.append('tags', tags)
         if (voiceId) formData.append('voice_id', voiceId)
         formData.append('model_provider', modelProvider || 'gemini')
@@ -161,6 +164,7 @@ const submitCharacter = async () => {
                             <div class="bg-base-200/40 rounded-2xl p-6 flex flex-col gap-5 border border-base-200 shadow-sm">
                                 <Prompt v-model="character.prompt"></Prompt>
                                 <Greeting v-model="character.greeting"></Greeting>
+                                <Lore v-model="character.lore_text"></Lore>
                                 <div class="flex flex-col sm:flex-row gap-5">
                                     <Tags v-model="character.tags" class="flex-1"></Tags>
                                     <VoiceId v-model="character.voice_id" class="flex-1"></VoiceId>

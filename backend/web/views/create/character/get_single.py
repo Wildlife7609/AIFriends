@@ -35,6 +35,9 @@ class CharacterGetSingleView(APIView):
                 'profile': character.profile,
                 'tags': character.tags,
                 'voice_id': character.voice_id,
+                'lore_text': character.lore_text,
+                'lore_status': character.lore_status,
+                'lore_error': character.lore_error,
             }
 
             return Response({

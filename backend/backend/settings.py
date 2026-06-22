@@ -120,7 +120,16 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
 STATIC_URL = 'static/'
-STATICFILES_DIRS = [  # 开发阶段使用，生产阶段需要注释掉
+
+# ---------- 上传大小限制（提升到 20 MB） ----------
+# Django 默认的 DATA_UPLOAD_MAX_MEMORY_SIZE 为约 2.5 MB，
+# 对于包括图片、背景图以及文本文件在内的角色创建请求会超过此限。
+# 将其以及 FILE_UPLOAD_MAX_MEMORY_SIZE 提升到 20 MB，以容纳更大的文件。
+# 这只影响内存中临时保存的大小，仍然会将大文件写入磁盘临时文件。
+DATA_UPLOAD_MAX_MEMORY_SIZE = 20 * 1024 * 1024  # 20 MB
+FILE_UPLOAD_MAX_MEMORY_SIZE = 20 * 1024 * 1024  # 20 MB
+
+STATICFILES_DIRS = [
     BASE_DIR / 'static',
 ]
 
