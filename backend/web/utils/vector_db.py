@@ -137,12 +137,14 @@ def bg_index_character_lore(character_id, raw_text):
             if not response or not hasattr(response, 'embeddings'):
                 raise RuntimeError("Failed to obtain embeddings from Google GenAI API.")
                 
-            for idx, emb in enumerate(response.embeddings):
-                data_to_insert.append({
-                    "character_id": character_id,
-                    "text": batch_chunks[idx],
-                    "vector": emb.values
-                })
+            # Safely handle possible None embeddings
+                embeddings = response.embeddings or []
+                for idx, emb in enumerate(embeddings):
+                    data_to_insert.append({
+                        "character_id": character_id,
+                        "text": batch_chunks[idx],
+                        "vector": emb.values
+                    })
                 
         # 6. Insert data and update database status
         table.add(data_to_insert)
@@ -219,10 +221,11 @@ def query_character_lore(character_id, query_text, top_k=3):
             config=dict(output_dimensionality=768)
         )
         
-        if not response or not hasattr(response, 'embeddings') or len(response.embeddings) == 0:
+        embeddings = getattr(response, "embeddings", None) or []
+        if not embeddings:
             return []
             
-        query_vector = response.embeddings[0].values
+        query_vector = embeddings[0].values
         
         # Query vector database filtered by character_id
         results = (
