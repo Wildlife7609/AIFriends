@@ -87,8 +87,15 @@ def bg_index_character_lore(character_id, raw_text):
     close_old_connections()
     
     try:
-        # 1. Update status to indexing
+        # Fetch current state from DB
         character = Character.objects.get(id=character_id)
+        
+        # If the lore text has changed since this thread was spawned, abort
+        if character.lore_text != raw_text:
+            print(f"Character {character_id} lore text was modified/cleared in DB before indexing started. Aborting.")
+            return
+
+        # 1. Update status to indexing
         character.lore_status = 'indexing'
         character.lore_error = ''
         character.save()
@@ -104,15 +111,19 @@ def bg_index_character_lore(character_id, raw_text):
         
         # If text is empty, set status to success and finish
         if not raw_text.strip():
-            character.lore_status = 'success'
-            character.save()
+            character.refresh_from_db()
+            if character.lore_text == raw_text:
+                character.lore_status = 'success'
+                character.save()
             return
             
         # 4. Segment text into chunks
         chunks = chunk_text(raw_text)
         if not chunks:
-            character.lore_status = 'success'
-            character.save()
+            character.refresh_from_db()
+            if character.lore_text == raw_text:
+                character.lore_status = 'success'
+                character.save()
             return
             
         # 5. Fetch embeddings from Google GenAI API in batches to stay within rate limits
@@ -126,6 +137,17 @@ def bg_index_character_lore(character_id, raw_text):
         data_to_insert = []
         
         for i in range(0, len(chunks), batch_size):
+            # Check if character still exists and has not changed before calling Google GenAI embedding API
+            try:
+                db_char = Character.objects.get(id=character_id)
+            except Character.DoesNotExist:
+                print(f"Character {character_id} was deleted during indexing. Aborting background thread.")
+                return
+
+            if db_char.lore_text != raw_text:
+                print(f"Character {character_id} lore text was modified/cleared in DB during indexing. Aborting background thread.")
+                return
+
             batch_chunks = chunks[i:i+batch_size]
             
             response = client.models.embed_content(
@@ -146,22 +168,35 @@ def bg_index_character_lore(character_id, raw_text):
                     "vector": emb.values
                 })
                 
-        # 6. Insert data and update database status
+        # 6. Check if character still exists and has not changed before committing to LanceDB
+        try:
+            db_char = Character.objects.get(id=character_id)
+        except Character.DoesNotExist:
+            print(f"Character {character_id} was deleted during indexing. Aborting.")
+            return
+
+        if db_char.lore_text != raw_text:
+            print(f"Character {character_id} lore text was modified/cleared in DB before final commit. Aborting.")
+            return
+            
         table.add(data_to_insert)
         
-        character.lore_status = 'success'
-        character.lore_error = ''
-        character.save()
+        db_char.lore_status = 'success'
+        db_char.lore_error = ''
+        db_char.save()
         
     except Exception as e:
         # Log stack trace for backend debugging
         error_details = traceback.format_exc()
         print(f"Error in bg_index_character_lore for character {character_id}:\n{error_details}")
         try:
+            # Recheck if character exists and has not been modified before marking it failed
+            # If the text has changed, another thread is indexing, so we shouldn't overwrite status with 'failed'
             character = Character.objects.get(id=character_id)
-            character.lore_status = 'failed'
-            character.lore_error = f"{type(e).__name__}: {str(e)}"
-            character.save()
+            if character.lore_text == raw_text:
+                character.lore_status = 'failed'
+                character.lore_error = f"{type(e).__name__}: {str(e)}"
+                character.save()
         except Exception as db_err:
             print(f"Failed to update Character error status: {db_err}")
     finally:
@@ -240,3 +275,19 @@ def query_character_lore(character_id, query_text, top_k=3):
     except Exception as e:
         print(f"Error querying LanceDB for character {character_id}: {e}")
         return []
+
+def delete_character_lore_index(character_id):
+    """
+    Remove all vector index entries for a deleted character from LanceDB.
+    """
+    try:
+        db_path = os.path.join(settings.BASE_DIR, 'lancedb')
+        if os.path.exists(db_path):
+            db = lancedb.connect(db_path)
+            if "character_lore" in db.table_names():
+                table = db.open_table("character_lore")
+                table.delete(f"character_id = {character_id}")
+                print(f"Cleaned up LanceDB lore index for character {character_id}")
+    except Exception as e:
+        print(f"Failed to delete character lore index for {character_id}: {e}")
+

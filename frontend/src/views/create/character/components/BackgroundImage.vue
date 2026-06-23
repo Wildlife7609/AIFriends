@@ -44,13 +44,9 @@ defineExpose({
 </script>
 
 <template>
-    <div class="form-control w-full">
-        <label class="label mb-2">
-            <span class="label-text font-bold">Background Image <span class="text-error">*</span></span>
-        </label>
-
+    <div class="form-control w-full lg:h-full lg:flex lg:flex-col">
         <div @click="triggerFileInput"
-            class="relative w-full max-w-[220px] mx-auto aspect-[9/16] bg-base-200 rounded-2xl overflow-hidden cursor-pointer border-2 border-dashed border-base-300 hover:border-primary transition-colors flex flex-col items-center justify-center group shadow-inner">
+            class="relative w-full max-w-[272px] mx-auto bg-base-200 rounded-2xl overflow-hidden cursor-pointer border-2 border-dashed border-base-300 hover:border-primary transition-colors flex flex-col items-center justify-center group shadow-inner aspect-[9/16] lg:aspect-auto lg:h-full lg:flex-1 lg:w-full">
             <!-- Hidden file input -->
             <input type="file" ref="fileInputRef" class="hidden" accept="image/*" @change="handleFileChange" />
 
@@ -87,15 +83,8 @@ defineExpose({
             </div>
         </div>
 
-        <Modal 
-            ref="cropModal" 
-            :viewportWidth="180" 
-            :viewportHeight="320" 
-            viewportType="square" 
-            :boundaryWidth="260" 
-            :boundaryHeight="400" 
-            @crop="onCrop" 
-        />
+        <Modal ref="cropModal" :viewportWidth="180" :viewportHeight="320" viewportType="square" :boundaryWidth="260"
+            :boundaryHeight="400" @crop="onCrop" />
     </div>
 </template>
 

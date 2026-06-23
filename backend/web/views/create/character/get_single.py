@@ -24,6 +24,17 @@ class CharacterGetSingleView(APIView):
                     'msg': 'Character not found or you do not have permission to view it.'
                 })
 
+            if request.query_params.get('only_status') == 'true':
+                return Response({
+                    'result': True,
+                    'msg': 'Success',
+                    'data': {
+                        'id': character.id,
+                        'lore_status': character.lore_status,
+                        'lore_error': character.lore_error,
+                    }
+                })
+
             data = {
                 'id': character.id,
                 'name': character.name,

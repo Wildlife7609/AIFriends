@@ -133,58 +133,87 @@ const submitCharacter = async () => {
                     <p class="text-base-content/60 mt-1">Design a new AI companion with a unique personality and appearance.</p>
                 </div>
 
-                <div class="flex flex-col lg:flex-row gap-10">
-                    
-                    <!-- Left Column: Visuals -->
-                    <div class="flex flex-col gap-6 lg:w-1/3">
-                        <div class="text-center font-bold text-lg border-b border-base-200 pb-2">Appearance</div>
-                        <div class="flex flex-col items-center">
-                            <label class="label w-full"><span class="label-text font-bold">Avatar Photo <span class="text-error">*</span></span></label>
+                <div class="flex flex-col gap-8">
+                    <!-- Row 1: Avatar (1/3) & Identity Details (2/3) -->
+                    <div class="flex flex-col lg:flex-row gap-8 items-start">
+                        <!-- Avatar Column (1/3) -->
+                        <div class="w-full lg:w-1/3 flex flex-col gap-4 items-center">
+                            <h3 class="text-lg font-bold flex items-center gap-2 w-full justify-center lg:justify-start">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-primary" viewBox="0 0 20 20" fill="currentColor">
+                                    <path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd" />
+                                </svg>
+                                Avatar Photo <span class="text-error">*</span>
+                            </h3>
                             <Photo ref="photoRef"></Photo>
                         </div>
-                        <BackgroundImage ref="bgRef"></BackgroundImage>
-                        <IsPublic v-model="character.is_public"></IsPublic>
+                        <!-- Identity Details Column (2/3) -->
+                        <div class="w-full lg:w-2/3 flex flex-col gap-4">
+                            <h3 class="text-lg font-bold flex items-center gap-2">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-primary" viewBox="0 0 20 20" fill="currentColor">
+                                    <path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z" />
+                                </svg>
+                                Identity & Personality
+                            </h3>
+                            <Name v-model="character.name"></Name>
+                            <Profile v-model="character.profile"></Profile>
+                        </div>
                     </div>
 
-                    <!-- Right Column: Details -->
-                    <div class="flex flex-col gap-6 lg:w-2/3">
-                        <div class="text-center font-bold text-lg border-b border-base-200 pb-2">Identity & Personality</div>
-                        
-                        <Name v-model="character.name"></Name>
-                        <Profile v-model="character.profile"></Profile>
-                        
-                        <!-- Advanced Settings (Unfolded & Beautiful) -->
-                        <div class="mt-4 pt-6 border-t border-base-200">
-                            <h3 class="text-lg font-bold mb-4 flex items-center gap-2">
+                    <!-- Divider -->
+                    <div class="border-t border-base-200 my-2"></div>
+
+                    <!-- Row 2: Cover Visual (1/3) & Configuration Details (2/3) -->
+                    <div class="flex flex-col lg:flex-row gap-8 items-stretch">
+                        <!-- Cover Visual Column (1/3) -->
+                        <div class="w-full lg:w-1/3 flex flex-col gap-4 items-stretch">
+                            <h3 class="text-lg font-bold flex items-center gap-2">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-primary" viewBox="0 0 20 20" fill="currentColor">
+                                    <path fill-rule="evenodd" d="M4 3a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V5a2 2 0 00-2-2H4zm12 12H4l4-8 3 6 2-4 3 6z" clip-rule="evenodd" />
+                                </svg>
+                                Background Image <span class="text-error">*</span>
+                            </h3>
+                            <BackgroundImage ref="bgRef" class="flex-1"></BackgroundImage>
+                        </div>
+                        <!-- Configuration Details Column (2/3) -->
+                        <div class="w-full lg:w-2/3 flex flex-col gap-4">
+                            <h3 class="text-lg font-bold flex items-center gap-2">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-primary" viewBox="0 0 20 20" fill="currentColor">
                                     <path fill-rule="evenodd" d="M11.49 3.17c-.38-1.56-2.6-1.56-2.98 0a1.532 1.532 0 01-2.286.948c-1.372-.836-2.942.734-2.106 2.106.54.886.061 2.042-.947 2.287-1.561.379-1.561 2.6 0 2.978a1.532 1.532 0 01.947 2.287c-.836 1.372.734 2.942 2.106 2.106a1.532 1.532 0 012.287.947c.379 1.561 2.6 1.561 2.978 0a1.533 1.533 0 012.287-.947c1.372.836 2.942-.734 2.106-2.106a1.533 1.533 0 01.947-2.287c1.561-.379 1.561-2.6 0-2.978a1.532 1.532 0 01-.947-2.287c.836-1.372-.734-2.942-2.106-2.106a1.532 1.532 0 01-2.287-.947zM10 13a3 3 0 100-6 3 3 0 000 6z" clip-rule="evenodd" />
                                 </svg>
                                 Advanced Configuration
                             </h3>
-                            <div class="bg-base-200/40 rounded-2xl p-6 flex flex-col gap-5 border border-base-200 shadow-sm">
+                            <div class="bg-base-200/40 rounded-2xl p-6 flex flex-col gap-5 border border-base-200 shadow-sm flex-1">
                                 <Prompt v-model="character.prompt"></Prompt>
                                 <Greeting v-model="character.greeting"></Greeting>
-                                <Lore v-model="character.lore_text"></Lore>
                                 <div class="flex flex-col sm:flex-row gap-5">
                                     <Tags v-model="character.tags" class="flex-1"></Tags>
                                     <VoiceId v-model="character.voice_id" class="flex-1"></VoiceId>
                                 </div>
+                                <IsPublic v-model="character.is_public"></IsPublic>
                             </div>
-                        </div>
-
-                        <div class="card-actions justify-end mt-6 pt-6 border-t border-base-200">
-                            <button @click="$router.push('/')" class="btn btn-ghost hover:bg-base-200 transition-transform">Cancel</button>
-                            <button 
-                                @click="submitCharacter" 
-                                :disabled="isSubmitting"
-                                class="btn btn-primary px-8 shadow-lg shadow-primary/30 hover:scale-[1.02] transition-transform"
-                            >
-                                <span v-if="isSubmitting" class="loading loading-spinner loading-sm"></span>
-                                Create Character
-                            </button>
                         </div>
                     </div>
 
+                    <!-- Divider -->
+                    <div class="border-t border-base-200 my-2"></div>
+
+                    <!-- Row 3: Character Lore (Full Width) -->
+                    <div class="w-full">
+                        <Lore v-model="character.lore_text"></Lore>
+                    </div>
+
+                    <!-- Actions -->
+                    <div class="card-actions justify-end mt-6 pt-6 border-t border-base-200">
+                        <button @click="$router.push('/')" class="btn btn-ghost hover:bg-base-200 transition-transform">Cancel</button>
+                        <button 
+                            @click="submitCharacter" 
+                            :disabled="isSubmitting"
+                            class="btn btn-primary px-8 shadow-lg shadow-primary/30 hover:scale-[1.02] transition-transform"
+                        >
+                            <span v-if="isSubmitting" class="loading loading-spinner loading-sm"></span>
+                            Create Character
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>

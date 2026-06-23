@@ -44,6 +44,18 @@ def test_character_views():
     print(f"   Lore Text: {data['data'].get('lore_text')}")
     print(f"   Lore Status: {data['data'].get('lore_status')}")
     
+    # Test only_status optimization
+    print("\n[Test 1b] Testing CharacterGetSingleView with only_status=true...")
+    request_only_status = factory.get(f"/api/create/character/get_single/?character_id={character.id}&only_status=true")
+    force_authenticate(request_only_status, user=user)
+    response_only_status = view(request_only_status)
+    assert response_only_status.status_code == 200
+    data_only_status = response_only_status.data
+    assert data_only_status['result'] is True
+    assert 'lore_status' in data_only_status['data']
+    assert 'lore_text' not in data_only_status['data']
+    print("✅ GetSingleView only_status optimization works!")
+
     # 3. Test CharacterUpdateView
     print("\n[Test 2] Testing CharacterUpdateView...")
     # Send some updated lore text

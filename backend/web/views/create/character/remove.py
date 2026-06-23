@@ -30,6 +30,10 @@ class CharacterRemoveView(APIView):
             remove_old_photo(character.background_image)
             character.delete()
 
+            # Clean up vector database index
+            from web.utils.vector_db import delete_character_lore_index
+            delete_character_lore_index(character_id)
+
             return Response({
                 'result': True,
                 'msg': 'Character deleted successfully!'
