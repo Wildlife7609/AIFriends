@@ -67,35 +67,36 @@ class FriendChatView(APIView):
             
             # Retrieve relevant character lore from LanceDB if indexed successfully
             if character.lore_status == 'success':
-                from web.utils.vector_db import query_character_lore
-                lore_chunks = query_character_lore(character.id, user_message_text, top_k=3)
-                if lore_chunks:
-                    prompt_text += "\n【相关背景设定】\n"
-                    for idx, chunk in enumerate(lore_chunks, 1):
-                        prompt_text += f"{idx}. {chunk}\n"
+                # Skip RAG query for short greetings/casual talk to save network latency
+                skip_rag = False
+                clean_msg = user_message_text.lower().strip("?,.，。！？")
+                if len(clean_msg) <= 4 or clean_msg in {"你好", "在吗", "早上好", "中午好", "下午好", "晚上好", "hi", "hello", "hey", "haha", "哈哈", "呵呵", "拜拜", "再见", "嗯", "哦", "拉倒", "好吧"}:
+                    skip_rag = True
+                
+                if not skip_rag:
+                    from web.utils.vector_db import query_character_lore
+                    lore_chunks = query_character_lore(character.id, user_message_text, top_k=3)
+                    if lore_chunks:
+                        prompt_text += "\n【相关背景设定】\n"
+                        for idx, chunk in enumerate(lore_chunks, 1):
+                            prompt_text += f"{idx}. {chunk}\n"
 
             prompt_text += f'\n【长期记忆】\n{friend.memory or ""}\n'
             
-            # System instructions for Tool usage (forcing AI to call emotion/memory tools dynamically)
+            # System instructions for Tool usage (concise to speed up prefill)
             tool_instructions = (
-                "\n\n[System Instructions for Interactive Tools]\n"
-                "1. You have a tool to update your emotional state: `update_emotion`.\n"
-                "   - If the user praises, flatters, or says something sweet to you, call `update_emotion('shy')` or `update_emotion('happy')` immediately before replying.\n"
-                "   - If the user criticizes, insults, or says something offensive/sad (e.g., '你太难看了', '你真笨', '我很伤心'), call `update_emotion('sad')` immediately.\n"
-                "   - If the user expresses romantic interest, confesses, flirts, or says something very affectionate (e.g., '我喜欢你', '我爱你'), call `update_emotion('love')` immediately.\n"
-                "   - If the user attacks you, insults you aggressively, or makes you extremely angry, call `update_emotion('angry')` immediately.\n"
-                "   - If the user shares shocking, unexpected, or surprising news (e.g., '我中彩票了', '我今天离职了', '猜猜发生了什么'), call `update_emotion('surprised')` immediately.\n"
-                "   - If the conversation returns to normal, casual talk, call `update_emotion('default')`.\n"
-                "2. You can query the current date and time using `get_current_time` if the user asks.\n"
-                "3. You can generate illustrations/selfies of yourself using `generate_selfie` when requested.\n"
-                "4. You can save user facts immediately using `save_key_memory` if they tell you new personal details."
+                "\n\n[Tools]\n"
+                "- `update_emotion(emotion)`: Call immediately if emotion changes (happy, shy, sad, love, angry, surprised, default).\n"
+                "- `get_current_time()`: Call if user asks date/time.\n"
+                "- `generate_selfie(scene_description)`: Call to show/send photos/selfies.\n"
+                "- `save_key_memory(fact)`: Call immediately to save user personal facts (e.g. names, hobbies, schedule)."
             )
             prompt_text += tool_instructions
             
             initial_messages.append(SystemMessage(content=prompt_text))
 
-            # 4. Compile Chat History (Load up to 10 latest messages for context and reverse)
-            message_raw = list(Message.objects.filter(friend=friend).order_by('-id')[:10])
+            # 4. Compile Chat History (Load up to 6 latest messages for context to speed up prefill)
+            message_raw = list(Message.objects.filter(friend=friend).order_by('-id')[:6])
             message_raw.reverse()
             for msg in message_raw:
                 initial_messages.append(HumanMessage(content=msg.user_message))
@@ -171,9 +172,9 @@ class FriendChatView(APIView):
                     api_key_genai = os.environ.get("GEMINI_API_KEY")
                     if api_key_genai:
                         client = genai.Client(api_key=api_key_genai)
-                        # Use the new recommended Gemini Image model: 'gemini-2.5-flash-image'
+                        # Use the new recommended Gemini Image model: 'gemini-3.1-flash-image'
                         response = client.models.generate_content(
-                            model='gemini-2.5-flash-image',
+                            model='gemini-3.1-flash-image',
                             contents=scene_description,
                             config=types.GenerateContentConfig(
                                 response_modalities=["IMAGE"],

@@ -2,6 +2,8 @@
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import InputField from '@/components/character/chat_field/input_field/InputField.vue'
 import ChatHistory from '@/components/character/chat_field/chat_history/ChatHistory.vue'
+import CharacterPhotoField from '@/components/character/chat_field/character_photo_field/CharacterPhotoField.vue'
+
 
 const props = defineProps(['friend'])
 
@@ -12,6 +14,8 @@ const isOpen = ref(false)
 const isFullscreen = ref(false)
 const history = ref([])
 const currentEmotion = ref('default')
+const isTyping = ref(false)
+
 
 const emotionClass = computed(() => {
     return {
@@ -146,6 +150,7 @@ function closeModal() {
     isFullscreen.value = false
     history.value = []
     currentEmotion.value = 'default'
+    isTyping.value = false
     if (emotionTimer) {
         clearTimeout(emotionTimer)
         emotionTimer = null
@@ -262,20 +267,12 @@ defineExpose({ showModal })
 
                     <!-- Header: character strip -->
                     <div class="relative z-10 flex items-center gap-3 pl-4 pr-28 py-3 bg-black/50 backdrop-blur-md border-b border-white/10 shadow-sm shrink-0">
-                        <div v-if="friend" class="avatar shrink-0 relative">
-                            <div class="w-16 h-16 rounded-full overflow-hidden ring-2 ring-white/30 shadow-lg bg-base-300">
-                                <img v-if="friend.character.photo" :src="friend.character.photo" class="object-cover w-full h-full" />
-                                <span v-else class="flex items-center justify-center w-full h-full text-2xl font-black text-primary">
-                                    {{ friend.character.name?.charAt(0) }}
-                                </span>
-                            </div>
-                            <span class="absolute bottom-0 right-0 flex h-3.5 w-3.5">
-                                <span class="relative inline-flex rounded-full h-3.5 w-3.5 bg-success border-2 border-black/50"></span>
-                            </span>
-                        </div>
-                        <div v-if="friend" class="flex flex-col min-w-0">
-                            <div class="flex items-center gap-2">
-                                <span class="text-white font-bold text-xl leading-tight truncate">{{ friend.character.name }}</span>
+                        <CharacterPhotoField
+                            v-if="friend"
+                            :character="friend.character"
+                            :isTyping="isTyping"
+                        >
+                            <template #name-badge>
                                 <Transition name="fade-badge">
                                     <span v-if="currentEmotion !== 'default'" 
                                           class="text-[11px] px-2 py-0.5 rounded-full font-bold flex items-center gap-1 shadow-sm transition-all duration-300"
@@ -283,9 +280,8 @@ defineExpose({ showModal })
                                         {{ emotionLabel }}
                                     </span>
                                 </Transition>
-                            </div>
-                            <span class="text-sm text-white/50 mt-0.5">Online</span>
-                        </div>
+                            </template>
+                        </CharacterPhotoField>
                     </div>
 
                     <!-- Chat history -->
@@ -309,6 +305,7 @@ defineExpose({ showModal })
                             @pushBackMessage="handlePushBackMessage"
                             @addToLastMessage="handleAddToLastMessage"
                             @emotionChange="handleEmotionChange"
+                            @typingState="isTyping = $event"
                         />
                     </div>
                 </div>

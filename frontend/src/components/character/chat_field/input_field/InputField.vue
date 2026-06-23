@@ -9,7 +9,7 @@ const props = defineProps({
     }
 })
 
-const emit = defineEmits(['pushBackMessage', 'addToLastMessage', 'emotionChange'])
+const emit = defineEmits(['pushBackMessage', 'addToLastMessage', 'emotionChange', 'typingState'])
 
 const inputText = ref('')
 const isSending = ref(false)
@@ -36,6 +36,7 @@ const handleSend = async () => {
     if (!text || isSending.value) return
 
     isSending.value = true
+    emit('typingState', true)
     inputText.value = ''
 
     // 1. Push user message
@@ -92,6 +93,7 @@ const handleSend = async () => {
         console.error(err)
     } finally {
         isSending.value = false
+        emit('typingState', false)
         nextTick(() => inputRef.value?.focus())
     }
 }

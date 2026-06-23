@@ -34,15 +34,8 @@ class FriendGetOrCreateView(APIView):
                 character=character
             )
 
-            # Load message history
+            # History is loaded separately via get_history API, returning empty list to save DB queries
             messages_list = []
-            for m in friend.messages.order_by('create_time'):
-                messages_list.append({
-                    'id': m.id,
-                    'user_message': m.user_message,
-                    'output': m.output,
-                    'create_time': m.create_time.isoformat()
-                })
 
             return Response({
                 'result': True,
