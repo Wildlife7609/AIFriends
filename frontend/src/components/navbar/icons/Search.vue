@@ -8,7 +8,7 @@
   height="24"
   viewBox="0 0 64 64"
   role="img"
-  aria-label="放大镜"
+  aria-label="Search"
 >
   <g stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none">
     <circle cx="26" cy="26" r="14"/>

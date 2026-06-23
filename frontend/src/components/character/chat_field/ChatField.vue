@@ -47,15 +47,15 @@ let pId = 0
 
 const emotionLabel = computed(() => {
     const labels = {
-        'default': '正常',
-        'happy': '😊 喜滋滋',
-        'shy': '😳 羞答答',
-        'sad': '😢 委屈巴巴',
-        'angry': '😡 气呼呼',
-        'surprised': '😲 目瞪口呆',
-        'love': '🥰 心有独钟'
+        'default': 'Normal',
+        'happy': '😊 Cheerful',
+        'shy': '😳 Shy',
+        'sad': '😢 Sad',
+        'angry': '😡 Angry',
+        'surprised': '😲 Surprised',
+        'love': '🥰 In Love'
     }
-    return labels[currentEmotion.value] || '正常'
+    return labels[currentEmotion.value] || 'Normal'
 })
 
 const badgeClass = computed(() => {
