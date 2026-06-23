@@ -19,6 +19,7 @@ const emit = defineEmits(['retry'])
 const fileInput = ref(null)
 const isDragging = ref(false)
 const localError = ref('')
+const localSuccess = ref('')
 const encoding = ref('utf-8')
 const encodings = ['utf-8', 'gbk', 'big5', 'shift-jis']
 
@@ -45,6 +46,7 @@ const handleDrop = (e) => {
 
 const processFile = (file) => {
     localError.value = ''
+    localSuccess.value = ''
     if (!file.name.endsWith('.txt')) {
         localError.value = 'Only .txt files are supported for Lore upload.'
         setTimeout(() => {
@@ -59,6 +61,10 @@ const processFile = (file) => {
         if (buffer instanceof ArrayBuffer) {
             const decoder = new TextDecoder(encoding.value)
             modelValue.value = decoder.decode(buffer)
+            localSuccess.value = `Successfully imported "${file.name}"!`
+            setTimeout(() => {
+                localSuccess.value = ''
+            }, 5000)
         }
     }
     reader.onerror = () => {
@@ -124,6 +130,14 @@ const processFile = (file) => {
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
             <span>{{ localError }}</span>
+        </div>
+
+        <!-- Local Success Notification -->
+        <div v-if="localSuccess" class="alert alert-success shadow-sm rounded-xl py-2 px-4 text-xs font-semibold flex gap-2">
+            <svg xmlns="http://www.w3.org/2000/svg" class="stroke-current shrink-0 h-4 w-4" fill="none" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span>{{ localSuccess }}</span>
         </div>
 
         <!-- Indexing Status Panel -->

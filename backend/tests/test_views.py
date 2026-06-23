@@ -1,9 +1,7 @@
 import os
 import django
-from dotenv import load_dotenv
 
 # Initialize Django first
-load_dotenv()
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "backend.settings")
 django.setup()
 

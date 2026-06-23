@@ -140,7 +140,7 @@ class FriendChatView(APIView):
                 """Save an important fact, preference, or schedule about the user to your long-term memory immediately.
                 Call this when the user shares something significant about themselves (e.g., they just got a pet, their name, hobbies, plans, or preferences).
                 """
-                if friend:
+                if friend is not None:
                     current_memory = friend.memory or ""
                     if fact not in current_memory:
                         if current_memory:
@@ -164,25 +164,32 @@ class FriendChatView(APIView):
                 # 1. First channel: Nano Banana (via Gemini API)
                 try:
                     from google import genai
+                    from google.genai import types
                     import uuid
                     from django.conf import settings
                     
                     api_key_genai = os.environ.get("GEMINI_API_KEY")
                     if api_key_genai:
                         client = genai.Client(api_key=api_key_genai)
-                        # Use the standard Imagen 4 model: 'imagen-4.0-generate-001'
-                        result = client.models.generate_images(
-                            model='imagen-4.0-generate-001',
-                            prompt=scene_description,
-                            config=dict(
-                                number_of_images=1,
-                                output_mime_type="image/jpeg",
-                                aspect_ratio="1:1"
+                        # Use the new recommended Gemini Image model: 'gemini-2.5-flash-image'
+                        response = client.models.generate_content(
+                            model='gemini-2.5-flash-image',
+                            contents=scene_description,
+                            config=types.GenerateContentConfig(
+                                response_modalities=["IMAGE"],
+                                image_config=types.ImageConfig(
+                                    aspect_ratio="1:1"
+                                )
                             )
                         )
-                        if result.generated_images:
-                            image_bytes = result.generated_images[0].image.image_bytes
-                            
+                        image_bytes = None
+                        if response.candidates and response.candidates[0].content and response.candidates[0].content.parts:
+                            for part in response.candidates[0].content.parts:
+                                if part.inline_data:
+                                    image_bytes = part.inline_data.data
+                                    break
+
+                        if image_bytes:
                             # Save to Django media folder
                             unique_filename = f"{uuid.uuid4().hex}.jpg"
                             filepath = os.path.join(settings.MEDIA_ROOT, "selfies", unique_filename)
@@ -232,7 +239,8 @@ class FriendChatView(APIView):
                     from google.genai import types as genai_types
                     google_search_tool = genai_types.Tool(google_search=genai_types.GoogleSearch())
                     llm_with_tools = llm.bind_tools(tools)
-                    current_tools = list(llm_with_tools.kwargs.get('tools', []))
+                    kwargs = getattr(llm_with_tools, "kwargs", {})
+                    current_tools = list(kwargs.get('tools', []))
                     current_tools.append(google_search_tool)
                     llm_with_tools = llm_with_tools.bind(tools=current_tools)
                 else:

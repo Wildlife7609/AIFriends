@@ -138,13 +138,13 @@ def bg_index_character_lore(character_id, raw_text):
                 raise RuntimeError("Failed to obtain embeddings from Google GenAI API.")
                 
             # Safely handle possible None embeddings
-                embeddings = response.embeddings or []
-                for idx, emb in enumerate(embeddings):
-                    data_to_insert.append({
-                        "character_id": character_id,
-                        "text": batch_chunks[idx],
-                        "vector": emb.values
-                    })
+            embeddings = response.embeddings or []
+            for idx, emb in enumerate(embeddings):
+                data_to_insert.append({
+                    "character_id": character_id,
+                    "text": batch_chunks[idx],
+                    "vector": emb.values
+                })
                 
         # 6. Insert data and update database status
         table.add(data_to_insert)
