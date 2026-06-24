@@ -91,7 +91,7 @@ class LoreVectorService:
         """Call GenAI embedding API to convert texts list into high-dimensional vector list."""
         response = self.ai_client.models.embed_content(
             model="gemini-embedding-2",
-            contents=texts,
+            contents=texts,  # type: ignore[arg-type]
             config={"output_dimensionality": self.dimension}
         )
         if not response or not hasattr(response, 'embeddings'):

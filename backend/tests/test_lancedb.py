@@ -35,6 +35,8 @@ def run_test():
         )
         
         print("\n[Step 1] Triggering background vector indexing...")
+        character.lore_text = test_lore
+        character.save()
         index_character_lore(character.id, test_lore)
         
         # 3. Poll indexing status in database
