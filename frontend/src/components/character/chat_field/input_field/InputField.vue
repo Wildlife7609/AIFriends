@@ -1,6 +1,8 @@
 <script setup>
-import { ref, nextTick } from 'vue'
+import { ref, nextTick, onBeforeUnmount } from 'vue'
 import streamApi from '@/js/http/streamApi.js'
+import api from '@/js/http/api.js'
+import { MicVAD } from '@ricky0123/vad-web'
 
 const props = defineProps({
     friendId: {
@@ -9,13 +11,26 @@ const props = defineProps({
     }
 })
 
-const emit = defineEmits(['pushBackMessage', 'addToLastMessage', 'emotionChange', 'typingState'])
+const emit = defineEmits([
+    'pushBackMessage',
+    'addToLastMessage',
+    'emotionChange',
+    'typingState',
+    'stopAudio',
+    'audioChunk',
+    'initAudioStream'
+])
 
 const inputText = ref('')
 const isSending = ref(false)
 const inputRef = ref(null)
-
 const searchEnabled = ref(localStorage.getItem('ai_search_enabled') === 'true')
+
+// Audio / VAD states
+const inputMode = ref('text') // 'text' or 'voice'
+const isSpeaking = ref(false)
+let vadInstance = null
+let currentAbortController = null
 
 function toggleSearch() {
     searchEnabled.value = !searchEnabled.value
@@ -29,11 +44,115 @@ function focus() {
 function close() {
     inputText.value = ''
     isSending.value = false
+    inputMode.value = 'text'
+    stopRecording()
+    if (currentAbortController) {
+        currentAbortController.abort()
+        currentAbortController = null
+    }
+    emit('stopAudio')
+}
+
+// float32 array to 16-bit PCM buffer conversion
+const float32ToInt16 = (float32Array) => {
+    const buffer = new Int16Array(float32Array.length)
+    for (let i = 0; i < float32Array.length; i++) {
+        let s = Math.max(-1, Math.min(1, float32Array[i]))
+        buffer[i] = s < 0 ? s * 0x8000 : s * 0x7fff
+    }
+    return buffer.buffer
+}
+
+const startRecording = async () => {
+    const baseUrl = window.location.port === '5173'
+        ? window.location.origin + "/vad/"
+        : window.location.origin + "/static/frontend/vad/"
+    try {
+        vadInstance = await MicVAD.new({
+            baseAssetPath: baseUrl,
+            onSpeechStart: () => {
+                isSpeaking.value = true
+            },
+            onSpeechEnd: (audio) => {
+                isSpeaking.value = false
+                const pcm16 = float32ToInt16(audio)
+                sendToBackend(pcm16)
+            },
+            ortConfig: (ort) => {
+                ort.env.wasm.wasmPaths = baseUrl
+                ort.env.wasm.numThreads = 1
+                ort.env.logLevel = "error"
+            },
+            positiveSpeechThreshold: 0.5,
+            negativeSpeechThreshold: 0.35,
+            minSpeechFrames: 5,
+            redemptionFrames: 8,
+        })
+        await vadInstance.start()
+    } catch (e) {
+        console.error("VAD 初始化失败:", e)
+    }
+}
+
+const stopRecording = () => {
+    if (vadInstance) {
+        try {
+            vadInstance.destroy()
+        } catch (e) {
+            console.error("VAD destroy error:", e)
+        }
+        vadInstance = null
+    }
+    isSpeaking.value = false
+}
+
+const toggleInputMode = () => {
+    if (inputMode.value === 'text') {
+        inputMode.value = 'voice'
+        startRecording()
+    } else {
+        inputMode.value = 'text'
+        stopRecording()
+    }
+}
+
+const sendToBackend = async (arrayBuffer) => {
+    isSending.value = true
+    emit('typingState', true)
+    emit('stopAudio')
+
+    try {
+        const response = await api.post('/api/friend/message/asr/', arrayBuffer, {
+            headers: {
+                'Content-Type': 'application/octet-stream'
+            }
+        })
+        const text = response.data?.text?.trim()
+        if (text) {
+            inputText.value = text
+            await handleSend()
+        } else {
+            console.warn("ASR returned empty text")
+        }
+    } catch (e) {
+        console.error("ASR Error:", e)
+    } finally {
+        isSending.value = false
+        emit('typingState', false)
+    }
 }
 
 const handleSend = async () => {
     const text = inputText.value.trim()
     if (!text || isSending.value) return
+
+    if (currentAbortController) {
+        currentAbortController.abort()
+    }
+    emit('stopAudio')
+
+    currentAbortController = new AbortController()
+    const signal = currentAbortController.signal
 
     isSending.value = true
     emit('typingState', true)
@@ -53,22 +172,27 @@ const handleSend = async () => {
         time: null
     })
 
+    // Init the audio player stream (in parent ChatField)
+    emit('initAudioStream')
+
     try {
         await streamApi('/api/friend/chat/', {
             method: 'POST',
+            signal: signal,
             body: {
                 friend_id: props.friendId,
                 message: text,
-                search_enabled: searchEnabled.value
+                search_enabled: searchEnabled.value,
+                voice_enabled: true
             },
             onmessage(json, isDone) {
                 if (isDone) return
                 if (json.content) {
-                    // Stream chunk into the last assistant message
                     emit('addToLastMessage', json.content)
+                } else if (json.audio) {
+                    emit('audioChunk', json.audio)
                 } else if (json.meta) {
                     if (json.meta.message_type === 'image') {
-                        // Image-type message: push as a new chat card rather than overwriting the text message placeholder
                         emit('pushBackMessage', {
                             role: 'assistant',
                             content: json.meta.output,
@@ -76,26 +200,43 @@ const handleSend = async () => {
                             time: json.meta.create_time
                         })
                     } else {
-                        // Finalize the text message placeholder
                         emit('addToLastMessage', null, json.meta)
                     }
                 } else if (json.type === 'emotion') {
-                    // Bubble the emotion change up to the parent component
                     emit('emotionChange', json.value)
                 }
             },
             onerror(err) {
+                if (err.name === 'AbortError') {
+                    console.log("Stream aborted by user")
+                    return
+                }
                 console.error(err)
                 emit('addToLastMessage', '[Error getting response]')
             }
         })
     } catch (err) {
-        console.error(err)
+        if (err.name === 'AbortError') {
+            console.log("Stream request aborted")
+        } else {
+            console.error(err)
+        }
     } finally {
         isSending.value = false
         emit('typingState', false)
+        currentAbortController = null
         nextTick(() => inputRef.value?.focus())
     }
+}
+
+const handleStop = () => {
+    if (currentAbortController) {
+        currentAbortController.abort()
+        currentAbortController = null
+    }
+    emit('stopAudio')
+    isSending.value = false
+    emit('typingState', false)
 }
 
 const handleKeydown = (e) => {
@@ -105,13 +246,20 @@ const handleKeydown = (e) => {
     }
 }
 
+onBeforeUnmount(() => {
+    stopRecording()
+    if (currentAbortController) {
+        currentAbortController.abort()
+    }
+})
+
 defineExpose({ focus, close })
 </script>
 
 <template>
     <div class="flex items-center gap-3 px-4 py-3 bg-black/50 backdrop-blur-md border-t border-white/10">
-        <!-- Text area -->
-        <div class="flex-1 relative">
+        <!-- Text area (Text Mode) -->
+        <div v-if="inputMode === 'text'" class="flex-1 relative">
             <textarea
                 ref="inputRef"
                 autofocus
@@ -126,6 +274,20 @@ defineExpose({ focus, close })
             />
         </div>
 
+        <!-- Audio Speaking Sound Waves (Voice Mode) -->
+        <div v-else class="flex-1 relative flex items-center justify-center h-10 bg-white/5 border border-white/10 rounded-2xl px-4 overflow-hidden">
+            <div v-if="isSpeaking" class="flex items-center justify-center gap-1 h-6 flex-1">
+                <div
+                    v-for="i in 32" :key="i"
+                    class="w-0.5 bg-blue-400 rounded-full animate-wave"
+                    :style="{ animationDelay: `${i * 0.015}s` }"
+                ></div>
+            </div>
+            <div v-else class="text-white/50 text-sm tracking-wide select-none">
+                Listening... (Start speaking)
+            </div>
+        </div>
+
         <!-- Search Toggle Button -->
         <button
             @click="toggleSearch"
@@ -138,19 +300,56 @@ defineExpose({ focus, close })
             </svg>
         </button>
 
-        <!-- Send button -->
+        <!-- Microphone Toggle Button -->
         <button
+            @click="toggleInputMode"
+            type="button"
+            class="w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200 shrink-0 border"
+            :class="inputMode === 'voice' ? 'bg-primary border-primary text-primary-content hover:bg-primary/80 shadow-lg shadow-primary/30' : 'bg-white/5 border-white/10 text-white/50 hover:bg-white/10 hover:text-white/80'"
+            title="Toggle Voice Input">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 0 0 6-6v-1.5m-6 7.5a6 6 0 0 1-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 0 1-3-3V4.5a3 3 0 1 1 6 0v8.25a3 3 0 0 1-3 3Z" />
+            </svg>
+        </button>
+
+        <!-- Send / Stop Button -->
+        <button
+            v-if="!isSending"
             @click="handleSend"
-            :disabled="isSending || !inputText.trim()"
+            :disabled="!inputText.trim()"
             class="w-10 h-10 rounded-full flex items-center justify-center bg-primary hover:bg-primary/80 border-0 text-primary-content hover:scale-105 active:scale-95 transition-all duration-200 shrink-0 shadow-lg shadow-primary/40"
-            :class="{ 'opacity-40 cursor-not-allowed': isSending || !inputText.trim() }"
+            :class="{ 'opacity-40 cursor-not-allowed': !inputText.trim() }"
             title="Send (Enter)">
-            <span v-if="isSending" class="loading loading-spinner loading-sm"></span>
-            <svg v-else xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M3.478 2.405a.75.75 0 00-.926.94l2.432 7.905H13.5a.75.75 0 010 1.5H4.984l-2.432 7.905a.75.75 0 00.926.94 60.519 60.519 0 0018.445-8.986.75.75 0 000-1.218A60.517 60.517 0 003.478 2.405z" />
+            </svg>
+        </button>
+        <button
+            v-else
+            @click="handleStop"
+            class="w-10 h-10 rounded-full flex items-center justify-center bg-error hover:bg-error/80 border-0 text-error-content hover:scale-105 active:scale-95 transition-all duration-200 shrink-0 shadow-lg shadow-error/40"
+            title="Stop generating">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" class="w-4 h-4" viewBox="0 0 16 16">
+                <rect width="10" height="10" x="3" y="3" rx="1.5" />
             </svg>
         </button>
     </div>
 </template>
 
-<style scoped></style>
+<style scoped>
+.animate-wave {
+    height: 4px;
+    animation: wave-animation 0.6s ease-in-out infinite alternate;
+}
+
+@keyframes wave-animation {
+    0% {
+        height: 4px;
+        opacity: 0.3;
+    }
+    100% {
+        height: 20px;
+        opacity: 1;
+    }
+}
+</style>

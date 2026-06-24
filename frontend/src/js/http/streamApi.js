@@ -29,6 +29,7 @@ export default async function streamApi(url, options = {}) {
                 ...options.headers,
             },
             body: JSON.stringify(options.body || {}),
+            signal: options.signal,
 
             openWhenHidden: true,  // 允许后台运行，防止浏览器因隐藏页面而强制关闭它
             async onopen(response) {

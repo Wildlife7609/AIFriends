@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, onUnmounted } from 'vue'
 import InputField from '@/components/character/chat_field/input_field/InputField.vue'
 import ChatHistory from '@/components/character/chat_field/chat_history/ChatHistory.vue'
 import CharacterPhotoField from '@/components/character/chat_field/character_photo_field/CharacterPhotoField.vue'
@@ -195,6 +195,73 @@ function handlePushFrontMessage(msg) {
     history.value.unshift(msg)
 }
 
+// ================= Sequential Audio Queue Player =================
+let audioQueue = []             // Playlist queue containing Data URLs
+let currentAudio = null         // Currently playing Audio instance
+let isPlaying = false           // Playback state
+
+const initAudioStream = () => {
+    stopAudio()
+    audioQueue = []
+    isPlaying = false
+}
+
+const playNext = () => {
+    if (audioQueue.length === 0) {
+        isPlaying = false
+        currentAudio = null
+        return
+    }
+    
+    isPlaying = true
+    const audioUrl = audioQueue.shift()
+    currentAudio = new Audio(audioUrl)
+    
+    currentAudio.play().catch(e => {
+        console.warn("Audio playback interrupted or blocked by browser policy:", e)
+        playNext()
+    })
+    
+    currentAudio.onended = () => {
+        playNext()
+    }
+    
+    currentAudio.onerror = (e) => {
+        console.error("Audio playback error, skipping chunk:", e)
+        playNext()
+    }
+}
+
+const stopAudio = () => {
+    if (currentAudio) {
+        try {
+            currentAudio.pause()
+        } catch (e) {
+            // Ignore error
+        }
+        currentAudio = null
+    }
+    audioQueue = []
+    isPlaying = false
+}
+
+const handleAudioChunk = (base64Data) => {
+    try {
+        const audioUrl = `data:audio/wav;base64,${base64Data}`
+        audioQueue.push(audioUrl)
+        
+        if (!isPlaying) {
+            playNext()
+        }
+    } catch (e) {
+        console.error("Error queueing audio chunk:", e)
+    }
+}
+
+onUnmounted(() => {
+    stopAudio()
+})
+
 defineExpose({ showModal })
 </script>
 
@@ -306,6 +373,9 @@ defineExpose({ showModal })
                             @addToLastMessage="handleAddToLastMessage"
                             @emotionChange="handleEmotionChange"
                             @typingState="isTyping = $event"
+                            @stopAudio="stopAudio"
+                            @audioChunk="handleAudioChunk"
+                            @initAudioStream="initAudioStream"
                         />
                     </div>
                 </div>

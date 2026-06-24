@@ -1,6 +1,8 @@
 import os
 import json
 import threading
+import queue
+import base64
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
@@ -12,7 +14,7 @@ from web.models.user import UserProfile
 from web.views.friend.message.memory.update import update_memory
 
 # Import LangChain / LangGraph components
-from typing import Annotated, Sequence
+from typing import Annotated, Sequence, Optional
 from dataclasses import dataclass, field
 from langchain_core.messages import BaseMessage, HumanMessage, AIMessage, SystemMessage, BaseMessageChunk
 from langchain_google_genai import ChatGoogleGenerativeAI
@@ -46,6 +48,7 @@ class FriendChatView(APIView):
             friend_id = request.data.get('friend_id')
             user_message_text = request.data.get('message', '').strip()
             search_enabled = request.data.get('search_enabled', False)
+            voice_enabled = request.data.get('voice_enabled', False)
 
             if not friend_id:
                 return Response({'result': False, 'msg': 'friend_id is required.'})
@@ -265,6 +268,47 @@ class FriendChatView(APIView):
             def event_stream():
                 final_usage = {}
                 ai_response_text = ""
+                
+                # Setup TTS queue if voice is enabled and Gemini key is present
+                voice_id = character.voice_id
+                has_gemini_key = bool(os.environ.get("GEMINI_API_KEY"))
+                use_tts = voice_enabled and has_gemini_key
+                
+                sentence_queue: queue.Queue[str] = queue.Queue()
+                audio_queue: queue.Queue[Optional[str]] = queue.Queue()
+                llm_finished = threading.Event()
+                accumulated_sentence = ""
+                
+                def tts_worker():
+                    from web.utils.tts import call_google_tts
+                    while True:
+                        try:
+                            # Wait for a sentence to synthesize. If the LLM is done and queue is empty, we exit.
+                            sentence = sentence_queue.get(timeout=0.1)
+                        except queue.Empty:
+                            if llm_finished.is_set():
+                                break
+                            continue
+                        
+                        clean_sentence = sentence.strip()
+                        if clean_sentence:
+                            try:
+                                audio_bytes = call_google_tts(clean_sentence, voice_id)
+                                audio_b64 = base64.b64encode(audio_bytes).decode('utf-8')
+                                audio_queue.put(audio_b64)
+                            except Exception as ex:
+                                print(f"Gemini TTS Error in thread: {ex}")
+                        
+                        sentence_queue.task_done()
+                    
+                    audio_queue.put(None)
+                
+                if use_tts:
+                    tts_thread = threading.Thread(target=tts_worker, daemon=True)
+                    tts_thread.start()
+                else:
+                    tts_thread = None
+
                 for msg, metadata in app.stream(inputs, stream_mode="messages"):
                     # Yield any events triggered during tool execution
                     while triggered_events:
@@ -292,13 +336,58 @@ class FriendChatView(APIView):
                                 content_str = msg.content
                             ai_response_text += content_str
                             yield f"data: {json.dumps({'content': content_str}, ensure_ascii=False)}\n\n"
+                            
+                            # Accumulate text for TTS processing
+                            if use_tts:
+                                accumulated_sentence += content_str
+                                delimiters = [",", ".", "?", "!", ";", "\n", "，", "。", "？", "！", "；"]
+                                if any(d in content_str for d in delimiters):
+                                    last_idx = -1
+                                    for d in delimiters:
+                                        idx = accumulated_sentence.rfind(d)
+                                        if idx > last_idx:
+                                            last_idx = idx
+                                    
+                                    if last_idx != -1:
+                                        sentence_to_send = accumulated_sentence[:last_idx+1]
+                                        accumulated_sentence = accumulated_sentence[last_idx+1:]
+                                        sentence_queue.put(sentence_to_send)
+
                         if hasattr(msg, 'usage_metadata') and msg.usage_metadata:
                             final_usage = msg.usage_metadata
+
+                    # Yield any pending audio chunks synthesized so far
+                    if use_tts:
+                        while not audio_queue.empty():
+                            try:
+                                audio_chunk = audio_queue.get_nowait()
+                                if audio_chunk is None:
+                                    break
+                                yield f"data: {json.dumps({'audio': audio_chunk}, ensure_ascii=False)}\n\n"
+                            except queue.Empty:
+                                break
+
+                # Signal that LLM generation has finished
+                llm_finished.set()
+                if use_tts and accumulated_sentence.strip():
+                    sentence_queue.put(accumulated_sentence)
 
                 # Check one last time for any events triggered at the end
                 while triggered_events:
                     ev = triggered_events.pop(0)
                     yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
+
+                # Drain remaining audio chunks from the queue
+                if use_tts and tts_thread:
+                    while True:
+                        try:
+                            audio_chunk = audio_queue.get(timeout=5.0)
+                            if audio_chunk is None:
+                                break
+                            yield f"data: {json.dumps({'audio': audio_chunk}, ensure_ascii=False)}\n\n"
+                        except queue.Empty:
+                            if not tts_thread.is_alive():
+                                break
 
                 # Token statistics extraction
                 input_tokens = final_usage.get('input_tokens') or final_usage.get('prompt_tokens') or 0

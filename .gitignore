@@ -18,3 +18,16 @@ backend/.env
 # 向量数据库本地文件
 lancedb/
 backend/lancedb/
+
+# 语音人声检测模型静态资源
+frontend/public/vad/
+
+# IDE configurations
+/.vscode/
+
+# Audio outputs / Test files
+*.wav
+backend/tests/*.wav
+
+# Agent System files
+skills-lock.json

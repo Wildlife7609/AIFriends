@@ -1,0 +1,76 @@
+import os
+import io
+import wave
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.parsers import BaseParser
+from google import genai
+from google.genai import types
+
+class OctetStreamParser(BaseParser):
+    """
+    Parser for raw binary data.
+    """
+    media_type = 'application/octet-stream'
+
+    def parse(self, stream, media_type=None, parser_context=None):
+        return stream.read()
+
+def pcm_to_wav(pcm_bytes: bytes, sample_rate: int = 16000) -> bytes:
+    """
+    Wrap raw PCM16 bytes in a WAV container.
+    """
+    wav_buf = io.BytesIO()
+    with wave.open(wav_buf, "wb") as wav_file:
+        wav_file.setnchannels(1)       # Mono
+        wav_file.setsampwidth(2)        # 16-bit
+        wav_file.setframerate(sample_rate)
+        wav_file.writeframes(pcm_bytes)
+    return wav_buf.getvalue()
+
+class ASRView(APIView):
+    permission_classes = [IsAuthenticated]
+    parser_classes = [OctetStreamParser]
+
+    def post(self, request):
+        try:
+            # The parsed body is raw pcm bytes because of OctetStreamParser
+            pcm_bytes = request.data
+            if not pcm_bytes:
+                return Response({'result': False, 'msg': 'Empty audio data.'}, status=400)
+
+            api_key = os.environ.get("GEMINI_API_KEY")
+            if not api_key:
+                return Response({'result': False, 'msg': 'GEMINI_API_KEY not configured.'}, status=500)
+
+            # Wrap raw PCM16 (16000Hz) in WAV format
+            wav_bytes = pcm_to_wav(pcm_bytes, sample_rate=16000)
+
+            # Call Gemini to transcribe
+            client = genai.Client(api_key=api_key)
+            response = client.models.generate_content(
+                model='gemini-3.5-flash',
+                contents=[
+                    types.Part.from_bytes(
+                        data=wav_bytes,
+                        mime_type='audio/wav'
+                    ),
+                    "Transcribe the following audio. If it is silent or contains no speech, output nothing. Otherwise, output the transcribed text exactly. Do not add any explanation, commentary, or formatting."
+                ]
+            )
+
+            transcription = response.text or ""
+            # Strip whitespace
+            transcription = transcription.strip()
+
+            return Response({
+                'result': True,
+                'text': transcription
+            })
+
+        except Exception as e:
+            return Response({
+                'result': False,
+                'msg': f"ASR Error: {str(e)}"
+            }, status=500)
