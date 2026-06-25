@@ -36,4 +36,5 @@ skills-lock.json
 antigravity_archive/
 
 # Antigravity agent
-.agent/
+.agents/
+.gemini/
