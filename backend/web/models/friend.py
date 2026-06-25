@@ -22,17 +22,31 @@ class Friend(models.Model):
 class Message(models.Model):
     friend = models.ForeignKey(Friend, on_delete=models.CASCADE, related_name='messages')
     user_message = models.TextField(max_length=500)
-    input = models.TextField(max_length=10000)
     output = models.TextField(max_length=500)
-    input_tokens = models.IntegerField(default=0)
-    output_tokens = models.IntegerField(default=0)
-    total_tokens = models.IntegerField(default=0)
     message_type = models.CharField(
-        max_length=10, 
-        default='text', 
+        max_length=10,
+        default='text',
         choices=[('text', 'Text'), ('image', 'Image')]
     )
+    audio_file = models.CharField(max_length=255, blank=True, null=True)
     create_time = models.DateTimeField(default=now)
 
     def __str__(self):
         return f"{self.friend.character.name} - {self.friend.me.user.username} - {self.user_message[:50]} - {localtime(self.create_time).strftime('%Y-%m-%d %H:%M:%S')}"
+
+
+class MessageLlmDetail(models.Model):
+    """
+    One-to-One extension of Message that stores LLM audit/billing data.
+    Kept in a separate table so that high-frequency read queries on Message
+    (chat history loading, context building) never have to load these
+    large and infrequently accessed columns.
+    """
+    message = models.OneToOneField(Message, on_delete=models.CASCADE, related_name='llm_detail')
+    input = models.TextField(max_length=10000, blank=True, default='')
+    input_tokens = models.IntegerField(default=0)
+    output_tokens = models.IntegerField(default=0)
+    total_tokens = models.IntegerField(default=0)
+
+    def __str__(self):
+        return f"LLM Detail for Message {self.message_id} (tokens: {self.total_tokens})"

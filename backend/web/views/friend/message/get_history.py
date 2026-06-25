@@ -36,11 +36,17 @@ class GetHistoryView(APIView):
             output_val = m.output
             if m.message_type == 'image' and output_val and output_val.startswith('/'):
                 output_val = request.build_absolute_uri(output_val)
+            audio_url = ""
+            if m.audio_file:
+                from django.conf import settings
+                audio_url = request.build_absolute_uri(settings.MEDIA_URL + m.audio_file)
+
             messages_data.append({
                 'id': m.id,
                 'user_message': m.user_message,
                 'output': output_val,
                 'message_type': m.message_type,
+                'audio_url': audio_url,
                 'create_time': m.create_time.isoformat()
             })
             

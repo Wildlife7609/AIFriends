@@ -14,6 +14,7 @@ import Tags from './components/Tags.vue'
 import VoiceId from './components/VoiceId.vue'
 import IsPublic from './components/IsPublic.vue'
 import Lore from './components/Lore.vue'
+import Gender from './components/Gender.vue'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -37,6 +38,7 @@ const bgRef = useTemplateRef('bgRef')
 // Data-driven state for textual fields
 const character = ref({
     is_public: true,
+    gender: 'female',
     model_provider: 'gemini',
     lore_text: ''
 })
@@ -64,7 +66,7 @@ const submitCharacter = async () => {
     try {
         isSubmitting.value = true
 
-        const { name, profile, prompt, greeting, tags, voice_id: voiceId, model_provider: modelProvider, is_public: isPublic, lore_text: loreText } = character.value
+        const { name, profile, prompt, greeting, tags, voice_id: voiceId, model_provider: modelProvider, is_public: isPublic, lore_text: loreText, gender } = character.value
 
         const photoFile = photoRef.value?.getUploadFile()
         const bgFile = bgRef.value?.getUploadFile()
@@ -98,6 +100,7 @@ const submitCharacter = async () => {
         if (loreText) formData.append('lore_text', loreText)
         if (tags) formData.append('tags', tags)
         if (voiceId) formData.append('voice_id', voiceId)
+        if (gender) formData.append('gender', gender)
         formData.append('model_provider', modelProvider || 'gemini')
         formData.append('is_public', isPublic ? 'true' : 'false')
 
@@ -155,6 +158,7 @@ const submitCharacter = async () => {
                                 Identity & Personality
                             </h3>
                             <Name v-model="character.name"></Name>
+                            <Gender v-model="character.gender"></Gender>
                             <Profile v-model="character.profile"></Profile>
                         </div>
                     </div>

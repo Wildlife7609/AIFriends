@@ -1,7 +1,7 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from web.models.character import Character
+from web.models.character import Character, CharacterDetail
 from django.utils.timezone import now
 
 class CharacterUpdateView(APIView):
@@ -16,7 +16,7 @@ class CharacterUpdateView(APIView):
                     'result': False,
                     'msg': 'Character ID is required.'
                 })
-            
+
             # 2. Find Character and Verify Ownership
             try:
                 character = Character.objects.get(id=character_id, author__user=request.user)
@@ -26,24 +26,27 @@ class CharacterUpdateView(APIView):
                     'msg': 'Character not found or you do not have permission to edit it.'
                 })
 
-            # 3. Update Text Fields (only if provided in request)
+            # 3. Get-or-create the detail row (safe for older characters without a detail record)
+            detail, _ = CharacterDetail.objects.get_or_create(character=character)
+
+            # 4. Update Character Text Fields (only if provided in request)
             if 'name' in request.data:
                 character.name = request.data.get('name', '').strip()
-            
+
             if 'profile' in request.data:
                 character.profile = request.data.get('profile', '').strip()[:100000]
-                
-            if 'prompt' in request.data:
-                character.prompt = request.data.get('prompt', '').strip()
-                
+
             if 'greeting' in request.data:
                 character.greeting = request.data.get('greeting', '').strip()[:500]
-                
+
             if 'tags' in request.data:
                 character.tags = request.data.get('tags', '').strip()[:500]
-                
+
             if 'voice_id' in request.data:
                 character.voice_id = request.data.get('voice_id', '').strip()[:100]
+
+            if 'gender' in request.data:
+                character.gender = request.data.get('gender', 'female').strip()[:10]
 
             if 'model_provider' in request.data:
                 character.model_provider = request.data.get('model_provider', 'gemini').strip()[:50]
@@ -52,28 +55,34 @@ class CharacterUpdateView(APIView):
                 is_public_raw = request.data.get('is_public')
                 character.is_public = str(is_public_raw).lower() == 'true'
 
+            # 5. Update CharacterDetail fields (large text fields)
+            if 'prompt' in request.data:
+                detail.prompt = request.data.get('prompt', '').strip()
+                detail.save(update_fields=['prompt'])
+
             lore_changed = False
-            new_lore = request.data.get('lore_text', '').strip()
+            if 'lore_text' in request.data:
+                new_lore = request.data.get('lore_text', '').strip()
+                if detail.lore_text != new_lore or character.lore_status == 'failed':
+                    detail.lore_text = new_lore
+                    detail.save(update_fields=['lore_text'])
+                    character.lore_status = 'pending'
+                    lore_changed = True
 
-            if character.lore_text != new_lore or character.lore_status == 'failed':
-                character.lore_text = new_lore
-                character.lore_status = 'pending'
-                lore_changed = True
-
-            # 4. Update File Fields (only if new files are uploaded)
+            # 6. Update File Fields (only if new files are uploaded)
             if 'photo' in request.FILES:
                 character.photo = request.FILES.get('photo')
-                
+
             if 'background_image' in request.FILES:
                 character.background_image = request.FILES.get('background_image')
 
-            # 5. Update timestamp and save
+            # 7. Update timestamp and save Character
             character.update_time = now()
             character.save()
 
             if lore_changed:
                 from web.utils.vector_db import index_character_lore
-                index_character_lore(character.id, character.lore_text)
+                index_character_lore(character.id, detail.lore_text)
 
             return Response({
                 'result': True,
@@ -82,7 +91,7 @@ class CharacterUpdateView(APIView):
                     'id': character.id
                 }
             })
-            
+
         except Exception as e:
             return Response({
                 'result': False,

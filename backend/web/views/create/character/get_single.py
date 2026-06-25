@@ -16,8 +16,11 @@ class CharacterGetSingleView(APIView):
                 })
 
             try:
-                # Ensure only the author can fetch their own character data for editing
-                character = Character.objects.get(id=character_id, author__user=request.user)
+                # Use select_related to fetch CharacterDetail in a single JOIN query
+                character = Character.objects.select_related('detail').get(
+                    id=character_id,
+                    author__user=request.user
+                )
             except Character.DoesNotExist:
                 return Response({
                     'result': False,
@@ -35,18 +38,21 @@ class CharacterGetSingleView(APIView):
                     }
                 })
 
+            # Access large text fields via the detail OneToOne relation
+            detail = getattr(character, 'detail', None)
             data = {
                 'id': character.id,
                 'name': character.name,
                 'photo': character.photo.url if character.photo else '',
-                'prompt': character.prompt,
+                'prompt': detail.prompt if detail else '',
                 'background_image': character.background_image.url if character.background_image else '',
                 'is_public': character.is_public,
                 'greeting': character.greeting,
                 'profile': character.profile,
                 'tags': character.tags,
                 'voice_id': character.voice_id,
-                'lore_text': character.lore_text,
+                'gender': character.gender,
+                'lore_text': detail.lore_text if detail else '',
                 'lore_status': character.lore_status,
                 'lore_error': character.lore_error,
             }

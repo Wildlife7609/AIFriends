@@ -2,7 +2,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from web.models.user import UserProfile
-from web.models.character import Character
+from web.models.character import Character, CharacterDetail
 
 class CharacterCreateView(APIView):
     permission_classes = [IsAuthenticated]
@@ -24,6 +24,7 @@ class CharacterCreateView(APIView):
             greeting = request.data.get('greeting', '').strip()[:500]
             tags = request.data.get('tags', '').strip()[:500]
             voice_id = request.data.get('voice_id', '').strip()[:100]
+            gender = request.data.get('gender', 'female').strip()[:10]
             model_provider = request.data.get('model_provider', 'gemini').strip()[:50]
             lore_text = request.data.get('lore_text', '').strip()
 
@@ -56,15 +57,21 @@ class CharacterCreateView(APIView):
                 author=user_profile,
                 name=name,
                 photo=photo,
-                prompt=prompt,
                 background_image=background_image,
                 is_public=is_public,
                 greeting=greeting,
                 profile=profile,
                 tags=tags,
                 voice_id=voice_id,
+                gender=gender,
                 model_provider=model_provider,
-                lore_text=lore_text
+            )
+
+            # Create the detail row with large text fields
+            CharacterDetail.objects.create(
+                character=character,
+                prompt=prompt,
+                lore_text=lore_text,
             )
 
             # Trigger vector indexing asynchronously
@@ -83,4 +90,3 @@ class CharacterCreateView(APIView):
                 'result': False,
                 'msg': str(e)
             })
-

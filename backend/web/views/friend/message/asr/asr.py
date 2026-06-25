@@ -50,13 +50,16 @@ class ASRView(APIView):
             # Call Gemini to transcribe
             client = genai.Client(api_key=api_key)
             response = client.models.generate_content(
-                model='gemini-3.5-flash',
+                model='gemini-3.1-flash-lite',
+                # pyrefly: ignore [bad-argument-type]
                 contents=[
                     types.Part.from_bytes(
                         data=wav_bytes,
                         mime_type='audio/wav'
                     ),
-                    "Transcribe the following audio. If it is silent or contains no speech, output nothing. Otherwise, output the transcribed text exactly. Do not add any explanation, commentary, or formatting."
+                    types.Part.from_text(
+                        text="Transcribe the following audio. If it is silent or contains no speech, output nothing. Otherwise, output the transcribed text exactly. Do not add any explanation, commentary, or formatting."
+                    )
                 ]
             )
 

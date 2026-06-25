@@ -18,7 +18,6 @@ class Character(models.Model):
     author = models.ForeignKey(UserProfile, on_delete=models.CASCADE)
     name = models.CharField(max_length=50)
     photo = models.ImageField(upload_to=photo_upload_path)
-    prompt = models.TextField(max_length=100000)
     background_image = models.ImageField(upload_to=background_image_upload_path)
     create_time = models.DateTimeField(default=now)
     update_time = models.DateTimeField(default=now)
@@ -27,15 +26,33 @@ class Character(models.Model):
     profile = models.TextField(max_length=100000)
     tags = models.CharField(max_length=500, blank=True, null=True)
     voice_id = models.CharField(max_length=100, blank=True, null=True)
+    gender = models.CharField(
+        max_length=10,
+        default='female',
+        choices=[('male', 'Male'), ('female', 'Female'), ('other', 'Other')]
+    )
     model_provider = models.CharField(
-        max_length=50, 
-        default='gemini', 
+        max_length=50,
+        default='gemini',
         choices=[('gemini', 'Gemini'), ('deepseek', 'DeepSeek')]
     )
     chat_count = models.IntegerField(default=0)
-    lore_text = models.TextField(blank=True, default='')
     lore_status = models.CharField(max_length=20, default='pending')  # 'pending', 'indexing', 'success', 'failed'
     lore_error = models.TextField(blank=True, default='')
 
     def __str__(self):
         return f"{self.author.user.username} - {self.name} - {localtime(self.create_time).strftime('%Y-%m-%d %H:%M:%S')}"
+
+
+class CharacterDetail(models.Model):
+    """
+    One-to-One extension of Character that stores large text fields.
+    Kept in a separate table so that high-frequency queries on Character
+    (list views, homepage) never have to load these heavy columns.
+    """
+    character = models.OneToOneField(Character, on_delete=models.CASCADE, related_name='detail')
+    prompt = models.TextField(max_length=100000, blank=True, default='')
+    lore_text = models.TextField(blank=True, default='')
+
+    def __str__(self):
+        return f"Detail for {self.character.name}"

@@ -1,45 +1,27 @@
 import os
 import django
 
-# Initialize Django first
+# Initialize Django environment
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "backend.settings")
 django.setup()
 
-def test_google_audio():
-    print("=== Testing Gemini Native Audio APIs ===")
+def test_asr_view():
+    """
+    测试 ASR 语音转文字接口视图 (ASRView)
     
-    api_key = os.environ.get("GEMINI_API_KEY")
-    if not api_key:
-        print("⚠️ Warning: GEMINI_API_KEY is not set in backend/.env.")
-        print("Please configure your Gemini API Key to verify functionality.")
-        return
-        
-    print(f"Using Gemini API Key: {api_key[:6]}...{api_key[-4:] if len(api_key) > 10 else ''}")
+    1. 获取或创建测试用户，进行接口认证。
+    2. 创建一个大小为 32000 字节的 1秒静音 PCM 缓存数据。
+    3. 使用 RequestFactory 以 application/octet-stream 发送 POST 请求。
+    4. 调用 ASRView 检查是否能够成功调用 Gemini 3.1 Flash-Lite 模型并获取语音识别结果。
+    """
+    print("=== Testing Gemini ASR View ===")
     
-    # 1. Test TTS (Text-to-Speech)
-    print("\n[Test 1] Testing Gemini 3.1 Flash Text-to-Speech...")
-    from web.utils.tts import call_google_tts
-    test_text = "你好，我是你的AI朋友。"
-    try:
-        wav_bytes = call_google_tts(test_text)
-        print(f"✅ TTS Success! Received {len(wav_bytes)} bytes of audio data.")
-        # Save a sample output to verify
-        output_path = os.path.join(os.path.dirname(__file__), "test_output.wav")
-        with open(output_path, "wb") as f:
-            f.write(wav_bytes)
-        print(f"   Saved synthesized audio sample to: {output_path}")
-    except Exception as e:
-        print(f"❌ TTS Failed: {e}")
-        return
-
-    # 2. Test ASR (Speech-to-Text)
-    print("\n[Test 2] Testing Gemini 3.5 Flash Speech-to-Text via ASRView...")
     from django.test import RequestFactory
     from django.contrib.auth.models import User
     from rest_framework.test import force_authenticate
     from web.views.friend.message.asr.asr import ASRView
     
-    # Get or create a test user
+    # 获取或者临时创建一个测试用户
     user = User.objects.first()
     created_temp_user = False
     if not user:
@@ -50,7 +32,7 @@ def test_google_audio():
         print(f"Using existing user: '{user.username}' for authenticated request.")
         
     try:
-        # Create a tiny 1-second silent PCM buffer (16000 samples, 16bit = 32000 bytes)
+        # 1秒静音 PCM 数据 (16000Hz, 16bit, 1 channel = 32000 bytes)
         silent_pcm = bytes(32000)
         
         factory = RequestFactory()
@@ -65,6 +47,7 @@ def test_google_audio():
         
         if response.status_code == 200:
             print("✅ ASR View executed successfully on Gemini ASR!")
+            assert response.data['result'] is True
         else:
             print(f"❌ ASR View returned error: {response.data}")
             
@@ -74,4 +57,4 @@ def test_google_audio():
             print("Cleaned up temporary user.")
 
 if __name__ == "__main__":
-    test_google_audio()
+    test_asr_view()

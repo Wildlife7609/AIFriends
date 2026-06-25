@@ -1,7 +1,7 @@
 from django.contrib import admin
 from web.models.user import UserProfile
-from web.models.character import Character
-from web.models.friend import Friend, Message
+from web.models.character import Character, CharacterDetail
+from web.models.friend import Friend, Message, MessageLlmDetail
 
 # Register your models here.
 
@@ -17,10 +17,16 @@ class FriendAdmin(admin.ModelAdmin):
 @admin.register(Message)
 class MessageAdmin(admin.ModelAdmin):
     raw_id_fields = ('friend',)
-    list_display = ('friend', 'user_message', 'total_tokens', 'create_time')
+    list_display = ('friend', 'user_message', 'create_time')
     ordering = ('-create_time',)
     readonly_fields = ('create_time',)
 
+
+@admin.register(MessageLlmDetail)
+class MessageLlmDetailAdmin(admin.ModelAdmin):
+    raw_id_fields = ('message',)
+    list_display = ('message', 'total_tokens', 'input_tokens', 'output_tokens')
+    ordering = ('-message',)
 
 
 @admin.register(UserProfile)
@@ -31,7 +37,7 @@ class UserProfileAdmin(admin.ModelAdmin):
     search_fields = ('user__username', 'user__email')
     ordering = ('-create_time',)
     readonly_fields = ('create_time', 'update_time')
-          
+
 
 @admin.register(Character)
 class CharacterAdmin(admin.ModelAdmin):
@@ -41,3 +47,10 @@ class CharacterAdmin(admin.ModelAdmin):
     search_fields = ('author__user__username', 'name')
     ordering = ('-create_time',)
     readonly_fields = ('create_time', 'update_time')
+
+
+@admin.register(CharacterDetail)
+class CharacterDetailAdmin(admin.ModelAdmin):
+    raw_id_fields = ('character',)
+    list_display = ('character',)
+    search_fields = ('character__name',)

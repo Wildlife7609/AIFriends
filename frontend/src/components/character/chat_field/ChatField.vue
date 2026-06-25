@@ -1,8 +1,9 @@
 <script setup>
-import { computed, nextTick, ref, useTemplateRef, onUnmounted } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, onUnmounted, watch } from 'vue'
 import InputField from '@/components/character/chat_field/input_field/InputField.vue'
 import ChatHistory from '@/components/character/chat_field/chat_history/ChatHistory.vue'
 import CharacterPhotoField from '@/components/character/chat_field/character_photo_field/CharacterPhotoField.vue'
+import api from '@/js/http/api.js'
 
 
 const props = defineProps(['friend'])
@@ -185,6 +186,14 @@ function handleAddToLastMessage(delta, meta) {
     if (meta) {
         last.content = meta.output
         last.time = meta.create_time
+        last.id = `ai-${meta.id}`
+        last.audio_url = meta.audio_url
+        
+        // Autoplay if enabled, but only if we weren't already playing the chunks in real-time,
+        // and the user hasn't manually interrupted/interacted with other audio.
+        if (autoplayVoice.value && last.audio_url && !isPlayingStreamingQueue && !ignoreIncomingChunks.value) {
+            playMessageAudio(last)
+        }
     } else if (delta) {
         last.content += delta
     }
@@ -195,71 +204,210 @@ function handlePushFrontMessage(msg) {
     history.value.unshift(msg)
 }
 
-// ================= Sequential Audio Queue Player =================
-let audioQueue = []             // Playlist queue containing Data URLs
-let currentAudio = null         // Currently playing Audio instance
-let isPlaying = false           // Playback state
+// ================= Voice Player & Caching =================
+const autoplayVoice = ref(true)
+const currentPlayingMsg = ref(null)
+let activeAudio = null
 
-const initAudioStream = () => {
-    stopAudio()
-    audioQueue = []
-    isPlaying = false
+// Streaming Audio Queue (for real-time zero-latency autoplay)
+let streamingAudioQueue = []
+let currentStreamingAudio = null
+let isPlayingStreamingQueue = false
+const streamingPlayingMsg = ref(null)
+const ignoreIncomingChunks = ref(false)
+
+// Load individual friend's autoplay preference
+watch(() => props.friend?.friend_id, (newId) => {
+    if (newId) {
+        const stored = localStorage.getItem(`autoplay_voice_friend_${newId}`)
+        autoplayVoice.value = stored !== 'false' // default to true
+    }
+}, { immediate: true })
+
+function toggleAutoplay() {
+    autoplayVoice.value = !autoplayVoice.value
+    if (props.friend?.friend_id) {
+        localStorage.setItem(`autoplay_voice_friend_${props.friend.friend_id}`, String(autoplayVoice.value))
+    }
 }
 
-const playNext = () => {
-    if (audioQueue.length === 0) {
-        isPlaying = false
-        currentAudio = null
-        return
-    }
-    
-    isPlaying = true
-    const audioUrl = audioQueue.shift()
-    currentAudio = new Audio(audioUrl)
-    
-    currentAudio.play().catch(e => {
-        console.warn("Audio playback interrupted or blocked by browser policy:", e)
-        playNext()
-    })
-    
-    currentAudio.onended = () => {
-        playNext()
-    }
-    
-    currentAudio.onerror = (e) => {
-        console.error("Audio playback error, skipping chunk:", e)
-        playNext()
-    }
+const initAudioStream = () => {
+    ignoreIncomingChunks.value = false
+    stopCurrentMessageAudio()
+    stopStreamingQueueAudio()
 }
 
 const stopAudio = () => {
-    if (currentAudio) {
-        try {
-            currentAudio.pause()
-        } catch (e) {
-            // Ignore error
-        }
-        currentAudio = null
-    }
-    audioQueue = []
-    isPlaying = false
+    stopCurrentMessageAudio()
 }
 
 const handleAudioChunk = (base64Data) => {
     try {
-        const audioUrl = `data:audio/wav;base64,${base64Data}`
-        audioQueue.push(audioUrl)
-        
-        if (!isPlaying) {
-            playNext()
+        const last = history.value[history.value.length - 1]
+        if (last && last.role === 'assistant') {
+            if (!last.audioChunks) {
+                last.audioChunks = []
+            }
+            last.audioChunks.push(base64Data)
+
+            // If autoplay is enabled and not ignored, queue and play this chunk in real-time
+            if (autoplayVoice.value && !ignoreIncomingChunks.value) {
+                const isMp3 = props.friend?.character?.voice_id?.startsWith('edge:') || !props.friend?.character?.voice_id
+                const mimeType = isMp3 ? 'audio/mpeg' : 'audio/wav'
+                const audioUrl = `data:${mimeType};base64,${base64Data}`
+                
+                streamingAudioQueue.push(audioUrl)
+                streamingPlayingMsg.value = last
+                
+                if (!isPlayingStreamingQueue) {
+                    playNextStreamingChunk()
+                }
+            }
         }
     } catch (e) {
-        console.error("Error queueing audio chunk:", e)
+        console.error("Error collecting audio chunk:", e)
+    }
+}
+
+const playNextStreamingChunk = () => {
+    if (streamingAudioQueue.length === 0) {
+        isPlayingStreamingQueue = false
+        currentStreamingAudio = null
+        if (streamingPlayingMsg.value) {
+            streamingPlayingMsg.value.playState = 'idle'
+            streamingPlayingMsg.value = null
+        }
+        return
+    }
+
+    isPlayingStreamingQueue = true
+    const chunkUrl = streamingAudioQueue.shift()
+    currentStreamingAudio = new Audio(chunkUrl)
+    
+    if (streamingPlayingMsg.value) {
+        streamingPlayingMsg.value.playState = 'playing'
+    }
+
+    currentStreamingAudio.play().catch(e => {
+        console.warn("Streaming chunk playback interrupted:", e)
+        playNextStreamingChunk()
+    })
+
+    currentStreamingAudio.onended = () => {
+        playNextStreamingChunk()
+    }
+
+    currentStreamingAudio.onerror = (e) => {
+        console.error("Streaming chunk playback error, skipping:", e)
+        playNextStreamingChunk()
+    }
+}
+
+const stopStreamingQueueAudio = () => {
+    if (currentStreamingAudio) {
+        try {
+            currentStreamingAudio.pause()
+        } catch (e) {}
+        currentStreamingAudio = null
+    }
+    streamingAudioQueue = []
+    isPlayingStreamingQueue = false
+    if (streamingPlayingMsg.value) {
+        streamingPlayingMsg.value.playState = 'idle'
+        streamingPlayingMsg.value = null
+    }
+}
+
+const playMessageAudio = async (msg) => {
+    if (!msg.id) {
+        console.warn("Cannot play audio: message has no database ID yet (still generating).")
+        return
+    }
+
+    // Since the user is manually playing a message, ignore any new incoming stream chunks
+    ignoreIncomingChunks.value = true
+
+    // If the clicked message is already playing, pause it and stop
+    if (currentPlayingMsg.value === msg) {
+        if (msg.playState === 'playing' || msg.playState === 'loading') {
+            stopCurrentMessageAudio()
+            return
+        }
+    }
+
+    // Stop any currently playing audio first
+    stopCurrentMessageAudio()
+
+    currentPlayingMsg.value = msg
+    msg.playState = 'loading'
+
+    try {
+        let url = msg.audio_url
+
+        // If we still don't have a URL, request it from the backend MessageTTSView
+        if (!url) {
+            const cleanId = String(msg.id).replace('ai-', '')
+            const res = await api.post('/api/friend/message/tts/', {
+                message_id: cleanId
+            })
+            if (res.data && res.data.result === 'success') {
+                url = res.data.audio_url
+                msg.audio_url = url // Cache it on the message object
+            } else {
+                throw new Error(res.data?.msg || 'Failed to synthesize audio')
+            }
+        }
+
+        if (!url) {
+            throw new Error('No audio URL available')
+        }
+
+        // Create new Audio element and play
+        activeAudio = new Audio(url)
+        
+        activeAudio.onplaying = () => {
+            if (currentPlayingMsg.value === msg) {
+                msg.playState = 'playing'
+            }
+        }
+
+        activeAudio.onended = () => {
+            stopCurrentMessageAudio()
+        }
+
+        activeAudio.onerror = (e) => {
+            console.error("Audio error:", e)
+            stopCurrentMessageAudio()
+        }
+
+        // Play immediately, the browser will buffer and stream it
+        activeAudio.play().catch(err => {
+            console.error("Playback failed:", err)
+            stopCurrentMessageAudio()
+        })
+
+    } catch (err) {
+        console.error("Failed to play message audio:", err)
+        stopCurrentMessageAudio()
+    }
+}
+
+const stopCurrentMessageAudio = () => {
+    if (activeAudio) {
+        try {
+            activeAudio.pause()
+        } catch (e) {}
+        activeAudio = null
+    }
+    stopStreamingQueueAudio()
+    if (currentPlayingMsg.value) {
+        currentPlayingMsg.value.playState = 'idle'
+        currentPlayingMsg.value = null
     }
 }
 
 onUnmounted(() => {
-    stopAudio()
+    stopCurrentMessageAudio()
 })
 
 defineExpose({ showModal })
@@ -309,6 +457,19 @@ defineExpose({ showModal })
 
                     <!-- Controls: top-right, same as original -->
                     <div class="absolute top-4 right-4 z-50 flex items-center gap-2">
+                        <!-- Autoplay Voice Toggle -->
+                        <button
+                            @click="toggleAutoplay"
+                            class="btn btn-circle btn-sm bg-base-100/80 backdrop-blur-sm border-base-300 hover:bg-base-200 transition-colors shadow-md text-base-content"
+                            :title="autoplayVoice ? 'Voice Autoplay Enabled' : 'Voice Autoplay Disabled'">
+                            <svg v-if="autoplayVoice" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 text-primary">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 010 12.728M16.463 8.288a5.25 5.25 0 010 7.424M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z" />
+                            </svg>
+                            <svg v-else xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 text-base-content/60">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M17.25 9.75L19.5 12m0 0l2.25 2.25M19.5 12l2.25-2.25M19.5 12l-2.25 2.25m-10.5-6L11.47 3.53a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.009 9.009 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z" />
+                            </svg>
+                        </button>
+
                         <!-- Fullscreen toggle -->
                         <button
                             @click="toggleFullscreen"
@@ -360,6 +521,7 @@ defineExpose({ showModal })
                             :friendId="friend.friend_id"
                             :character="friend.character"
                             @pushFrontMessage="handlePushFrontMessage"
+                            @playAudio="playMessageAudio"
                         />
                     </div>
 

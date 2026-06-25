@@ -27,6 +27,9 @@ class HomepageIndexView(APIView):
                     'tags': character.tags,
                     'chat_count': character.chat_count,
                     'is_public': character.is_public,
+                    'model_provider': character.model_provider,
+                    'voice_id': character.voice_id,
+                    'gender': character.gender,
                     'create_time': character.create_time,
                     'author': {
                         'id': author.user.id,

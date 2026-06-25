@@ -135,12 +135,14 @@ class LoreVectorService:
     def _bg_index_character_lore(self, character_id, raw_text):
         """Background thread execution code for chunking and index saving."""
         from django.db import close_old_connections
-        from web.models.character import Character
+        from web.models.character import Character, CharacterDetail
         
         close_old_connections()
         try:
             character = Character.objects.get(id=character_id)
-            if character.lore_text != raw_text:
+            detail, _ = CharacterDetail.objects.get_or_create(character=character)
+
+            if detail.lore_text != raw_text:
                 print(f"Character {character_id} lore text was modified/cleared in DB before indexing started. Aborting.")
                 return
 
@@ -152,16 +154,16 @@ class LoreVectorService:
             table.delete(f"character_id = {character_id}")
             
             if not raw_text.strip():
-                character.refresh_from_db()
-                if character.lore_text == raw_text:
+                detail.refresh_from_db()
+                if detail.lore_text == raw_text:
                     character.lore_status = 'success'
                     character.save()
                 return
                 
             chunks = self.chunk_text(raw_text)
             if not chunks:
-                character.refresh_from_db()
-                if character.lore_text == raw_text:
+                detail.refresh_from_db()
+                if detail.lore_text == raw_text:
                     character.lore_status = 'success'
                     character.save()
                 return
@@ -172,11 +174,12 @@ class LoreVectorService:
             for i in range(0, len(chunks), batch_size):
                 try:
                     db_char = Character.objects.get(id=character_id)
-                except Character.DoesNotExist:
+                    db_detail = CharacterDetail.objects.get(character_id=character_id)
+                except (Character.DoesNotExist, CharacterDetail.DoesNotExist):
                     print(f"Character {character_id} was deleted during indexing. Aborting background thread.")
                     return
 
-                if db_char.lore_text != raw_text:
+                if db_detail.lore_text != raw_text:
                     print(f"Character {character_id} lore text was modified/cleared in DB during indexing. Aborting background thread.")
                     return
 
@@ -192,11 +195,12 @@ class LoreVectorService:
                     
             try:
                 db_char = Character.objects.get(id=character_id)
-            except Character.DoesNotExist:
+                db_detail = CharacterDetail.objects.get(character_id=character_id)
+            except (Character.DoesNotExist, CharacterDetail.DoesNotExist):
                 print(f"Character {character_id} was deleted during indexing. Aborting.")
                 return
 
-            if db_char.lore_text != raw_text:
+            if db_detail.lore_text != raw_text:
                 print(f"Character {character_id} lore text was modified/cleared in DB before final commit. Aborting.")
                 return
                 
@@ -211,7 +215,8 @@ class LoreVectorService:
             print(f"Error in bg_index_character_lore for character {character_id}:\n{error_details}")
             try:
                 character = Character.objects.get(id=character_id)
-                if character.lore_text == raw_text:
+                db_detail = CharacterDetail.objects.filter(character_id=character_id).first()
+                if db_detail and db_detail.lore_text == raw_text:
                     character.lore_status = 'failed'
                     character.lore_error = f"{type(e).__name__}: {str(e)}"
                     character.save()

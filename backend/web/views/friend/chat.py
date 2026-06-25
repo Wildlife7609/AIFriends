@@ -57,7 +57,7 @@ class FriendChatView(APIView):
 
             # 2. Get Friend and UserProfile
             try:
-                friend = Friend.objects.get(id=friend_id, me__user=request.user)
+                friend = Friend.objects.select_related('character__detail').get(id=friend_id, me__user=request.user)
             except Friend.DoesNotExist:
                 return Response({'result': False, 'msg': 'Friend relationship not found.'})
 
@@ -66,7 +66,9 @@ class FriendChatView(APIView):
             # 3. Construct Initial LangGraph messages with System Prompt & Memory
             initial_messages: list[BaseMessage] = []
             
-            prompt_text = character.prompt or ''
+            # Load prompt from CharacterDetail (large text, separate table)
+            character_detail = getattr(character, 'detail', None)
+            prompt_text = character_detail.prompt if character_detail else ''
             
             # Retrieve relevant character lore from LanceDB if indexed successfully
             if character.lore_status == 'success':
@@ -94,11 +96,21 @@ class FriendChatView(APIView):
                 "- `generate_selfie(scene_description)`: Call to show/send photos/selfies.\n"
                 "- `save_key_memory(fact)`: Call immediately to save user personal facts (e.g. names, hobbies, schedule)."
             )
-            prompt_text += tool_instructions
+            
+            # Guidelines for natural human conversation flow & response length limits
+            chat_rules = (
+                "\n\n[Chat Rules]\n"
+                "- 保持像真实人类在社交软件上聊天一样自然、简短，避免冗长段落或连珠炮式的发言。\n"
+                "- 每次回复建议字数在 30 ~ 80 字之间，最长严格控制在 120 字以内。\n"
+                "- 优先以互动性的方式、反问或简短的情感回应来引导对话，不要单方向向用户输出大段背景设定或剧情。"
+            )
+            
+            prompt_text += tool_instructions + chat_rules
             
             initial_messages.append(SystemMessage(content=prompt_text))
 
             # 4. Compile Chat History (Load up to 6 latest messages for context to speed up prefill)
+            # No need to load LLM details — only user_message and output are required for context
             message_raw = list(Message.objects.filter(friend=friend).order_by('-id')[:6])
             message_raw.reverse()
             for msg in message_raw:
@@ -235,7 +247,7 @@ class FriendChatView(APIView):
                     raise ValueError("GEMINI_API_KEY is not configured in .env file.")
 
                 llm = ChatGoogleGenerativeAI(
-                    model="gemini-3.5-flash",
+                    model="gemini-3.1-flash-lite",
                     google_api_key=api_key,
                 )
 
@@ -269,18 +281,35 @@ class FriendChatView(APIView):
                 final_usage = {}
                 ai_response_text = ""
                 
-                # Setup TTS queue if voice is enabled and Gemini key is present
+                # Setup TTS queue if voice is enabled
                 voice_id = character.voice_id
+                gender = character.gender or "female"
+                
+                # Check provider
+                provider = None
+                if voice_id and ":" in voice_id:
+                    provider = voice_id.split(":", 1)[0].lower()
+                if not provider:
+                    provider = os.environ.get("TTS_PROVIDER", "edge").lower()
+                
                 has_gemini_key = bool(os.environ.get("GEMINI_API_KEY"))
-                use_tts = voice_enabled and has_gemini_key
+                has_tts_capability = True
+                if provider == "gemini" and not has_gemini_key:
+                    has_tts_capability = False
+                
+                use_tts = voice_enabled and has_tts_capability
                 
                 sentence_queue: queue.Queue[str] = queue.Queue()
                 audio_queue: queue.Queue[Optional[str]] = queue.Queue()
                 llm_finished = threading.Event()
                 accumulated_sentence = ""
                 
+                accumulated_audio_bytes = []
+                audio_format = "mp3"
+                
                 def tts_worker():
-                    from web.utils.tts import call_google_tts
+                    from web.utils.tts import synthesize_audio
+                    nonlocal audio_format
                     while True:
                         try:
                             # Wait for a sentence to synthesize. If the LLM is done and queue is empty, we exit.
@@ -293,11 +322,14 @@ class FriendChatView(APIView):
                         clean_sentence = sentence.strip()
                         if clean_sentence:
                             try:
-                                audio_bytes = call_google_tts(clean_sentence, voice_id)
-                                audio_b64 = base64.b64encode(audio_bytes).decode('utf-8')
-                                audio_queue.put(audio_b64)
+                                audio_bytes, fmt = synthesize_audio(clean_sentence, voice_id, gender)
+                                if audio_bytes:
+                                    audio_format = fmt
+                                    accumulated_audio_bytes.append(audio_bytes)
+                                    audio_b64 = base64.b64encode(audio_bytes).decode('utf-8')
+                                    audio_queue.put(audio_b64)
                             except Exception as ex:
-                                print(f"Gemini TTS Error in thread: {ex}")
+                                print(f"TTS Error in thread: {ex}")
                         
                         sentence_queue.task_done()
                     
@@ -394,16 +426,57 @@ class FriendChatView(APIView):
                 output_tokens = final_usage.get('output_tokens') or final_usage.get('completion_tokens') or 0
                 total_tokens = final_usage.get('total_tokens') or (input_tokens + output_tokens)
 
+                # Save the accumulated audio to media directory
+                audio_relative_path = None
+                if use_tts and accumulated_audio_bytes:
+                    try:
+                        from django.conf import settings
+                        import uuid
+                        
+                        if audio_format == "wav":
+                            # Strip the 44-byte WAV headers and combine raw PCM
+                            raw_pcm = bytearray()
+                            for chunk in accumulated_audio_bytes:
+                                if len(chunk) > 44:
+                                    raw_pcm.extend(chunk[44:])
+                            # Re-wrap the combined PCM in a fresh WAV header
+                            from web.utils.tts import pcm_to_wav
+                            final_audio = pcm_to_wav(bytes(raw_pcm), sample_rate=24000)
+                        else:
+                            # MP3 can be concatenated directly
+                            final_audio = b"".join(accumulated_audio_bytes)
+                            
+                        # Save file to media/audio_replies/
+                        filename = f"msg_{uuid.uuid4().hex}.{audio_format}"
+                        relative_path = f"audio_replies/{filename}"
+                        full_path = os.path.join(settings.MEDIA_ROOT, "audio_replies", filename)
+                        os.makedirs(os.path.dirname(full_path), exist_ok=True)
+                        
+                        with open(full_path, "wb") as f:
+                            f.write(final_audio)
+                            
+                        audio_relative_path = relative_path
+                    except Exception as e:
+                        print(f"Error saving persistent audio file: {e}")
+
                 # 6. Save message log and update timestamps
+                # Message table only stores lightweight display fields
                 new_message = Message.objects.create(
                     friend=friend,
                     user_message=user_message_text,
-                    input=dumped_input,
                     output=ai_response_text,
+                    message_type='text',
+                    audio_file=audio_relative_path
+                )
+
+                # Save LLM audit data (input prompt + token counts) to the detail table
+                from web.models.friend import MessageLlmDetail
+                MessageLlmDetail.objects.create(
+                    message=new_message,
+                    input=dumped_input,
                     input_tokens=input_tokens,
                     output_tokens=output_tokens,
                     total_tokens=total_tokens,
-                    message_type='text'
                 )
 
                 # Update Friend last chat timestamp
@@ -420,12 +493,18 @@ class FriendChatView(APIView):
                     threading.Thread(target=update_memory, args=(friend,), daemon=True).start()
 
                 # Yield final message metadata
+                audio_url = ""
+                if new_message.audio_file:
+                    from django.conf import settings
+                    audio_url = request.build_absolute_uri(settings.MEDIA_URL + new_message.audio_file)
+
                 meta_data = {
                     'id': new_message.id,
                     'user_message': new_message.user_message,
                     'output': new_message.output,
                     'message_type': new_message.message_type,
                     'create_time': new_message.create_time.isoformat(),
+                    'audio_url': audio_url,
                     'usage': final_usage
                 }
                 yield f"data: {json.dumps({'meta': meta_data}, ensure_ascii=False)}\n\n"
@@ -435,12 +514,16 @@ class FriendChatView(APIView):
                     img_msg = Message.objects.create(
                         friend=friend,
                         user_message=user_message_text,
-                        input=dumped_input,
                         output=img_url,
+                        message_type='image'
+                    )
+                    # Attach LLM audit detail (input prompt + zero tokens for images)
+                    MessageLlmDetail.objects.create(
+                        message=img_msg,
+                        input=dumped_input,
                         input_tokens=0,
                         output_tokens=0,
                         total_tokens=0,
-                        message_type='image'
                     )
                     img_meta = {
                         'id': img_msg.id,
