@@ -173,11 +173,7 @@ class AgentService:
             except Exception as e:
                 print(f"Nano Banana image generation failed: {e}")
             
-            # 2. Fallback channel: Pollinations.ai
-            encoded_prompt = urllib.parse.quote(scene_description)
-            image_url = f"https://image.pollinations.ai/p/{encoded_prompt}?width=512&height=512&nologo=true"
-            self.generated_images.append(image_url)
-            return image_url
+            return "Failed to generate selfie image."
 
         tools = [get_current_time, update_emotion, save_key_memory, generate_selfie]
         tool_node = ToolNode(tools)
