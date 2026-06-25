@@ -49,3 +49,19 @@ def update_memory(friend):
             friend.save()
     except Exception as e:
         pass
+
+def add_friend_memory(friend_id: int, fact: str) -> bool:
+    try:
+        from web.models.friend import Friend
+        friend = Friend.objects.get(id=friend_id)
+        if not friend.memory:
+            friend.memory = f"- {fact}"
+        else:
+            # Append fact
+            friend.memory = f"{friend.memory}\n- {fact}"
+        friend.save()
+        return True
+    except Exception as e:
+        print(f"Error adding friend memory: {e}")
+        return False
+

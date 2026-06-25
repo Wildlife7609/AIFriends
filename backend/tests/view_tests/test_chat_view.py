@@ -62,13 +62,19 @@ def test_chat_streaming_view():
         print(f"Request failed with status {response.status_code}: {response.data}")
         sys.exit(0)
         
+    from django.http import StreamingHttpResponse
+    if not isinstance(response, StreamingHttpResponse):
+        print(f"Expected StreamingHttpResponse, got {type(response)}")
+        sys.exit(1)
+
     # 从流响应中逐块读取数据
     first_chunk_time = None
     chunk_count = 0
     full_response = []
     
     print("\n--- STREAMING START ---")
-    for chunk in response.streaming_content:
+    from typing import cast, Iterator
+    for chunk in cast(Iterator[bytes], response.streaming_content):
         chunk_str = chunk.decode('utf-8')
         if not first_chunk_time:
             first_chunk_time = time.time() - start_time

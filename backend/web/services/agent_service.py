@@ -143,13 +143,14 @@ class AgentService:
                     gender_str = "female" if (self.character.gender or "female") == "female" else "male"
                     detailed_prompt = f"A photo of a 20-year-old {gender_str} named {self.character.name}. {scene_description}. Photorealistic, ultra-detailed, 8k resolution, natural lighting."
                     
-                    response = client.models.generate_images(
-                        model='imagen-3.0-generate-002',
-                        prompt=detailed_prompt,
-                        config=google_types.GenerateImagesConfig(
-                            number_of_images=1,
-                            output_mime_type="image/jpeg",
-                            aspect_ratio="1:1"
+                    response = client.models.generate_content(
+                        model='gemini-3.1-flash-image-preview',
+                        contents=detailed_prompt,
+                        config=google_types.GenerateContentConfig(
+                            response_modalities=["IMAGE"],
+                            image_config=google_types.ImageConfig(
+                                aspect_ratio="1:1"
+                            )
                         )
                     )
                     image_bytes = None
