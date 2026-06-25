@@ -1,4 +1,3 @@
-from web.views.utils.photo import remove_old_photo
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
@@ -25,14 +24,12 @@ class CharacterRemoveView(APIView):
                     'msg': 'Character not found or you do not have permission to delete it.'
                 })
 
-            # Delete the character from the database
-            remove_old_photo(character.photo)
-            remove_old_photo(character.background_image)
+            # Delete the character from the database.
+            # Django signals in web/signals.py will automatically:
+            # 1. Clean up all related users' chat messages' audio and selfie files.
+            # 2. Clean up character profile photo and background image files.
+            # 3. Clean up the LanceDB vector background settings index.
             character.delete()
-
-            # Clean up vector database index
-            from web.utils.vector_db import delete_character_lore_index
-            delete_character_lore_index(character_id)
 
             return Response({
                 'result': True,

@@ -7,6 +7,8 @@ from django.utils.timezone import now
 from web.models.friend import Friend, Message, MessageLlmDetail
 from web.views.friend.message.memory.update import update_memory
 
+#封装并处理“用户与 AI 角色聊天结束后，所有数据持久化、音频文件保存、统计更新以及副作用触发”的复杂后端逻辑。
+
 class ChatHistoryService:
     @staticmethod
     def save_chat_to_db(
@@ -23,6 +25,12 @@ class ChatHistoryService:
         input_tokens = final_usage.get('input_tokens') or final_usage.get('prompt_tokens') or 0
         output_tokens = final_usage.get('output_tokens') or final_usage.get('completion_tokens') or 0
         total_tokens = final_usage.get('total_tokens') or (input_tokens + output_tokens)
+
+        # Print Token Statistics to console
+        print(f"\n📊 [Token 统计] 与角色 '{friend.character.name}' 的对话:")
+        print(f"   - 输入 Token (Input):  {input_tokens}")
+        print(f"   - 输出 Token (Output): {output_tokens}")
+        print(f"   - 总计 Token (Total):  {total_tokens}\n")
 
         # Save the accumulated audio to media directory
         audio_relative_path = None
@@ -76,10 +84,10 @@ class ChatHistoryService:
         friend.last_chat_time = now()
         friend.save()
 
-        # Increment Character chat count
-        character = friend.character
-        character.chat_count += 1
-        character.save()
+        # Increment Character chat count atomically
+        from django.db.models import F
+        from web.models.character import Character
+        Character.objects.filter(id=friend.character_id).update(chat_count=F('chat_count') + 1)
 
         # Update memory every 10 conversations asynchronously
         total_messages = Message.objects.filter(friend=friend).count()

@@ -3,7 +3,6 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from web.models.friend import Friend
 
-
 class FriendRemoveView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -25,6 +24,8 @@ class FriendRemoveView(APIView):
                     'msg': 'Friend not found or you do not have permission to remove it.'
                 })
 
+            # Delete the Friend relation (will cascade delete its Messages).
+            # The signals defined in web/signals.py will automatically clean up the files.
             friend.delete()
 
             return Response({
