@@ -90,20 +90,8 @@ const filteredVoices = computed(() => {
     return presetVoices.filter(v => v.provider.toLowerCase() === activeTab.value)
 })
 
-const customVoiceId = ref(modelValue.value && !presetVoices.find(v => v.id === modelValue.value) ? modelValue.value : '')
-
 function selectVoice(voiceId) {
     modelValue.value = voiceId
-    isModalOpen.value = false
-    stopPreview()
-}
-
-function selectCustom() {
-    if (customVoiceId.value.trim()) {
-        modelValue.value = customVoiceId.value.trim()
-    } else {
-        modelValue.value = ''
-    }
     isModalOpen.value = false
     stopPreview()
 }
@@ -213,18 +201,10 @@ function stopPreview() {
                     >
                         Gemini TTS
                     </button>
-                    <button 
-                        type="button"
-                        class="tab tab-sm rounded-lg flex-1 font-bold transition-all"
-                        :class="{ 'tab-active bg-primary text-primary-content': activeTab === 'custom' }"
-                        @click="activeTab = 'custom'; stopPreview()"
-                    >
-                        Custom ID
-                    </button>
                 </div>
 
                 <!-- Tab Content: Presets -->
-                <div v-if="activeTab !== 'custom'" class="flex-1 overflow-y-auto pr-1 space-y-3 min-h-0">
+                <div class="flex-1 overflow-y-auto pr-1 space-y-3 min-h-0">
                     <!-- Default Option -->
                     <div 
                         class="p-4 border rounded-2xl flex items-center justify-between transition-all"
@@ -300,28 +280,6 @@ function stopPreview() {
                                 Select
                             </button>
                         </div>
-                    </div>
-                </div>
-
-                <!-- Tab Content: Custom -->
-                <div v-else class="flex-1 flex flex-col gap-4 justify-center py-6 min-h-0">
-                    <div class="text-center max-w-sm mx-auto">
-                        <div class="text-3xl mb-2">⚙️</div>
-                        <h4 class="font-extrabold text-sm text-base-content/90">Custom Voice ID</h4>
-                        <p class="text-xs text-base-content/50 mt-1 leading-relaxed">
-                            输入特定平台的音色标识符。例如 ElevenLabs 语音 ID，或者格式为 <code>provider:voice_id</code> 的标识符。
-                        </p>
-                    </div>
-                    <div class="max-w-md w-full mx-auto flex flex-col gap-3">
-                        <input 
-                            v-model="customVoiceId" 
-                            type="text" 
-                            placeholder="例如 edge:zh-CN-YunxiNeural" 
-                            class="input input-bordered w-full rounded-xl focus:input-primary transition-all text-center" 
-                        />
-                        <button type="button" @click="selectCustom" class="btn btn-primary w-full rounded-xl">
-                            Save Custom Voice
-                        </button>
                     </div>
                 </div>
 
