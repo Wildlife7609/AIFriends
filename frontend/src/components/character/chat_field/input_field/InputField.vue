@@ -75,6 +75,7 @@ const startRecording = async () => {
             },
             onSpeechEnd: (audio) => {
                 isSpeaking.value = false
+                if (inputMode.value !== 'voice') return
                 const pcm16 = float32ToInt16(audio)
                 sendToBackend(pcm16)
             },
@@ -240,6 +241,7 @@ const handleStop = () => {
 }
 
 const handleKeydown = (e) => {
+    if (e.isComposing) return
     if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault()
         handleSend()
