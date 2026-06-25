@@ -31,3 +31,7 @@ backend/tests/*.wav
 
 # Agent System files
 skills-lock.json
+
+# Antigravity archive
+antigravity_archive/
+
