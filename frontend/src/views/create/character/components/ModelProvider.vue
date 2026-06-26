@@ -10,7 +10,6 @@ const modelValue = defineModel()
         </label>
         <select v-model="modelValue" class="select select-bordered w-full focus:select-primary transition-colors">
             <option value="gemini">Gemini (Google)</option>
-            <option value="deepseek">DeepSeek (Alibaba Bailian)</option>
         </select>
     </div>
 </template>

@@ -34,7 +34,7 @@ class Character(models.Model):
     model_provider = models.CharField(
         max_length=50,
         default='gemini',
-        choices=[('gemini', 'Gemini'), ('deepseek', 'DeepSeek')]
+        choices=[('gemini', 'Gemini')]
     )
     chat_count = models.IntegerField(default=0)
     lore_status = models.CharField(max_length=20, default='pending')  # 'pending', 'indexing', 'success', 'failed'
