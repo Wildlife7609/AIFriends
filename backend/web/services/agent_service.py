@@ -45,6 +45,7 @@ class AgentService:
         for msg in message_raw:
             initial_messages.append(HumanMessage(content=msg.user_message))
             ai_content = msg.output
+            # pyrefly: ignore [missing-attribute]
             has_image_reply = any(r.message_type == 'image' for r in msg.replies.all())
             if has_image_reply:
                 ai_content += "\n[已发送一张图片]"
