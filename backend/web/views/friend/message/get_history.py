@@ -18,7 +18,7 @@ class GetHistoryView(APIView):
         except Friend.DoesNotExist:
             return Response({'result': 'error', 'msg': 'Friend not found'}, status=404)
             
-        messages_query = Message.objects.filter(friend=friend)
+        messages_query = Message.objects.filter(friend=friend, reply_to__isnull=True).prefetch_related('replies')
         
         try:
             last_message_id = int(last_message_id) if last_message_id else 0
@@ -41,13 +41,26 @@ class GetHistoryView(APIView):
                 from django.conf import settings
                 audio_url = request.build_absolute_uri(settings.MEDIA_URL + m.audio_file)
 
+            replies_data = []
+            for r in m.replies.all():
+                r_output = r.output
+                if r.message_type == 'image' and r_output and r_output.startswith('/'):
+                    r_output = request.build_absolute_uri(r_output)
+                replies_data.append({
+                    'id': r.id,
+                    'output': r_output,
+                    'message_type': r.message_type,
+                    'create_time': r.create_time.isoformat()
+                })
+
             messages_data.append({
                 'id': m.id,
                 'user_message': m.user_message,
                 'output': output_val,
                 'message_type': m.message_type,
                 'audio_url': audio_url,
-                'create_time': m.create_time.isoformat()
+                'create_time': m.create_time.isoformat(),
+                'replies': replies_data
             })
             
         return Response({

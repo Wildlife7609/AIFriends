@@ -5,7 +5,7 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from django.conf import settings
 from web.models.friend import Message
-from web.utils.tts import synthesize_audio, pcm_to_wav
+from web.utils.tts import synthesize_audio
 
 class MessageTTSView(APIView):
     permission_classes = [IsAuthenticated]
@@ -23,11 +23,9 @@ class MessageTTSView(APIView):
         if not message_id:
             if text and voice_id:
                 try:
-                    from web.utils.tts import truncate_text_for_tts
-                    truncated_text = truncate_text_for_tts(text, max_len=150)
-                    audio_truncated = len(truncated_text) < len(text)
+                    audio_truncated = False
                     
-                    audio_bytes, audio_format = synthesize_audio(truncated_text, voice_id, gender)
+                    audio_bytes, audio_format = synthesize_audio(text, voice_id, gender)
                     if not audio_bytes:
                         return Response({'result': 'error', 'msg': 'Could not synthesize speech'}, status=500)
                     
@@ -66,12 +64,10 @@ class MessageTTSView(APIView):
         gender = character.gender or 'female'
         
         try:
-            from web.utils.tts import truncate_text_for_tts
-            truncated_text = truncate_text_for_tts(text, max_len=150)
-            audio_truncated = len(truncated_text) < len(text)
+            audio_truncated = False
 
             # Generate the audio bytes
-            audio_bytes, audio_format = synthesize_audio(truncated_text, voice_id, gender, friend=message.friend)
+            audio_bytes, audio_format = synthesize_audio(text, voice_id, gender, friend=message.friend)
             if not audio_bytes:
                 return Response({'result': 'error', 'msg': 'Could not synthesize speech'}, status=500)
                 

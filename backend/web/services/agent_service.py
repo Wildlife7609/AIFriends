@@ -1,9 +1,7 @@
 import os
-import json
 import uuid
-import urllib.parse
 import threading
-from typing import Annotated, Sequence, Optional
+from typing import Annotated, Sequence
 from dataclasses import dataclass, field
 from django.utils.timezone import localtime, now
 from django.conf import settings
@@ -16,7 +14,6 @@ from langchain_core.tools import tool
 from langgraph.prebuilt import ToolNode
 
 from web.models.friend import Friend
-from web.views.friend.message.memory.update import update_memory
 
 @dataclass
 class AgentState:
@@ -37,13 +34,21 @@ class AgentService:
         initial_messages: list[BaseMessage] = []
         initial_messages.append(SystemMessage(content=prompt_text))
         
-        # Load up to 6 latest messages for context
+        # Load up to 6 latest main messages for context
         from web.models.friend import Message
-        message_raw = list(Message.objects.filter(friend=self.friend).order_by('-id')[:6])
+        message_raw = list(
+            Message.objects.filter(friend=self.friend, reply_to__isnull=True)
+            .prefetch_related('replies')
+            .order_by('-id')[:6]
+        )
         message_raw.reverse()
         for msg in message_raw:
             initial_messages.append(HumanMessage(content=msg.user_message))
-            initial_messages.append(AIMessage(content=msg.output))
+            ai_content = msg.output
+            has_image_reply = any(r.message_type == 'image' for r in msg.replies.all())
+            if has_image_reply:
+                ai_content += "\n[已发送一张图片]"
+            initial_messages.append(AIMessage(content=ai_content))
 
         # Add the new user message
         initial_messages.append(HumanMessage(content=self.user_message_text))

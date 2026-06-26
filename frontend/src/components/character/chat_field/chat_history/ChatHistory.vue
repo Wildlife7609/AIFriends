@@ -62,6 +62,18 @@ async function loadMore() {
             const oldTop = containerRef.value.scrollTop
 
             for (const m of newMessages) {
+                if (m.replies && m.replies.length > 0) {
+                    const reversedReplies = [...m.replies].reverse()
+                    for (const r of reversedReplies) {
+                        emit('pushFrontMessage', {
+                            id: `ai-${r.id}`,
+                            role: 'assistant',
+                            content: r.output,
+                            message_type: r.message_type,
+                            time: r.create_time
+                        })
+                    }
+                }
                 emit('pushFrontMessage', {
                     id: `ai-${m.id}`,
                     role: 'assistant',
@@ -70,12 +82,14 @@ async function loadMore() {
                     time: m.create_time,
                     audio_url: m.audio_url
                 })
-                emit('pushFrontMessage', {
-                    id: `user-${m.id}`,
-                    role: 'user',
-                    content: m.user_message,
-                    time: m.create_time
-                })
+                if (m.message_type === 'text') {
+                    emit('pushFrontMessage', {
+                        id: `user-${m.id}`,
+                        role: 'user',
+                        content: m.user_message,
+                        time: m.create_time
+                    })
+                }
                 lastMessageId = m.id
             }
 

@@ -3,7 +3,6 @@ from rest_framework.response import Response
 from web.models.character import Character
 from web.models.user import UserProfile
 from django.contrib.auth.models import User
-from django.db.models import Q
 
 class CharacterGetListView(APIView):
     def get(self, request):

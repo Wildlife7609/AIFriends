@@ -2,7 +2,6 @@ import os
 import io
 import wave
 import re
-import asyncio
 import logging
 from typing import Optional, Tuple
 from google import genai
@@ -55,12 +54,24 @@ def clean_text_for_tts(text: str, provider: str = "gemini") -> str:
     text = re.sub(r'\([^)]*\)', '', text)
     text = re.sub(r'\*[^*]*\*', '', text)
     
-    # 仅在非 gemini 提供商时清除中括号标签
-    if provider != "gemini":
+    # 仅保留 gemini 官方支持的情绪标签：[sighs], [laughs], [whispers], [screams], [cries], [groans]
+    if provider == "gemini":
+        def keep_valid_tags(match):
+            tag_content = match.group(1).lower().strip()
+            valid_tags = {'sighs', 'laughs', 'whispers', 'screams', 'cries', 'groans'}
+            if tag_content in valid_tags:
+                return match.group(0)
+            return ""
+        text = re.sub(r'\[([^\]]+)\]', keep_valid_tags, text)
+    else:
         text = re.sub(r'\[[^\]]*\]', '', text)
         
     text = re.sub(r'\s+', ' ', text).strip()
-    return text
+    
+    # 净化尾部省略号，防止 TTS API 报错
+    text = re.sub(r'\.{2,}$', '。', text)
+    text = re.sub(r'…+$', '。', text)
+    return text.strip()
 
 def truncate_text_for_tts(text: str, max_len: int = 150) -> str:
     """
@@ -155,8 +166,12 @@ def call_google_tts(text: str, voice_name: Optional[str] = None, tts_config: Opt
             finish_reason = getattr(c, 'finish_reason', 'N/A')
             safety = getattr(c, 'safety_ratings', [])
             content = getattr(c, 'content', None)
-            parts = getattr(content, 'parts', []) if content else []
-            parts_info = [(getattr(p, 'text', None), type(p.inline_data).__name__ if getattr(p, 'inline_data', None) else None) for p in parts]
+            parts = getattr(content, 'parts', []) or [] if content else []
+            parts_info = []
+            for p in parts:
+                p_text = getattr(p, 'text', None)
+                p_type = type(p.inline_data).__name__ if getattr(p, 'inline_data', None) else None
+                parts_info.append((p_text, p_type))
             diag_lines.append(f"  candidate[{i}]: finish_reason={finish_reason}  safety={safety}  parts={parts_info}")
         diag = '\n'.join(diag_lines)
         tts_logger.error(

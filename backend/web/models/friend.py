@@ -22,7 +22,8 @@ class Friend(models.Model):
 
 class Message(models.Model):
     friend = models.ForeignKey(Friend, on_delete=models.CASCADE, related_name='messages')
-    user_message = models.TextField(max_length=500)
+    reply_to = models.ForeignKey('self', on_delete=models.CASCADE, null=True, blank=True, related_name='replies')
+    user_message = models.TextField(max_length=500, blank=True)
     output = models.TextField(max_length=500)
     message_type = models.CharField(
         max_length=10,

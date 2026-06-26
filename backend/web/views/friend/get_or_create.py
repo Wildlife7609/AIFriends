@@ -4,7 +4,6 @@ from rest_framework.permissions import IsAuthenticated
 from web.models.friend import Friend
 from web.models.character import Character
 from web.models.user import UserProfile
-from django.utils.timezone import now
 
 
 class FriendGetOrCreateView(APIView):

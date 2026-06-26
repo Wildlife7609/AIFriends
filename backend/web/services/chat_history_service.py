@@ -57,11 +57,18 @@ class ChatHistoryService:
         if use_tts and accumulated_audio_bytes:
             try:
                 if audio_format == "wav":
-                    # Strip the 44-byte WAV headers and combine raw PCM
+                    # Strip the WAV headers using the wave module and combine raw PCM
+                    import wave
+                    import io
                     raw_pcm = bytearray()
                     for chunk in accumulated_audio_bytes:
-                        if len(chunk) > 44:
-                            raw_pcm.extend(chunk[44:])
+                        try:
+                            with wave.open(io.BytesIO(chunk), "rb") as wf:
+                                raw_pcm.extend(wf.readframes(wf.getnframes()))
+                        except Exception as wave_err:
+                            print(f"Error reading WAV chunk via wave module: {wave_err}")
+                            if len(chunk) > 44:
+                                raw_pcm.extend(chunk[44:])
                     # Re-wrap the combined PCM in a fresh WAV header
                     from web.utils.tts import pcm_to_wav
                     final_audio = pcm_to_wav(bytes(raw_pcm), sample_rate=24000)
@@ -119,13 +126,14 @@ class ChatHistoryService:
     @staticmethod
     def save_image_message(
         friend: Friend,
-        user_message_text: str,
+        parent_message: Message,
         img_url: str,
         dumped_input: str
     ) -> Message:
         img_msg = Message.objects.create(
             friend=friend,
-            user_message=user_message_text,
+            reply_to=parent_message,
+            user_message="",
             output=img_url,
             message_type='image'
         )

@@ -1,11 +1,9 @@
 import os
 import json
 import base64
-import queue
 import threading
 import logging
 import time
-from typing import Optional
 
 logger = logging.getLogger('chat')
 
@@ -15,7 +13,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.renderers import BaseRenderer
 from django.http import StreamingHttpResponse
 
-from web.models.friend import Friend, Message
+from web.models.friend import Friend
 from web.services.agent_service import AgentService
 from web.services.chat_history_service import ChatHistoryService
 
@@ -62,7 +60,10 @@ class FriendChatView(APIView):
             )
             prompt_text = agent_service.build_prompt()
             initial_messages = agent_service.get_initial_messages(prompt_text)
-            dumped_input = json.dumps([m.model_dump() for m in initial_messages], ensure_ascii=False)[:10000]
+            
+            # Extract only essential fields to clean up logs and save database space
+            clean_input_list = [{"type": m.type, "content": m.content} for m in initial_messages]
+            dumped_input = json.dumps(clean_input_list, ensure_ascii=False)[:10000]
 
             # ── LOG 1: 模型收到的完整输入 ──────────────────────────────────────
             logger.info(
@@ -105,15 +106,19 @@ class FriendChatView(APIView):
                 
                 use_tts = voice_enabled and has_tts_capability
                 
-                sentence_queue: queue.Queue[str] = queue.Queue()
-                audio_queue: queue.Queue[Optional[str]] = queue.Queue()
-                llm_finished = threading.Event()
+                from concurrent.futures import ThreadPoolExecutor
+                executor = ThreadPoolExecutor(max_workers=4)
+
+                sentence_counter = 0
+                next_audio_idx = 0
+                tts_results = {}  # idx -> {'audio': str, 'format': str, 'raw_bytes': bytes}
+                tts_events = {}   # idx -> threading.Event()
+
                 accumulated_sentence = ""
                 
                 accumulated_audio_bytes = []
                 audio_format = "mp3"
                 saved = False
-                total_sent_len = 0
                 audio_truncated = False
 
                 import re
@@ -122,37 +127,51 @@ class FriendChatView(APIView):
                 )
 
                 def send_to_tts(sentence: str):
-                    nonlocal total_sent_len, audio_truncated
-                    if audio_truncated:
-                        return
-                    
+                    nonlocal sentence_counter
                     clean_s = sentence.strip()
                     if not clean_s:
                         return
-                        
-                    if total_sent_len + len(clean_s) > 150:
-                        allowed_len = 150 - total_sent_len
-                        if allowed_len > 0:
-                            from web.utils.tts import truncate_text_for_tts
-                            truncated = truncate_text_for_tts(clean_s, max_len=allowed_len)
-                            if truncated:
-                                # ── LOG 3: 发给 TTS 的文本（截断） ─────────────────────
-                                logger.info("\n🔊 [TTS INPUT][truncated] %r", truncated)
-                                sentence_queue.put(truncated)
-                                total_sent_len += len(truncated)
-                        audio_truncated = True
-                    else:
-                        # ── LOG 3: 发给 TTS 的文本 ──────────────────────────────
-                        logger.info("\n🔊 [TTS INPUT] %r", clean_s)
-                        sentence_queue.put(clean_s)
-                        total_sent_len += len(clean_s)
+                    
+                    # ── LOG 3: 发给 TTS 的文本 ──────────────────────────────
+                    logger.info("\n🔊 [TTS INPUT] %r", clean_s)
+                    idx = sentence_counter
+                    sentence_counter += 1
+                    tts_events[idx] = threading.Event()
+                    
+                    def worker(text_to_say, current_idx):
+                        from web.utils.tts import synthesize_audio
+                        nonlocal audio_format, t_first_audio
+                        try:
+                            t_tts_start = time.monotonic()
+                            audio_bytes, fmt = synthesize_audio(text_to_say, voice_id, gender, friend=friend, character=character)
+                            t_tts_elapsed = time.monotonic() - t_tts_start
+                            if audio_bytes:
+                                audio_format = fmt
+                                audio_b64 = base64.b64encode(audio_bytes).decode('utf-8')
+                                tts_results[current_idx] = {'audio': audio_b64, 'format': fmt, 'raw_bytes': audio_bytes}
+                                logger.info(
+                                    "\n✅ [TTS OUTPUT] text=%r  format=%s  bytes=%d  耗时=%.2fs",
+                                    text_to_say, fmt, len(audio_bytes), t_tts_elapsed
+                                )
+                                if t_first_audio is None:
+                                    t_first_audio = time.monotonic()
+                                    logger.info(
+                                        "\n🔔 [首音频就绪] 自请求进入=%.2fs  自 LLM 结束=%.2fs",
+                                        t_first_audio - t0,
+                                        (t_first_audio - t_llm_done) if t_llm_done else 0
+                                    )
+                            else:
+                                tts_results[current_idx] = {'audio': None, 'format': 'mp3'}
+                        except Exception as ex:
+                            logger.error("\n❌ [TTS ERROR] text=%r  error=%s", text_to_say, ex)
+                            tts_results[current_idx] = {'audio': None, 'format': 'mp3'}
+                        finally:
+                            tts_events[current_idx].set()
+
+                    executor.submit(worker, clean_s, idx)
 
                 def process_accumulated(is_final=False):
                     nonlocal accumulated_sentence
-                    if audio_truncated:
-                        accumulated_sentence = ""
-                        return
-                        
                     while len(accumulated_sentence) > 0:
                         matches = list(punc_pattern.finditer(accumulated_sentence))
                         if matches:
@@ -203,53 +222,7 @@ class FriendChatView(APIView):
                     saved = True
                     return new_msg
 
-                def tts_worker():
-                    from web.utils.tts import synthesize_audio
-                    nonlocal audio_format, t_first_audio
-                    while True:
-                        try:
-                            sentence = sentence_queue.get(timeout=0.1)
-                        except queue.Empty:
-                            if llm_finished.is_set():
-                                break
-                            continue
-                        
-                        clean_sentence = sentence.strip()
-                        if clean_sentence:
-                            try:
-                                t_tts_start = time.monotonic()
-                                audio_bytes, fmt = synthesize_audio(clean_sentence, voice_id, gender, friend=friend)
-                                t_tts_elapsed = time.monotonic() - t_tts_start
-                                if audio_bytes:
-                                    audio_format = fmt
-                                    accumulated_audio_bytes.append(audio_bytes)
-                                    audio_b64 = base64.b64encode(audio_bytes).decode('utf-8')
-                                    logger.info(
-                                        "\n✅ [TTS OUTPUT] text=%r  format=%s  bytes=%d  耗时=%.2fs",
-                                        clean_sentence, fmt, len(audio_bytes), t_tts_elapsed
-                                    )
-                                    if t_first_audio is None:
-                                        t_first_audio = time.monotonic()
-                                        logger.info(
-                                            "\n🔔 [首音频就绪] 自请求进入=%.2fs  自 LLM 结束=%.2fs",
-                                            t_first_audio - t0,
-                                            (t_first_audio - t_llm_done) if t_llm_done else 0
-                                        )
-                                    audio_queue.put(audio_b64)
-                            except Exception as ex:
-                                logger.error("\n❌ [TTS ERROR] text=%r  error=%s", clean_sentence, ex)
-                                print(f"TTS Error in thread: {ex}")
-                        
-                        sentence_queue.task_done()
-                    
-                    audio_queue.put(None)
-                
                 try:
-                    if use_tts:
-                        tts_thread = threading.Thread(target=tts_worker, daemon=True)
-                        tts_thread.start()
-                    else:
-                        tts_thread = None
 
                     from langchain_core.messages import BaseMessageChunk
 
@@ -326,16 +299,13 @@ class FriendChatView(APIView):
                                     final_usage['output_tokens'] = final_usage.get('output_tokens', 0) + new_out
                                     final_usage['total_tokens']  = final_usage['input_tokens'] + final_usage['output_tokens']
 
-                        # Yield any pending audio chunks synthesized so far
+                        # Yield any pending audio chunks synthesized so far in order
                         if use_tts:
-                            while not audio_queue.empty():
-                                try:
-                                    audio_chunk = audio_queue.get_nowait()
-                                    if audio_chunk is None:
-                                        break
-                                    yield f"data: {json.dumps({'audio': audio_chunk}, ensure_ascii=False)}\n\n"
-                                except queue.Empty:
-                                    break
+                            while next_audio_idx < sentence_counter and tts_events[next_audio_idx].is_set():
+                                res = tts_results.get(next_audio_idx)
+                                if res and res.get('audio'):
+                                    yield f"data: {json.dumps({'audio': res['audio']}, ensure_ascii=False)}\n\n"
+                                next_audio_idx += 1
 
                     # ── LOG 2: 模型完整输出（在信号前记录，确保一定打印）────
                     t_llm_done = time.monotonic()
@@ -350,9 +320,6 @@ class FriendChatView(APIView):
                         ai_response_text
                     )
 
-                    # Signal that LLM generation has finished
-                    llm_finished.set()
-
                     if use_tts:
                         process_accumulated(is_final=True)
 
@@ -361,28 +328,95 @@ class FriendChatView(APIView):
                         ev = agent_service.triggered_events.pop(0)
                         yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
 
-                    # Drain remaining audio chunks from the queue
-                    if use_tts and tts_thread:
-                        while True:
-                            try:
-                                audio_chunk = audio_queue.get(timeout=5.0)
-                                if audio_chunk is None:
-                                    break
-                                yield f"data: {json.dumps({'audio': audio_chunk}, ensure_ascii=False)}\n\n"
-                            except queue.Empty:
-                                if not tts_thread.is_alive():
-                                    break
-
-                    # ── 等待后台图片生成线程（最多30s）────────────────────────────
-                    if agent_service.image_threads:
-                        logger.info("\n⏳ [照片等待] 等待后台图片生成线程完成 (共 %d 个)...", len(agent_service.image_threads))
-                        for _img_thread in agent_service.image_threads:
-                            _img_thread.join(timeout=30.0)
-                            if _img_thread.is_alive():
-                                logger.warning("\n⚠️ [照片等待] 线程超时(30s)，可能图片未生成完成")
-                        logger.info("\n✅ [照片等待] 所有图片线程已完成，generated_images=%s", agent_service.generated_images)
-
+                    # Save main text message to DB early (so we have its ID for reply_to)
                     new_message = save_to_db()
+
+                    # Polling wait loop for both audio chunks and image threads
+                    saved_images_count = 0
+                    deadline = time.monotonic() + 45.0  # 45-second deadline safety net
+
+                    while (next_audio_idx < sentence_counter 
+                           or any(t.is_alive() for t in agent_service.image_threads) 
+                           or saved_images_count < len(agent_service.generated_images)) and time.monotonic() < deadline:
+                        
+                        # A. Check for new images and yield them immediately
+                        has_new_images = False
+                        img_url = None
+                        if new_message and len(agent_service.generated_images) > saved_images_count:
+                            has_new_images = True
+                            img_url = agent_service.generated_images[saved_images_count]
+
+                        if has_new_images and img_url:
+                            img_msg = ChatHistoryService.save_image_message(
+                                friend=friend,
+                                parent_message=new_message,
+                                img_url=img_url,
+                                dumped_input=dumped_input
+                            )
+                            img_meta = {
+                                'id': img_msg.id,
+                                'user_message': img_msg.user_message,
+                                'output': request.build_absolute_uri(img_msg.output) if img_msg.output.startswith('/') else img_msg.output,
+                                'message_type': img_msg.message_type,
+                                'create_time': img_msg.create_time.isoformat(),
+                                'usage': {}
+                            }
+                            yield f"data: {json.dumps({'meta': img_meta}, ensure_ascii=False)}\n\n"
+                            saved_images_count += 1
+
+                        # B. Yield ready audio chunk in chronological order
+                        if next_audio_idx < sentence_counter:
+                            if tts_events[next_audio_idx].wait(timeout=0.1):
+                                res = tts_results.get(next_audio_idx)
+                                if res and res.get('audio'):
+                                    yield f"data: {json.dumps({'audio': res['audio']}, ensure_ascii=False)}\n\n"
+                                next_audio_idx += 1
+                        else:
+                            time.sleep(0.1)
+
+                    # Build accumulated_audio_bytes in correct chronological order
+                    for idx in range(sentence_counter):
+                        res = tts_results.get(idx)
+                        if res and res.get('raw_bytes'):
+                            accumulated_audio_bytes.append(res['raw_bytes'])
+
+                    # Save the audio file and update the DB record
+                    if use_tts and accumulated_audio_bytes:
+                        try:
+                            if audio_format == "wav":
+                                import wave
+                                import io
+                                raw_pcm = bytearray()
+                                for chunk in accumulated_audio_bytes:
+                                    try:
+                                        with wave.open(io.BytesIO(chunk), "rb") as wf:
+                                            raw_pcm.extend(wf.readframes(wf.getnframes()))
+                                    except Exception as wave_err:
+                                        logger.error("Error reading WAV chunk via wave module: %s", wave_err)
+                                        if len(chunk) > 44:
+                                            raw_pcm.extend(chunk[44:])
+                                from web.utils.tts import pcm_to_wav
+                                final_audio = pcm_to_wav(bytes(raw_pcm), sample_rate=24000)
+                            else:
+                                final_audio = b"".join(accumulated_audio_bytes)
+                                
+                            import uuid
+                            from django.conf import settings
+                            filename = f"msg_{uuid.uuid4().hex}.{audio_format}"
+                            relative_path = f"audio_replies/{filename}"
+                            full_path = os.path.join(settings.MEDIA_ROOT, "audio_replies", filename)
+                            os.makedirs(os.path.dirname(full_path), exist_ok=True)
+                            
+                            with open(full_path, "wb") as f:
+                                f.write(final_audio)
+                                
+                            if new_message:
+                                new_message.audio_file = relative_path
+                                new_message.save()
+                        except Exception as e:
+                            logger.error("Error saving audio file at the end of stream: %s", e)
+
+                    # Send final text message meta event (containing complete audio_url and usage stats)
                     if new_message:
                         audio_url = ""
                         if new_message.audio_file:
@@ -401,26 +435,14 @@ class FriendChatView(APIView):
                         }
                         yield f"data: {json.dumps({'meta': meta_data}, ensure_ascii=False)}\n\n"
 
-                        # Save generated images to database and yield metadata
-                        for img_url in agent_service.generated_images:
-                            img_msg = ChatHistoryService.save_image_message(
-                                friend=friend,
-                                user_message_text=user_message_text,
-                                img_url=img_url,
-                                dumped_input=dumped_input
-                            )
-                            img_meta = {
-                                'id': img_msg.id,
-                                'user_message': img_msg.user_message,
-                                'output': request.build_absolute_uri(img_msg.output) if img_msg.output.startswith('/') else img_msg.output,
-                                'message_type': img_msg.message_type,
-                                'create_time': img_msg.create_time.isoformat(),
-                                'usage': {}
-                            }
-                            yield f"data: {json.dumps({'meta': img_meta}, ensure_ascii=False)}\n\n"
-
                     yield "data: [DONE]\n\n"
                 finally:
+                    # Clean up ThreadPoolExecutor thread resources safely
+                    try:
+                        executor.shutdown(wait=False)
+                    except Exception as e:
+                        logger.error("Error shutting down executor: %s", e)
+
                     if not saved:
                         try:
                             save_to_db()

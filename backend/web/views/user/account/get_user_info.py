@@ -2,7 +2,6 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.permissions import IsAuthenticated
 from web.models.user import UserProfile
-from django.contrib.auth.models import User
 
 class GetUserInfoView(APIView):
     # Allow guests to fetch public profiles

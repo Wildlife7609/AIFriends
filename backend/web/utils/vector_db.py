@@ -1,6 +1,5 @@
 import os
 import threading
-import uuid
 import re
 import traceback
 import lancedb

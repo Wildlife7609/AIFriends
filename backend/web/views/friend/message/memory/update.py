@@ -2,7 +2,6 @@ import os
 from pydantic import BaseModel, Field
 from typing import Optional
 from langchain_openai import ChatOpenAI
-from langchain_core.messages import SystemMessage
 from web.models.friend import Message
 
 class MemoryUpdateSchema(BaseModel):
@@ -17,7 +16,7 @@ class MemoryUpdateSchema(BaseModel):
 
 def update_memory(friend):
     # Get the last few messages using Message model directly to avoid IDE relationship warnings
-    messages = Message.objects.filter(friend=friend).order_by('-id')[:15]
+    messages = Message.objects.filter(friend=friend, reply_to__isnull=True).order_by('-id')[:15]
     if not messages:
         return
     
