@@ -55,6 +55,7 @@ class CharacterGetSingleView(APIView):
                 'lore_text': detail.lore_text if detail else '',
                 'lore_status': character.lore_status,
                 'lore_error': character.lore_error,
+                'tts_preset': character.tts_preset or {},
             }
 
             return Response({

@@ -77,7 +77,7 @@ class FriendChatView(APIView):
                 if voice_id and ":" in voice_id:
                     provider = voice_id.split(":", 1)[0].lower()
                 if not provider:
-                    provider = os.environ.get("TTS_PROVIDER", "edge").lower()
+                    provider = os.environ.get("TTS_PROVIDER", "gemini").lower()
                 
                 has_gemini_key = bool(os.environ.get("GEMINI_API_KEY"))
                 has_tts_capability = True
@@ -94,6 +94,73 @@ class FriendChatView(APIView):
                 accumulated_audio_bytes = []
                 audio_format = "mp3"
                 saved = False
+                total_sent_len = 0
+                audio_truncated = False
+
+                import re
+                punc_pattern = re.compile(
+                    r'(?:[。！？\n]|(?<![Mm]r)(?<![Dd]r)(?<![Mm]s)(?<![Mm]rs)(?<![Jj]r)(?<![Ss]r)(?<!e\.g)(?<!i\.e)(?<!vs)(?<!\d)[.?!;](?=\s|$))'
+                )
+
+                def send_to_tts(sentence: str):
+                    nonlocal total_sent_len, audio_truncated
+                    if audio_truncated:
+                        return
+                    
+                    clean_s = sentence.strip()
+                    if not clean_s:
+                        return
+                        
+                    if total_sent_len + len(clean_s) > 150:
+                        allowed_len = 150 - total_sent_len
+                        if allowed_len > 0:
+                            from web.utils.tts import truncate_text_for_tts
+                            truncated = truncate_text_for_tts(clean_s, max_len=allowed_len)
+                            if truncated:
+                                sentence_queue.put(truncated)
+                                total_sent_len += len(truncated)
+                        audio_truncated = True
+                    else:
+                        sentence_queue.put(clean_s)
+                        total_sent_len += len(clean_s)
+
+                def process_accumulated(is_final=False):
+                    nonlocal accumulated_sentence
+                    if audio_truncated:
+                        accumulated_sentence = ""
+                        return
+                        
+                    while len(accumulated_sentence) > 0:
+                        matches = list(punc_pattern.finditer(accumulated_sentence))
+                        if matches:
+                            first_match = matches[0]
+                            end_idx = first_match.end()
+                            sentence = accumulated_sentence[:end_idx]
+                            accumulated_sentence = accumulated_sentence[end_idx:]
+                            send_to_tts(sentence)
+                            continue
+                            
+                        if len(accumulated_sentence) >= 35:
+                            lvl2_pattern = re.compile(r'[，、：,:]')
+                            lvl2_matches = list(lvl2_pattern.finditer(accumulated_sentence))
+                            if lvl2_matches:
+                                last_match = lvl2_matches[-1]
+                                end_idx = last_match.end()
+                                sentence = accumulated_sentence[:end_idx]
+                                accumulated_sentence = accumulated_sentence[end_idx:]
+                                send_to_tts(sentence)
+                                continue
+                                
+                        if len(accumulated_sentence) >= 50:
+                            sentence = accumulated_sentence[:50]
+                            accumulated_sentence = accumulated_sentence[50:]
+                            send_to_tts(sentence)
+                            continue
+                            
+                        if is_final:
+                            send_to_tts(accumulated_sentence)
+                            accumulated_sentence = ""
+                        break
 
                 def save_to_db():
                     nonlocal saved
@@ -117,7 +184,6 @@ class FriendChatView(APIView):
                     nonlocal audio_format
                     while True:
                         try:
-                            # Wait for a sentence to synthesize.
                             sentence = sentence_queue.get(timeout=0.1)
                         except queue.Empty:
                             if llm_finished.is_set():
@@ -127,7 +193,7 @@ class FriendChatView(APIView):
                         clean_sentence = sentence.strip()
                         if clean_sentence:
                             try:
-                                audio_bytes, fmt = synthesize_audio(clean_sentence, voice_id, gender)
+                                audio_bytes, fmt = synthesize_audio(clean_sentence, voice_id, gender, friend=friend)
                                 if audio_bytes:
                                     audio_format = fmt
                                     accumulated_audio_bytes.append(audio_bytes)
@@ -180,18 +246,7 @@ class FriendChatView(APIView):
                                 # Accumulate text for TTS processing
                                 if use_tts:
                                     accumulated_sentence += content_str
-                                    delimiters = [",", ".", "?", "!", ";", "\n", "，", "。", "？", "！", "；"]
-                                    if any(d in content_str for d in delimiters):
-                                        last_idx = -1
-                                        for d in delimiters:
-                                            idx = accumulated_sentence.rfind(d)
-                                            if idx > last_idx:
-                                                last_idx = idx
-                                        
-                                        if last_idx != -1:
-                                            sentence_to_send = accumulated_sentence[:last_idx+1]
-                                            accumulated_sentence = accumulated_sentence[last_idx+1:]
-                                            sentence_queue.put(sentence_to_send)
+                                    process_accumulated(is_final=False)
 
                             if hasattr(msg, 'usage_metadata') and msg.usage_metadata:
                                 final_usage = msg.usage_metadata
@@ -209,8 +264,8 @@ class FriendChatView(APIView):
 
                     # Signal that LLM generation has finished
                     llm_finished.set()
-                    if use_tts and accumulated_sentence.strip():
-                        sentence_queue.put(accumulated_sentence)
+                    if use_tts:
+                        process_accumulated(is_final=True)
 
                     # Check one last time for any events triggered at the end
                     while agent_service.triggered_events:
@@ -243,7 +298,8 @@ class FriendChatView(APIView):
                             'message_type': new_message.message_type,
                             'create_time': new_message.create_time.isoformat(),
                             'audio_url': audio_url,
-                            'usage': final_usage
+                            'usage': final_usage,
+                            'audio_truncated': audio_truncated
                         }
                         yield f"data: {json.dumps({'meta': meta_data}, ensure_ascii=False)}\n\n"
 

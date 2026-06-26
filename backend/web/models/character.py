@@ -36,6 +36,7 @@ class Character(models.Model):
         default='gemini',
         choices=[('gemini', 'Gemini')]
     )
+    tts_preset = models.JSONField(default=dict, blank=True)
     chat_count = models.IntegerField(default=0)
     lore_status = models.CharField(max_length=20, default='pending')  # 'pending', 'indexing', 'success', 'failed'
     lore_error = models.TextField(blank=True, default='')

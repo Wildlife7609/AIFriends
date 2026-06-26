@@ -55,6 +55,13 @@ class CharacterUpdateView(APIView):
                 is_public_raw = request.data.get('is_public')
                 character.is_public = str(is_public_raw).lower() == 'true'
 
+            # Update Character tts_preset dictionary
+            if character.tts_preset is None:
+                character.tts_preset = {}
+            for field in ['scene', 'style', 'pace', 'accent', 'breathiness', 'emotional_arc', 'vocal_texture']:
+                if field in request.data:
+                    character.tts_preset[field] = request.data.get(field, '').strip()
+
             # 5. Update CharacterDetail fields (large text fields)
             if 'prompt' in request.data:
                 detail.prompt = request.data.get('prompt', '').strip()

@@ -7,6 +7,15 @@ from typing import Optional, Tuple
 from google import genai
 from google.genai import types
 
+# Default Voice Configuration Constants
+DEFAULT_TTS_SCENE = "A quiet, intimate space late at night. The character is relaxed, leaning back, speaking directly to the user through a screen — close, personal, unhurried."
+DEFAULT_TTS_STYLE = "Natural conversation, warm and expressive."
+DEFAULT_TTS_PACE = "normal"
+DEFAULT_TTS_ACCENT = "normal"
+DEFAULT_TTS_BREATHINESS = "normal"
+DEFAULT_TTS_EMOTIONAL_ARC = "starts calm, ends warmer"
+DEFAULT_TTS_VOCAL_TEXTURE = "clear"
+
 def pcm_to_wav(pcm_bytes: bytes, sample_rate: int = 24000) -> bytes:
     """
     Wrap raw PCM16 bytes in a WAV container.
@@ -19,49 +28,49 @@ def pcm_to_wav(pcm_bytes: bytes, sample_rate: int = 24000) -> bytes:
         wav_file.writeframes(pcm_bytes)
     return wav_buf.getvalue()
 
-def clean_text_for_tts(text: str) -> str:
+def clean_text_for_tts(text: str, provider: str = "gemini") -> str:
     """
     Filter out action descriptions in brackets/parentheses and asterisks.
-    e.g. "（整了整衣襟）你好啊" -> "你好啊"
-    e.g. "(sighs) hello there" -> "hello there"
-    e.g. "*smiles* I am happy" -> "I am happy"
+    Keep brackets for gemini if provider is "gemini", otherwise filter them.
     """
     if not text:
         return ""
-    # Remove Chinese parentheses and content
+    # 无论何种音色，均清除 (动作描述) 和 *动作描述*
     text = re.sub(r'（[^）]*）', '', text)
-    # Remove English parentheses and content
     text = re.sub(r'\([^)]*\)', '', text)
-    # Remove asterisks and content
     text = re.sub(r'\*[^*]*\*', '', text)
-    # Clean up excess spaces or line breaks
+    
+    # 仅在非 gemini 提供商时清除中括号标签
+    if provider != "gemini":
+        text = re.sub(r'\[[^\]]*\]', '', text)
+        
     text = re.sub(r'\s+', ' ', text).strip()
     return text
 
-async def _edge_tts_async(text: str, voice: str) -> bytes:
-    import edge_tts
-    communicate = edge_tts.Communicate(text, voice)
-    audio_data = bytearray()
-    async for chunk in communicate.stream():
-        if chunk["type"] == "audio":
-            audio_data.extend(chunk["data"])
-    return bytes(audio_data)
-
-def call_edge_tts(text: str, voice_name: Optional[str] = None) -> bytes:
+def truncate_text_for_tts(text: str, max_len: int = 150) -> str:
     """
-    Call Microsoft Edge TTS API to synthesize text to speech.
-    Returns standard MP3 bytes.
+    Truncate text to max_len, searching backwards for the nearest punctuation (。！？.!?；;).
+    If none is found, hard truncate and append "...".
     """
-    voice = voice_name or "zh-CN-XiaoxiaoNeural"
-    try:
-        # Run async function in a synchronous context
-        return asyncio.run(_edge_tts_async(text, voice))
-    except Exception as e:
-        print(f"Edge TTS error: {e}")
-        # Return fallback empty bytes or raise
-        raise e
+    if not text or len(text) <= max_len:
+        return text
+    
+    sub_text = text[:max_len]
+    punctuations = "。！？.!?；;"
+    last_punc_idx = -1
+    for char in punctuations:
+        idx = sub_text.rfind(char)
+        if idx > last_punc_idx:
+            last_punc_idx = idx
+            
+    if last_punc_idx != -1:
+        return sub_text[:last_punc_idx + 1]
+    else:
+        return sub_text + "..."
 
-def call_google_tts(text: str, voice_name: Optional[str] = None) -> bytes:
+
+
+def call_google_tts(text: str, voice_name: Optional[str] = None, tts_config: Optional[dict] = None) -> bytes:
     """
     Call Gemini 3.1 Flash TTS API using GenAI SDK.
     Returns standard WAV bytes.
@@ -72,23 +81,35 @@ def call_google_tts(text: str, voice_name: Optional[str] = None) -> bytes:
         
     gemini_voice = "Aoede"
     if voice_name:
-        voice_lower = voice_name.lower()
-        if "puck" in voice_lower:
-            gemini_voice = "Puck"
-        elif "charon" in voice_lower:
-            gemini_voice = "Charon"
-        elif "kore" in voice_lower:
-            gemini_voice = "Kore"
-        elif "fenrir" in voice_lower:
-            gemini_voice = "Fenrir"
-        elif "aoede" in voice_lower:
-            gemini_voice = "Aoede"
+        valid_voices = {v.lower(): v for v in [
+            "Zephyr", "Puck", "Charon", "Kore", "Fenrir", "Leda", "Orus", "Aoede", "Callirrhoe",
+            "Autonoe", "Enceladus", "Iapetus", "Umbriel", "Algieba", "Despina", "Erinome", 
+            "Algenib", "Rasalgethi", "Laomedeia", "Achernar", "Alnilam", "Schedar", "Gacrux", 
+            "Pulcherrima", "Achird", "Zubenelgenubi", "Vindemiatrix", "Sadachbia", "Sadaltager", "Sulafat"
+        ]}
+        voice_clean = voice_name.strip().split(":")[-1].lower()
+        if voice_clean in valid_voices:
+            gemini_voice = valid_voices[voice_clean]
             
     client = genai.Client(api_key=api_key)
     
+    prompt_content = text
+    if tts_config:
+        director_note = (
+            f"[Director's note: speak using these vocal traits - "
+            f"Scene/Environment: {tts_config.get('scene')}, "
+            f"Emotional/Speaking Style: {tts_config.get('style')}, "
+            f"Pace/Speed: {tts_config.get('pace')}, "
+            f"Accent: {tts_config.get('accent')}, "
+            f"Breathiness: {tts_config.get('breathiness')}, "
+            f"Emotional Arc: {tts_config.get('emotional_arc')}, "
+            f"Vocal Texture: {tts_config.get('vocal_texture')}] "
+        )
+        prompt_content = director_note + text
+    
     response = client.models.generate_content(
         model='gemini-3.1-flash-tts-preview',
-        contents=text,
+        contents=prompt_content,
         config=types.GenerateContentConfig(
             response_modalities=["AUDIO"],
             speech_config=types.SpeechConfig(
@@ -121,18 +142,19 @@ def call_siliconflow_tts(text: str, voice_name: Optional[str] = None) -> bytes:
     """
     raise NotImplementedError("SiliconFlow CosyVoice provider is not implemented yet.")
 
-def synthesize_audio(text: str, voice_id: Optional[str] = None, gender: Optional[str] = 'female') -> Tuple[bytes, str]:
+def synthesize_audio(
+    text: str, 
+    voice_id: Optional[str] = None, 
+    gender: Optional[str] = 'female',
+    friend = None,
+    character = None
+) -> Tuple[bytes, str]:
     """
     Main TTS router (Factory Pattern).
     Returns a tuple: (audio_bytes, format_extension)
     format_extension is either "mp3" or "wav".
     """
-    # 1. Clean brackets and action descriptions
-    clean_text = clean_text_for_tts(text)
-    if not clean_text:
-        return b"", "mp3"
-        
-    # 2. Parse provider and actual voice name
+    # 1. Parse provider and actual voice name
     provider = None
     actual_voice = None
     
@@ -141,21 +163,60 @@ def synthesize_audio(text: str, voice_id: Optional[str] = None, gender: Optional
         provider = parts[0].lower()
         actual_voice = parts[1]
     
-    # If no provider specified in voice_id, default to the global setting in .env
     if not provider:
-        provider = os.environ.get("TTS_PROVIDER", "edge").lower()
+        provider = os.environ.get("TTS_PROVIDER", "gemini").lower()
         actual_voice = voice_id
+        
+    # 2. Clean brackets and action descriptions based on provider
+    clean_text = clean_text_for_tts(text, provider=provider)
+    if not clean_text:
+        return b"", "mp3"
         
     # 3. Route to the appropriate engine
     if provider == "gemini":
-        # Resolve default voice if empty
         voice = actual_voice or ("Charon" if gender == "male" else "Aoede")
-        return call_google_tts(clean_text, voice), "wav"
+        
+        # Get voice configuration
+        tts_config = {}
+        if friend and hasattr(friend, 'tts_config') and friend.tts_config:
+            tts_config = friend.tts_config
+        elif character and hasattr(character, 'tts_preset') and character.tts_preset:
+            tts_config = character.tts_preset
+            
+        resolved_config = {
+            "scene": tts_config.get("scene") or DEFAULT_TTS_SCENE,
+            "style": tts_config.get("style") or DEFAULT_TTS_STYLE,
+            "pace": tts_config.get("pace") or DEFAULT_TTS_PACE,
+            "accent": tts_config.get("accent") or DEFAULT_TTS_ACCENT,
+            "breathiness": tts_config.get("breathiness") or DEFAULT_TTS_BREATHINESS,
+            "emotional_arc": tts_config.get("emotional_arc") or DEFAULT_TTS_EMOTIONAL_ARC,
+            "vocal_texture": tts_config.get("vocal_texture") or DEFAULT_TTS_VOCAL_TEXTURE,
+        }
+        
+        return call_google_tts(clean_text, voice, tts_config=resolved_config), "wav"
         
     elif provider == "siliconflow":
         return call_siliconflow_tts(clean_text, actual_voice), "mp3"
         
     else:
-        # Default to Edge TTS
-        voice = actual_voice or ("zh-CN-YunxiNeural" if gender == "male" else "zh-CN-XiaoxiaoNeural")
-        return call_edge_tts(clean_text, voice), "mp3"
+        # Default to Gemini TTS
+        voice = actual_voice or ("Charon" if gender == "male" else "Aoede")
+        
+        # Get voice configuration
+        tts_config = {}
+        if friend and hasattr(friend, 'tts_config') and friend.tts_config:
+            tts_config = friend.tts_config
+        elif character and hasattr(character, 'tts_preset') and character.tts_preset:
+            tts_config = character.tts_preset
+            
+        resolved_config = {
+            "scene": tts_config.get("scene") or DEFAULT_TTS_SCENE,
+            "style": tts_config.get("style") or DEFAULT_TTS_STYLE,
+            "pace": tts_config.get("pace") or DEFAULT_TTS_PACE,
+            "accent": tts_config.get("accent") or DEFAULT_TTS_ACCENT,
+            "breathiness": tts_config.get("breathiness") or DEFAULT_TTS_BREATHINESS,
+            "emotional_arc": tts_config.get("emotional_arc") or DEFAULT_TTS_EMOTIONAL_ARC,
+            "vocal_texture": tts_config.get("vocal_texture") or DEFAULT_TTS_VOCAL_TEXTURE,
+        }
+        
+        return call_google_tts(clean_text, voice, tts_config=resolved_config), "wav"

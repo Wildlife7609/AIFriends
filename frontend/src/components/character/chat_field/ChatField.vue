@@ -250,10 +250,9 @@ const handleAudioChunk = (base64Data) => {
             }
             last.audioChunks.push(base64Data)
 
-            // If autoplay is enabled and not ignored, queue and play this chunk in real-time
             if (autoplayVoice.value && !ignoreIncomingChunks.value) {
-                const isMp3 = props.friend?.character?.voice_id?.startsWith('edge:') || !props.friend?.character?.voice_id
-                const mimeType = isMp3 ? 'audio/mpeg' : 'audio/wav'
+                const isWav = props.friend?.character?.voice_id?.startsWith('gemini:') || !props.friend?.character?.voice_id
+                const mimeType = isWav ? 'audio/wav' : 'audio/mpeg'
                 const audioUrl = `data:${mimeType};base64,${base64Data}`
                 
                 streamingAudioQueue.push(audioUrl)

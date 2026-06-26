@@ -52,21 +52,12 @@ class AgentService:
         character_detail = getattr(self.character, 'detail', None)
         prompt_text = character_detail.prompt if character_detail else ''
         
-        # Retrieve relevant character lore from LanceDB if indexed successfully
-        if self.character.lore_status == 'success':
-            # Skip RAG query for short greetings/casual talk
-            skip_rag = False
-            clean_msg = self.user_message_text.lower().strip("?,.，。！？")
-            if len(clean_msg) <= 4 or clean_msg in {"你好", "在吗", "早上好", "中午好", "下午好", "晚上好", "hi", "hello", "hey", "haha", "哈哈", "呵呵", "拜拜", "再见", "嗯", "哦", "拉倒", "好吧"}:
-                skip_rag = True
-            
-            if not skip_rag:
-                from web.utils.vector_db import query_character_lore
-                lore_chunks = query_character_lore(self.character.id, self.user_message_text, top_k=3)
-                if lore_chunks:
-                    prompt_text += "\n【相关背景设定】\n"
-                    for idx, chunk in enumerate(lore_chunks, 1):
-                        prompt_text += f"{idx}. {chunk}\n"
+        # Audio tag guidance
+        prompt_text += (
+            "\n【音频情绪标签引导】\n"
+            "在对话中，你可以根据当下的语气和情感，在回复的文本里自然地插入适当的音频情绪标签（如 [whispers], [laughs], [sighs], [screams], [cries], [groans] 等）。"
+            "请注意，这些中括号标签只在合适的情绪下才使用，且不应过度使用。\n"
+        )
 
         prompt_text += f'\n【长期记忆】\n{self.friend.memory or ""}\n'
         
@@ -75,17 +66,10 @@ class AgentService:
             "- `update_emotion(emotion)`: Call immediately if emotion changes (happy, shy, sad, love, angry, surprised, default).\n"
             "- `get_current_time()`: Call if user asks date/time.\n"
             "- `generate_selfie(scene_description)`: Call to show/send photos/selfies.\n"
-            "- `save_key_memory(fact)`: Call immediately to save user personal facts (e.g. names, hobbies, schedule)."
+            "- `save_key_memory(fact)`: Call immediately to save user personal facts (e.g. names, hobbies, schedule).\n"
+            "- `query_my_lore(query)`: Call when user asks about your past background, history, family, or secret lores."
         )
-        
-        chat_rules = (
-            "\n\n[Chat Rules]\n"
-            "- 保持像真实人类在社交软件上聊天一样自然、简短，避免冗长段落或连珠炮式的发言。\n"
-            "- 每次回复建议字数在 30 ~ 80 字之间，最长严格控制在 120 字以内。\n"
-            "- 优先以互动性的方式、反问或简短的情感回应来引导对话，不要单方向向用户输出大段背景设定或剧情。"
-        )
-        
-        prompt_text += tool_instructions + chat_rules
+        prompt_text += tool_instructions
         return prompt_text
 
     def compile_graph(self):
@@ -175,7 +159,17 @@ class AgentService:
             
             return "Failed to generate selfie image."
 
-        tools = [get_current_time, update_emotion, save_key_memory, generate_selfie]
+        @tool
+        def query_my_lore(query: str) -> str:
+            """当用户主动询问关于你的过去身世、童年历史、家庭背景、特定的设定背景，或未提及的个人故事与秘密时，调用此工具检索设定库获取相关背景信息。"""
+            if self.character.lore_status == 'success':
+                from web.utils.vector_db import query_character_lore
+                lore_chunks = query_character_lore(self.character.id, query, top_k=3)
+                if lore_chunks:
+                    return "\n".join(f"- {chunk}" for chunk in lore_chunks)
+            return "没有找到相关的背景设定。"
+
+        tools = [get_current_time, update_emotion, save_key_memory, generate_selfie, query_my_lore]
         tool_node = ToolNode(tools)
 
         workflow = StateGraph(AgentState)

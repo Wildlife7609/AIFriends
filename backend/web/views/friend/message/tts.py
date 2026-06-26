@@ -23,7 +23,11 @@ class MessageTTSView(APIView):
         if not message_id:
             if text and voice_id:
                 try:
-                    audio_bytes, audio_format = synthesize_audio(text, voice_id, gender)
+                    from web.utils.tts import truncate_text_for_tts
+                    truncated_text = truncate_text_for_tts(text, max_len=150)
+                    audio_truncated = len(truncated_text) < len(text)
+                    
+                    audio_bytes, audio_format = synthesize_audio(truncated_text, voice_id, gender)
                     if not audio_bytes:
                         return Response({'result': 'error', 'msg': 'Could not synthesize speech'}, status=500)
                     
@@ -31,7 +35,8 @@ class MessageTTSView(APIView):
                     return Response({
                         'result': 'success',
                         'audio': audio_b64,
-                        'format': audio_format
+                        'format': audio_format,
+                        'audio_truncated': audio_truncated
                     })
                 except Exception as e:
                     return Response({'result': 'error', 'msg': str(e)}, status=500)
@@ -61,8 +66,12 @@ class MessageTTSView(APIView):
         gender = character.gender or 'female'
         
         try:
+            from web.utils.tts import truncate_text_for_tts
+            truncated_text = truncate_text_for_tts(text, max_len=150)
+            audio_truncated = len(truncated_text) < len(text)
+
             # Generate the audio bytes
-            audio_bytes, audio_format = synthesize_audio(text, voice_id, gender)
+            audio_bytes, audio_format = synthesize_audio(truncated_text, voice_id, gender, friend=message.friend)
             if not audio_bytes:
                 return Response({'result': 'error', 'msg': 'Could not synthesize speech'}, status=500)
                 
@@ -83,7 +92,8 @@ class MessageTTSView(APIView):
             audio_url = request.build_absolute_uri(settings.MEDIA_URL + message.audio_file)
             return Response({
                 'result': 'success',
-                'audio_url': audio_url
+                'audio_url': audio_url,
+                'audio_truncated': audio_truncated
             })
             
         except Exception as e:

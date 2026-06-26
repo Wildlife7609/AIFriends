@@ -29,10 +29,37 @@ class FriendGetOrCreateView(APIView):
                     'msg': 'Character not found.'
                 })
 
+            from web.utils.tts import (
+                DEFAULT_TTS_SCENE,
+                DEFAULT_TTS_STYLE,
+                DEFAULT_TTS_PACE,
+                DEFAULT_TTS_ACCENT,
+                DEFAULT_TTS_BREATHINESS,
+                DEFAULT_TTS_EMOTIONAL_ARC,
+                DEFAULT_TTS_VOCAL_TEXTURE
+            )
+            
+            preset = character.tts_preset or {}
+            initial_config = {
+                "scene": preset.get("scene") or DEFAULT_TTS_SCENE,
+                "style": preset.get("style") or DEFAULT_TTS_STYLE,
+                "pace": preset.get("pace") or DEFAULT_TTS_PACE,
+                "accent": preset.get("accent") or DEFAULT_TTS_ACCENT,
+                "breathiness": preset.get("breathiness") or DEFAULT_TTS_BREATHINESS,
+                "emotional_arc": preset.get("emotional_arc") or DEFAULT_TTS_EMOTIONAL_ARC,
+                "vocal_texture": preset.get("vocal_texture") or DEFAULT_TTS_VOCAL_TEXTURE,
+            }
+            
             friend, created = Friend.objects.get_or_create(
                 me=user_profile,
-                character=character
+                character=character,
+                defaults={"tts_config": initial_config}
             )
+            
+            # 老用户兼容性补充初始化（防脏数据与字段缺失）
+            if not created and not friend.tts_config:
+                friend.tts_config = initial_config
+                friend.save(update_fields=['tts_config'])
 
             # History is loaded separately via get_history API, returning empty list to save DB queries
             messages_list = []

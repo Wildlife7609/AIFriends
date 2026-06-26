@@ -135,7 +135,9 @@ function scrollToBottom() {
 
 const renderMarkdown = (text) => {
     if (!text) return ''
-    return marked.parse(text)
+    // 仅清理中括号音频/情绪标签，保留括号()或（）表示的动作/心情，排除 Markdown 链接形式
+    const cleaned = text.replace(/\[[^\]]+\](?!\()/g, '')
+    return marked.parse(cleaned)
 }
 
 const formatTime = (dateStr) => {
