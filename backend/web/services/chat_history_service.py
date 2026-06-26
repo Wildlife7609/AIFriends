@@ -17,20 +17,40 @@ class ChatHistoryService:
         ai_response_text: str,
         dumped_input: str,
         final_usage: dict,
+        model_usage: dict,
         use_tts: bool,
         accumulated_audio_bytes: list[bytes],
         audio_format: str
     ) -> Message:
         # Token statistics extraction
-        input_tokens = final_usage.get('input_tokens') or final_usage.get('prompt_tokens') or 0
-        output_tokens = final_usage.get('output_tokens') or final_usage.get('completion_tokens') or 0
-        total_tokens = final_usage.get('total_tokens') or (input_tokens + output_tokens)
+        # final_usage can be a LangChain UsageMetadata object or a plain dict
+        def _get_field(obj, *keys):
+            for k in keys:
+                # Try attribute access (UsageMetadata object)
+                v = getattr(obj, k, None)
+                if v:
+                    return v
+                # Try dict access
+                if isinstance(obj, dict):
+                    v = obj.get(k)
+                    if v:
+                        return v
+            return 0
+
+        input_tokens  = _get_field(final_usage, 'input_tokens',  'prompt_tokens')
+        output_tokens = _get_field(final_usage, 'output_tokens', 'completion_tokens')
+        total_tokens  = _get_field(final_usage, 'total_tokens')  or (input_tokens + output_tokens)
 
         # Print Token Statistics to console
         print(f"\n📊 [Token 统计] 与角色 '{friend.character.name}' 的对话:")
-        print(f"   - 输入 Token (Input):  {input_tokens}")
-        print(f"   - 输出 Token (Output): {output_tokens}")
-        print(f"   - 总计 Token (Total):  {total_tokens}\n")
+        if model_usage:
+            for m_name, m_tokens in model_usage.items():
+                m_total = m_tokens['input'] + m_tokens['output']
+                print(f"   🤖 {m_name}:")
+                print(f"      Input:  {m_tokens['input']}")
+                print(f"      Output: {m_tokens['output']}")
+                print(f"      Total:  {m_total}")
+        print(f"   [汇总] Input={input_tokens}  Output={output_tokens}  Total={total_tokens}\n")
 
         # Save the accumulated audio to media directory
         audio_relative_path = None

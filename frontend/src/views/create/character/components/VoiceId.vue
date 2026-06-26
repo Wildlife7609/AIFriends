@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onUnmounted } from 'vue'
 import api from '@/js/http/api.js'
 
 const modelValue = defineModel()
@@ -8,7 +8,11 @@ const isModalOpen = ref(false)
 const activeTab = ref('gemini')
 const previewLoadingId = ref(null)
 const previewPlayingId = ref(null)
+
+// 组件顶层
+const audioCache = new Map()        // voice.id → base64 audioUrl
 let previewAudio = null
+let currentAbortController = null
 
 const presetVoices = [
     // Gemini TTS Voices
@@ -48,9 +52,9 @@ const presetVoices = [
         id: 'gemini:Fenrir',
         name: 'Fenrir',
         provider: 'Gemini',
-        gender: 'male',
+        gender: 'female',
         desc: 'Gemini 官方音色 (Excitable)。热情饱满、情绪张力十足。',
-        tags: ['Male ♂️', 'Gemini TTS', 'English (US)', 'Excitable']
+        tags: ['Female ♀️', 'Gemini TTS', 'English (US)', 'Excitable']
     },
     {
         id: 'gemini:Leda',
@@ -120,9 +124,9 @@ const presetVoices = [
         id: 'gemini:Algieba',
         name: 'Algieba',
         provider: 'Gemini',
-        gender: 'female',
+        gender: 'male',
         desc: 'Gemini 官方音色 (Smooth)。圆润饱满、舒缓动听。',
-        tags: ['Female ♀️', 'Gemini TTS', 'English (US)', 'Smooth']
+        tags: ['Male ♂️', 'Gemini TTS', 'English (US)', 'Smooth']
     },
     {
         id: 'gemini:Despina',
@@ -168,17 +172,17 @@ const presetVoices = [
         id: 'gemini:Gacrux',
         name: 'Gacrux',
         provider: 'Gemini',
-        gender: 'male',
+        gender: 'female',
         desc: 'Gemini 官方音色 (Mature)。成熟厚重、富有阅历感。',
-        tags: ['Male ♂️', 'Gemini TTS', 'English (US)', 'Mature']
+        tags: ['Female ♀️', 'Gemini TTS', 'English (US)', 'Mature']
     },
     {
         id: 'gemini:Pulcherrima',
         name: 'Pulcherrima',
         provider: 'Gemini',
-        gender: 'female',
+        gender: 'male',
         desc: 'Gemini 官方音色 (Forward)。极具穿透力与清晰度。',
-        tags: ['Female ♀️', 'Gemini TTS', 'English (US)', 'Forward']
+        tags: ['Male ♂️', 'Gemini TTS', 'English (US)', 'Forward']
     },
     {
         id: 'gemini:Achird',
@@ -255,6 +259,19 @@ function selectVoice(voiceId) {
     stopPreview()
 }
 
+function stopPreview() {
+    if (previewAudio) {
+        previewAudio.pause()
+        previewAudio = null
+    }
+    if (currentAbortController) {
+        currentAbortController.abort()
+        currentAbortController = null
+    }
+    previewPlayingId.value = null
+    previewLoadingId.value = null
+}
+
 async function togglePreview(voice) {
     if (previewPlayingId.value === voice.id) {
         stopPreview()
@@ -265,49 +282,59 @@ async function togglePreview(voice) {
     previewLoadingId.value = voice.id
 
     try {
-        const text = voice.tags.includes('Chinese')
-            ? "你好！我是这个音色，听起来怎么样？"
-            : "Hello! This is how I sound. Do you like it?"
+        // 优先用内存缓存
+        let audioUrl = audioCache.get(voice.id)
 
-        const res = await api.post('/api/friend/message/tts/', {
-            text: text,
-            voice_id: voice.id,
-            gender: voice.gender
-        })
+        if (!audioUrl) {
+            const controller = new AbortController()
+            currentAbortController = controller
 
-        if (res.data && res.data.audio) {
+            const text = voice.tags.includes('Chinese')
+                ? "你好！我是这个音色，听起来怎么样？"
+                : "Hello! This is how I sound. Do you like it?"
+
+            const res = await api.post('/api/friend/message/tts/', {
+                text,
+                voice_id: voice.id,
+                gender: voice.gender
+            }, { signal: controller.signal })
+
+            if (!res.data?.audio) {
+                stopPreview()
+                return
+            }
+
             const format = res.data.format || 'mp3'
             const mime = format === 'wav' ? 'audio/wav' : 'audio/mpeg'
-            const audioUrl = `data:${mime};base64,${res.data.audio}`
-
-            previewAudio = new Audio(audioUrl)
-            previewPlayingId.value = voice.id
-            previewLoadingId.value = null
-
-            previewAudio.play()
-            previewAudio.onended = () => {
-                stopPreview()
-            }
-            previewAudio.onerror = () => {
-                stopPreview()
-            }
+            audioUrl = `data:${mime};base64,${res.data.audio}`
+            audioCache.set(voice.id, audioUrl)  // 写入缓存
         }
+
+        // 防止慢请求返回时已被取消
+        if (previewLoadingId.value !== voice.id) return
+
+        const audio = new Audio(audioUrl)
+        previewAudio = audio
+        previewPlayingId.value = voice.id
+        previewLoadingId.value = null
+
+        audio.play().catch(() => stopPreview())
+        audio.onended = stopPreview
+        audio.onerror = stopPreview
+
     } catch (e) {
-        console.error("Preview failed:", e)
+        if (e.name !== 'CanceledError' && e.name !== 'AbortError') {
+            console.error('Preview failed:', e)
+        }
         stopPreview()
     }
 }
 
-function stopPreview() {
-    if (previewAudio) {
-        try {
-            previewAudio.pause()
-        } catch (e) { }
-        previewAudio = null
-    }
-    previewPlayingId.value = null
-    previewLoadingId.value = null
-}
+// 组件卸载时清理
+onUnmounted(() => {
+    stopPreview()
+    audioCache.clear()
+})
 </script>
 
 <template>

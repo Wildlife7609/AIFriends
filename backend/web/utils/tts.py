@@ -3,9 +3,24 @@ import io
 import wave
 import re
 import asyncio
+import logging
 from typing import Optional, Tuple
 from google import genai
 from google.genai import types
+
+tts_logger = logging.getLogger('chat')
+
+# 模块级单例客户端，避免每次请求重新建立连接
+_gemini_client: Optional[genai.Client] = None
+
+def _get_gemini_client() -> genai.Client:
+    global _gemini_client
+    if _gemini_client is None:
+        api_key = os.environ.get("GEMINI_API_KEY")
+        if not api_key:
+            raise ValueError("GEMINI_API_KEY is not configured in .env file.")
+        _gemini_client = genai.Client(api_key=api_key)
+    return _gemini_client
 
 # Default Voice Configuration Constants
 DEFAULT_TTS_SCENE = "A quiet, intimate space late at night. The character is relaxed, leaning back, speaking directly to the user through a screen — close, personal, unhurried."
@@ -70,15 +85,12 @@ def truncate_text_for_tts(text: str, max_len: int = 150) -> str:
 
 
 
-def call_google_tts(text: str, voice_name: Optional[str] = None, tts_config: Optional[dict] = None) -> bytes:
+def call_google_tts(text: str, voice_name: Optional[str] = None, tts_config: Optional[dict] = None, preview: bool = False) -> bytes:
     """
-    Call Gemini 3.1 Flash TTS API using GenAI SDK.
+    Call Gemini TTS API using GenAI SDK.
     Returns standard WAV bytes.
+    preview=True 时跳过 Director's Note，减少 prompt 长度以提升响应速度。
     """
-    api_key = os.environ.get("GEMINI_API_KEY")
-    if not api_key:
-        raise ValueError("GEMINI_API_KEY is not configured in .env file.")
-        
     gemini_voice = "Aoede"
     if voice_name:
         valid_voices = {v.lower(): v for v in [
@@ -91,10 +103,10 @@ def call_google_tts(text: str, voice_name: Optional[str] = None, tts_config: Opt
         if voice_clean in valid_voices:
             gemini_voice = valid_voices[voice_clean]
             
-    client = genai.Client(api_key=api_key)
+    client = _get_gemini_client()
     
-    prompt_content = text
-    if tts_config:
+    # preview 模式跳过 Director's Note，直接发送文本
+    if not preview and tts_config:
         director_note = (
             f"[Director's note: speak using these vocal traits - "
             f"Scene/Environment: {tts_config.get('scene')}, "
@@ -106,7 +118,11 @@ def call_google_tts(text: str, voice_name: Optional[str] = None, tts_config: Opt
             f"Vocal Texture: {tts_config.get('vocal_texture')}] "
         )
         prompt_content = director_note + text
+    else:
+        prompt_content = text
     
+    tts_logger.info("\n📡 [TTS API SEND] voice=%s  preview=%s\n    prompt=%r", gemini_voice, preview, prompt_content)
+
     response = client.models.generate_content(
         model='gemini-3.1-flash-tts-preview',
         contents=prompt_content,
@@ -127,11 +143,26 @@ def call_google_tts(text: str, voice_name: Optional[str] = None, tts_config: Opt
         for candidate in response.candidates:
             if candidate.content and candidate.content.parts:
                 for part in candidate.content.parts:
-                    if part.inline_data:
+                    if part.inline_data and part.inline_data.data:  # 同时检查 data 非 None
                         audio_bytes = part.inline_data.data
                         break
                         
     if not audio_bytes:
+        # 详细诊断信息
+        candidates = response.candidates or []
+        diag_lines = [f"  candidates count: {len(candidates)}"]
+        for i, c in enumerate(candidates):
+            finish_reason = getattr(c, 'finish_reason', 'N/A')
+            safety = getattr(c, 'safety_ratings', [])
+            content = getattr(c, 'content', None)
+            parts = getattr(content, 'parts', []) if content else []
+            parts_info = [(getattr(p, 'text', None), type(p.inline_data).__name__ if getattr(p, 'inline_data', None) else None) for p in parts]
+            diag_lines.append(f"  candidate[{i}]: finish_reason={finish_reason}  safety={safety}  parts={parts_info}")
+        diag = '\n'.join(diag_lines)
+        tts_logger.error(
+            "\n❌ [TTS API NO AUDIO] voice=%s  text=%r\n%s",
+            gemini_voice, prompt_content, diag
+        )
         raise Exception("No audio data returned from Gemini TTS API")
         
     return pcm_to_wav(audio_bytes, sample_rate=24000)
@@ -169,7 +200,9 @@ def synthesize_audio(
         
     # 2. Clean brackets and action descriptions based on provider
     clean_text = clean_text_for_tts(text, provider=provider)
+    tts_logger.info("\n🔤 [TTS 清理后] raw=%r  →  clean=%r", text, clean_text)
     if not clean_text:
+        tts_logger.warning("\n⚠️ [TTS] 清理后为空，跳过该段文本")
         return b"", "mp3"
         
     # 3. Route to the appropriate engine
@@ -193,7 +226,9 @@ def synthesize_audio(
             "vocal_texture": tts_config.get("vocal_texture") or DEFAULT_TTS_VOCAL_TEXTURE,
         }
         
-        return call_google_tts(clean_text, voice, tts_config=resolved_config), "wav"
+        # Marketplace 试听模式：无 friend/character，跳过 Director's Note 加快响应
+        is_preview = (friend is None and character is None)
+        return call_google_tts(clean_text, voice, tts_config=resolved_config, preview=is_preview), "wav"
         
     elif provider == "siliconflow":
         return call_siliconflow_tts(clean_text, actual_voice), "mp3"
@@ -219,4 +254,6 @@ def synthesize_audio(
             "vocal_texture": tts_config.get("vocal_texture") or DEFAULT_TTS_VOCAL_TEXTURE,
         }
         
-        return call_google_tts(clean_text, voice, tts_config=resolved_config), "wav"
+        # Marketplace 试听模式：无 friend/character，跳过 Director's Note 加快响应
+        is_preview = (friend is None and character is None)
+        return call_google_tts(clean_text, voice, tts_config=resolved_config, preview=is_preview), "wav"
