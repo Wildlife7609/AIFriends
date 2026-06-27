@@ -106,7 +106,7 @@ const submitCharacter = async () => {
         formData.append('model_provider', modelProvider || 'gemini')
         // Append tts_preset fields individually
         if (ttsPreset) {
-            for (const key of ['scene', 'style', 'pace', 'accent', 'breathiness', 'emotional_arc', 'vocal_texture']) {
+            for (const key of ['style', 'pace', 'accent']) {
                 if (ttsPreset[key]) formData.append(key, ttsPreset[key])
             }
         }

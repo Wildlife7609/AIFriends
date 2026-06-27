@@ -54,13 +54,9 @@ class CharacterCreateView(APIView):
                 })
 
             tts_preset = {
-                'scene': request.data.get('scene', '').strip(),
                 'style': request.data.get('style', '').strip(),
                 'pace': request.data.get('pace', '').strip(),
                 'accent': request.data.get('accent', '').strip(),
-                'breathiness': request.data.get('breathiness', '').strip(),
-                'emotional_arc': request.data.get('emotional_arc', '').strip(),
-                'vocal_texture': request.data.get('vocal_texture', '').strip(),
             }
 
             character = Character.objects.create(

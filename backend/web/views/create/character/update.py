@@ -58,7 +58,7 @@ class CharacterUpdateView(APIView):
             # Update Character tts_preset dictionary
             if character.tts_preset is None:
                 character.tts_preset = {}
-            for field in ['scene', 'style', 'pace', 'accent', 'breathiness', 'emotional_arc', 'vocal_texture']:
+            for field in ['style', 'pace', 'accent']:
                 if field in request.data:
                     character.tts_preset[field] = request.data.get(field, '').strip()
 

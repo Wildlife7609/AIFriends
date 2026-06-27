@@ -22,13 +22,10 @@ def _get_gemini_client() -> genai.Client:
     return _gemini_client
 
 # Default Voice Configuration Constants
-DEFAULT_TTS_SCENE = "A quiet, intimate space late at night. The character is relaxed, leaning back, speaking directly to the user through a screen — close, personal, unhurried."
 DEFAULT_TTS_STYLE = "Natural conversation, warm and expressive."
 DEFAULT_TTS_PACE = "normal"
 DEFAULT_TTS_ACCENT = "normal"
-DEFAULT_TTS_BREATHINESS = "normal"
-DEFAULT_TTS_EMOTIONAL_ARC = "starts calm, ends warmer"
-DEFAULT_TTS_VOCAL_TEXTURE = "clear"
+
 
 def pcm_to_wav(pcm_bytes: bytes, sample_rate: int = 24000) -> bytes:
     """
@@ -119,13 +116,9 @@ def call_google_tts(text: str, voice_name: Optional[str] = None, tts_config: Opt
     # preview 模式跳过 Director's Note，直接发送文本
     if not preview and tts_config:
         traits = {
-            "Scene/Environment": tts_config.get('scene'),
             "Emotional/Speaking Style": tts_config.get('style'),
             "Pace/Speed": tts_config.get('pace'),
             "Accent": tts_config.get('accent'),
-            "Breathiness": tts_config.get('breathiness'),
-            "Emotional Arc": tts_config.get('emotional_arc'),
-            "Vocal Texture": tts_config.get('vocal_texture'),
         }
         # Filter out empty, None, or 'normal' default settings to optimize prompt size and avoid model confusion
         active_traits = {
@@ -241,13 +234,9 @@ def synthesize_audio(
             tts_config = character.tts_preset
             
         resolved_config = {
-            "scene": tts_config.get("scene") or DEFAULT_TTS_SCENE,
             "style": tts_config.get("style") or DEFAULT_TTS_STYLE,
             "pace": tts_config.get("pace") or DEFAULT_TTS_PACE,
             "accent": tts_config.get("accent") or DEFAULT_TTS_ACCENT,
-            "breathiness": tts_config.get("breathiness") or DEFAULT_TTS_BREATHINESS,
-            "emotional_arc": tts_config.get("emotional_arc") or DEFAULT_TTS_EMOTIONAL_ARC,
-            "vocal_texture": tts_config.get("vocal_texture") or DEFAULT_TTS_VOCAL_TEXTURE,
         }
         
         # Marketplace 试听模式：无 friend/character，跳过 Director's Note 加快响应
@@ -269,13 +258,9 @@ def synthesize_audio(
             tts_config = character.tts_preset
             
         resolved_config = {
-            "scene": tts_config.get("scene") or DEFAULT_TTS_SCENE,
             "style": tts_config.get("style") or DEFAULT_TTS_STYLE,
             "pace": tts_config.get("pace") or DEFAULT_TTS_PACE,
             "accent": tts_config.get("accent") or DEFAULT_TTS_ACCENT,
-            "breathiness": tts_config.get("breathiness") or DEFAULT_TTS_BREATHINESS,
-            "emotional_arc": tts_config.get("emotional_arc") or DEFAULT_TTS_EMOTIONAL_ARC,
-            "vocal_texture": tts_config.get("vocal_texture") or DEFAULT_TTS_VOCAL_TEXTURE,
         }
         
         # Marketplace 试听模式：无 friend/character，跳过 Director's Note 加快响应
