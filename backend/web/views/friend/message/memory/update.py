@@ -1,7 +1,8 @@
 import os
 from pydantic import BaseModel, Field
 from typing import Optional
-from langchain_openai import ChatOpenAI
+from google import genai
+from google.genai import types
 from web.models.friend import Message
 
 class MemoryUpdateSchema(BaseModel):
@@ -35,16 +36,8 @@ def update_memory(friend):
     if not api_key:
         return
 
-    base_url = os.environ.get("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/")
-    
     try:
-        llm = ChatOpenAI(
-            model="gemini-3.5-flash",
-            api_key=api_key,
-            base_url=base_url,
-        )
-        
-        structured_llm = llm.with_structured_output(MemoryUpdateSchema)
+        client = genai.Client(api_key=api_key)
         
         prompt = (
             f"You are an assistant responsible for updating the long-term memory and speaking/audio settings of a character named {friend.character.name}.\n"
@@ -56,8 +49,18 @@ def update_memory(friend):
             "If any field has not changed, set it to null (None)."
         )
         
-        from langchain_core.messages import HumanMessage
-        res = structured_llm.invoke([HumanMessage(content=prompt)])
+        response = client.models.generate_content(
+            model="gemini-3.5-flash",
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                response_schema=MemoryUpdateSchema,
+            )
+        )
+        # pyrefly: ignore [bad-assignment]
+        res: Optional[MemoryUpdateSchema] = response.parsed
+        if not res:
+            return
         
         # Memory updates: format to markdown bullets
         if res.user_facts:
