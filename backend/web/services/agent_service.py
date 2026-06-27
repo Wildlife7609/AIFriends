@@ -1,7 +1,7 @@
 import os
 import uuid
 import threading
-from typing import Annotated, Sequence
+from typing import Annotated, Sequence, Optional
 from dataclasses import dataclass, field
 from django.utils.timezone import localtime, now
 from django.conf import settings
@@ -84,7 +84,10 @@ class AgentService:
             "4. **`save_key_memory(fact)`**:\n"
             "   - **触发条件**：当用户向你透露他们自己个人的关键事实时（例如：用户的姓名、生日、职业、兴趣爱好、亲友关系、日程计划等），你**必须立即**调用此工具存入你的记忆中。绝对禁止存储关于你自己的信息或普通废话。\n"
             "5. **`query_my_lore(query)`**:\n"
-            "   - **触发条件**：当用户询问有关你的过去身世、童年经历、家庭背景、特定的设定背景，或未提及的个人秘密时，你**必须立即**调用此工具从设定库中进行语义检索以保证回答符合你的角色设定。\n\n"
+            "   - **触发条件**：当用户询问有关你的过去身世、童年经历、家庭背景、特定的设定背景，或未提及的个人秘密时，你**必须立即**调用此工具从设定库中进行语义检索以保证回答符合你的角色设定。\n"
+            "6. **`update_vocal_traits(scene, style, pace, accent, breathiness, emotional_arc, vocal_texture)`**:\n"
+            "   - **触发条件**：当用户明确要求你改变说话方式、语速、口音、语气或所处环境（如“说话慢一点”、“用温柔的语气”、“学英国口音”、“小声嘀咕”），或者所处的语境或环境发生剧烈改变（如“我们进嘈杂的咖啡馆了”、“爸妈睡了我们要小声说话”）时，你**必须立即**调用此工具。日常闲聊无需调用。\n"
+            "   - **规范**：仅需提供发生改变的参数，未改变的参数设为 null (None)。所有参数（如 scene, style, emotional_arc 等）均使用英文描述（例如 style='whispery/soft', pace='slow'）。\n\n"
             "【输出格式严格限制】\n"
             "- 所有的工具调用都必须且只能使用平台的**原生工具调用机制 (Native Tool Call)** 触发。\n"
             "- 严禁在普通的回复文本里直接手写输出类似于 JSON 格式的字符串（例如：`{\"action\": ...}` 或 `[TOOL_CALL]`）。\n"
@@ -213,7 +216,35 @@ class AgentService:
                     return "\n".join(f"- {chunk}" for chunk in lore_chunks)
             return "没有找到相关的背景设定。"
 
-        tools = [get_current_time, update_emotion, save_key_memory, generate_selfie, query_my_lore]
+        @tool
+        def update_vocal_traits(
+            scene: Optional[str] = None,
+            style: Optional[str] = None,
+            pace: Optional[str] = None,
+            accent: Optional[str] = None,
+            breathiness: Optional[str] = None,
+            emotional_arc: Optional[str] = None,
+            vocal_texture: Optional[str] = None
+        ) -> str:
+            """当用户明确要求你改变说话方式、口音、语速、音量或所处环境（例如说快点/慢点、温柔点、小声点、进入嘈杂咖啡馆）时，调用此工具更新你的语音输出特性。
+            仅传入需要改变的参数即可，未改变的参数请保留 None。所有参数均使用英文描述（如 style='whispery', pace='slow'）。
+            """
+            old_config = self.friend.tts_config or {}
+            new_config = {
+                "scene": scene if scene is not None else old_config.get("scene", ""),
+                "style": style if style is not None else old_config.get("style", ""),
+                "pace": pace if pace is not None else old_config.get("pace", ""),
+                "accent": accent if accent is not None else old_config.get("accent", ""),
+                "breathiness": breathiness if breathiness is not None else old_config.get("breathiness", ""),
+                "emotional_arc": emotional_arc if emotional_arc is not None else old_config.get("emotional_arc", ""),
+                "vocal_texture": vocal_texture if vocal_texture is not None else old_config.get("vocal_texture", ""),
+            }
+            self.friend.tts_config = new_config
+            self.friend.save()
+            print(f"\n🎙️ [语音设定更新] 角色 '{self.character.name}' 的语音设定已更新: {new_config}\n")
+            return "Vocal traits successfully updated."
+
+        tools = [get_current_time, update_emotion, save_key_memory, generate_selfie, query_my_lore, update_vocal_traits]
         tool_node = ToolNode(tools)
 
         workflow = StateGraph(AgentState)

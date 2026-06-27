@@ -118,16 +118,25 @@ def call_google_tts(text: str, voice_name: Optional[str] = None, tts_config: Opt
     
     # preview 模式跳过 Director's Note，直接发送文本
     if not preview and tts_config:
-        director_note = (
-            f"[Director's note: speak using these vocal traits - "
-            f"Scene/Environment: {tts_config.get('scene')}, "
-            f"Emotional/Speaking Style: {tts_config.get('style')}, "
-            f"Pace/Speed: {tts_config.get('pace')}, "
-            f"Accent: {tts_config.get('accent')}, "
-            f"Breathiness: {tts_config.get('breathiness')}, "
-            f"Emotional Arc: {tts_config.get('emotional_arc')}, "
-            f"Vocal Texture: {tts_config.get('vocal_texture')}] "
-        )
+        traits = {
+            "Scene/Environment": tts_config.get('scene'),
+            "Emotional/Speaking Style": tts_config.get('style'),
+            "Pace/Speed": tts_config.get('pace'),
+            "Accent": tts_config.get('accent'),
+            "Breathiness": tts_config.get('breathiness'),
+            "Emotional Arc": tts_config.get('emotional_arc'),
+            "Vocal Texture": tts_config.get('vocal_texture'),
+        }
+        # Filter out empty, None, or 'normal' default settings to optimize prompt size and avoid model confusion
+        active_traits = {
+            k: v for k, v in traits.items()
+            if v and str(v).strip().lower() not in ('none', 'null', 'normal', '')
+        }
+        if active_traits:
+            note = ", ".join(f"{k}: {v}" for k, v in active_traits.items())
+            director_note = f"[Director's note: speak using these vocal traits - {note}] "
+        else:
+            director_note = ""
         prompt_content = director_note + text
     else:
         prompt_content = text
