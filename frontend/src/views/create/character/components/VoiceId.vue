@@ -268,6 +268,14 @@ const filteredVoices = computed(() => {
     return presetVoices.filter(v => v.provider.toLowerCase() === activeTab.value)
 })
 
+const femaleVoices = computed(() => {
+    return filteredVoices.value.filter(v => v.gender === 'female')
+})
+
+const maleVoices = computed(() => {
+    return filteredVoices.value.filter(v => v.gender === 'male')
+})
+
 function selectVoice(voiceId) {
     modelValue.value = voiceId
     isModalOpen.value = false
@@ -297,22 +305,22 @@ async function togglePreview(voice) {
     previewLoadingId.value = voice.id
 
     try {
-        // 用 voice.id + tts 配置 作为缓存 key，style/pace/accent 变化时重新请求
+        // 优先用角色 greeting，否则用默认试听文本
+        const text = props.greeting?.trim()
+            || (voice.tags.includes('Chinese')
+                ? "你好！我是这个音色，听起来怎么样？"
+                : "Hello! This is how I sound. Do you like it?")
+
+        // 用 voice.id + tts 配置 + 文本内容 作为缓存 key，以便在参数或内容变化时重新请求
         const style = props.ttsPreset?.style || ''
         const pace = props.ttsPreset?.pace || ''
         const accent = props.ttsPreset?.accent || ''
-        const cacheKey = `${voice.id}|${style}|${pace}|${accent}`
+        const cacheKey = `${voice.id}|${style}|${pace}|${accent}|${text}`
         let audioUrl = audioCache.get(cacheKey)
 
         if (!audioUrl) {
             const controller = new AbortController()
             currentAbortController = controller
-
-            // 优先用角色 greeting，否则用默认试听文本
-            const text = props.greeting?.trim()
-                || (voice.tags.includes('Chinese')
-                    ? "你好！我是这个音色，听起来怎么样？"
-                    : "Hello! This is how I sound. Do you like it?")
 
             const res = await api.post('/api/friend/message/tts/', {
                 text,
@@ -388,7 +396,7 @@ onUnmounted(() => {
 
         <!-- Voice Selection Modal -->
         <dialog class="modal" :class="{ 'modal-open': isModalOpen }">
-            <div class="modal-box max-w-2xl rounded-3xl border border-base-300 shadow-2xl p-6 flex flex-col h-[75vh]">
+            <div class="modal-box max-w-4xl w-11/12 rounded-3xl border border-base-300 shadow-2xl p-6 flex flex-col h-[75vh]">
                 <h3
                     class="font-extrabold text-xl mb-4 bg-clip-text text-transparent bg-gradient-to-r from-primary to-secondary flex items-center gap-2">
                     🔊 Character Voice Marketplace
@@ -397,7 +405,7 @@ onUnmounted(() => {
                 <!-- Navigation Tabs Removed (Only Gemini is supported) -->
 
                 <!-- Tab Content: Presets -->
-                <div class="flex-1 overflow-y-auto pr-1 space-y-3 min-h-0">
+                <div class="flex-1 overflow-y-auto pr-1 space-y-4 min-h-0">
                     <!-- Default Option -->
                     <div class="p-4 border rounded-2xl flex items-center justify-between transition-all"
                         :class="[!modelValue ? 'border-primary bg-primary/5' : 'border-base-300 bg-base-200/20']">
@@ -411,59 +419,132 @@ onUnmounted(() => {
                             class="btn btn-sm btn-primary rounded-xl px-4">Use Default</button>
                     </div>
 
-                    <!-- Preset Cards -->
-                    <div v-for="voice in filteredVoices" :key="voice.id"
-                        class="p-4 border rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all hover:border-base-300"
-                        :class="[modelValue === voice.id ? 'border-primary bg-primary/5' : 'border-base-300 bg-base-200/20']">
-                        <div class="flex-1">
-                            <div class="flex items-center gap-2">
-                                <span class="font-extrabold text-sm text-base-content/95">{{ voice.name }}</span>
-                                <span class="text-xs opacity-60">({{ voice.provider }})</span>
-                            </div>
-                            <p class="text-xs text-base-content/60 mt-1.5 leading-relaxed">{{ voice.desc }}</p>
+                    <!-- Two-column Grid for Male and Female Voices -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+                        <!-- Female Column -->
+                        <div class="space-y-3">
+                            <h4 class="font-extrabold text-sm text-base-content/80 border-b border-base-200 pb-2 flex items-center gap-1.5 sticky top-0 bg-base-100 z-10 py-1">
+                                👩 Female Voices / 女性音色 ({{ femaleVoices.length }})
+                            </h4>
+                            <div class="space-y-3">
+                                <div v-for="voice in femaleVoices" :key="voice.id"
+                                    class="p-4 border rounded-2xl flex flex-col justify-between gap-3 transition-all hover:border-base-300"
+                                    :class="[modelValue === voice.id ? 'border-primary bg-primary/5 shadow-sm' : 'border-base-300 bg-base-200/20']">
+                                    <div>
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="font-extrabold text-sm text-base-content/95">{{ voice.name }}</span>
+                                            <span class="text-[10px] opacity-60">({{ voice.provider }})</span>
+                                        </div>
+                                        <p class="text-xs text-base-content/60 mt-1.5 leading-relaxed min-h-[32px]">{{ voice.desc }}</p>
 
-                            <!-- Badges -->
-                            <div class="flex flex-wrap gap-1 mt-3">
-                                <span v-for="tag in voice.tags" :key="tag"
-                                    class="badge badge-sm badge-outline text-[10px] py-1 opacity-80" :class="{
-                                        'badge-primary': tag.includes('Female') || tag.includes('女'),
-                                        'badge-secondary': tag.includes('Male') || tag.includes('男'),
-                                        'badge-info': tag.includes('Chinese') || tag.includes('中文'),
-                                        'badge-accent': tag.includes('English') || tag.includes('英文')
-                                    }">
-                                    {{ tag }}
-                                </span>
+                                        <!-- Badges -->
+                                        <div class="flex flex-wrap gap-1 mt-2.5">
+                                            <span v-for="tag in voice.tags" :key="tag"
+                                                class="badge badge-sm badge-outline text-[10px] py-1 opacity-80" :class="{
+                                                    'badge-primary': tag.includes('Female') || tag.includes('女'),
+                                                    'badge-secondary': tag.includes('Male') || tag.includes('男'),
+                                                    'badge-info': tag.includes('Chinese') || tag.includes('中文'),
+                                                    'badge-accent': tag.includes('English') || tag.includes('英文')
+                                                }">
+                                                {{ tag }}
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <!-- Card Action Buttons -->
+                                    <div class="flex items-center justify-end gap-2 pt-2 border-t border-base-200/40">
+                                        <!-- Play Sample -->
+                                        <button type="button" @click="togglePreview(voice)"
+                                            class="btn btn-circle btn-sm bg-base-100 hover:bg-base-200 border-base-300 shadow-sm"
+                                            :title="previewPlayingId === voice.id ? 'Stop' : 'Listen'">
+                                            <span v-if="previewLoadingId === voice.id"
+                                                class="loading loading-spinner loading-xs text-primary"></span>
+                                            <div v-else-if="previewPlayingId === voice.id" class="flex gap-0.5 items-end h-3">
+                                                <span class="w-0.5 h-3 bg-primary animate-pulse"></span>
+                                                <span class="w-0.5 h-2 bg-primary animate-pulse"
+                                                    style="animation-delay: 150ms"></span>
+                                                <span class="w-0.5 h-1.5 bg-primary animate-pulse"
+                                                    style="animation-delay: 300ms"></span>
+                                            </div>
+                                            <svg v-else xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-primary"
+                                                viewBox="0 0 20 20" fill="currentColor">
+                                                <path fill-rule="evenodd"
+                                                    d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z"
+                                                    clip-rule="evenodd" />
+                                            </svg>
+                                        </button>
+
+                                        <!-- Use Voice -->
+                                        <button type="button" @click="selectVoice(voice.id)"
+                                            class="btn btn-sm btn-primary rounded-xl px-4 text-xs h-8 min-h-[32px]">
+                                            Select
+                                        </button>
+                                    </div>
+                                </div>
                             </div>
                         </div>
 
-                        <!-- Card Action Buttons -->
-                        <div class="flex items-center gap-2 sm:self-center shrink-0">
-                            <!-- Play Sample -->
-                            <button type="button" @click="togglePreview(voice)"
-                                class="btn btn-circle btn-sm bg-base-100 hover:bg-base-200 border-base-300 shadow-sm"
-                                :title="previewPlayingId === voice.id ? 'Stop' : 'Listen'">
-                                <span v-if="previewLoadingId === voice.id"
-                                    class="loading loading-spinner loading-xs text-primary"></span>
-                                <div v-else-if="previewPlayingId === voice.id" class="flex gap-0.5 items-end h-3">
-                                    <span class="w-0.5 h-3 bg-primary animate-pulse"></span>
-                                    <span class="w-0.5 h-2 bg-primary animate-pulse"
-                                        style="animation-delay: 150ms"></span>
-                                    <span class="w-0.5 h-1.5 bg-primary animate-pulse"
-                                        style="animation-delay: 300ms"></span>
-                                </div>
-                                <svg v-else xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-primary"
-                                    viewBox="0 0 20 20" fill="currentColor">
-                                    <path fill-rule="evenodd"
-                                        d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z"
-                                        clip-rule="evenodd" />
-                                </svg>
-                            </button>
+                        <!-- Male Column -->
+                        <div class="space-y-3">
+                            <h4 class="font-extrabold text-sm text-base-content/80 border-b border-base-200 pb-2 flex items-center gap-1.5 sticky top-0 bg-base-100 z-10 py-1">
+                                👨 Male Voices / 男性音色 ({{ maleVoices.length }})
+                            </h4>
+                            <div class="space-y-3">
+                                <div v-for="voice in maleVoices" :key="voice.id"
+                                    class="p-4 border rounded-2xl flex flex-col justify-between gap-3 transition-all hover:border-base-300"
+                                    :class="[modelValue === voice.id ? 'border-primary bg-primary/5 shadow-sm' : 'border-base-300 bg-base-200/20']">
+                                    <div>
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="font-extrabold text-sm text-base-content/95">{{ voice.name }}</span>
+                                            <span class="text-[10px] opacity-60">({{ voice.provider }})</span>
+                                        </div>
+                                        <p class="text-xs text-base-content/60 mt-1.5 leading-relaxed min-h-[32px]">{{ voice.desc }}</p>
 
-                            <!-- Use Voice -->
-                            <button type="button" @click="selectVoice(voice.id)"
-                                class="btn btn-sm btn-primary rounded-xl px-4">
-                                Select
-                            </button>
+                                        <!-- Badges -->
+                                        <div class="flex flex-wrap gap-1 mt-2.5">
+                                            <span v-for="tag in voice.tags" :key="tag"
+                                                class="badge badge-sm badge-outline text-[10px] py-1 opacity-80" :class="{
+                                                    'badge-primary': tag.includes('Female') || tag.includes('女'),
+                                                    'badge-secondary': tag.includes('Male') || tag.includes('男'),
+                                                    'badge-info': tag.includes('Chinese') || tag.includes('中文'),
+                                                    'badge-accent': tag.includes('English') || tag.includes('英文')
+                                                }">
+                                                {{ tag }}
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <!-- Card Action Buttons -->
+                                    <div class="flex items-center justify-end gap-2 pt-2 border-t border-base-200/40">
+                                        <!-- Play Sample -->
+                                        <button type="button" @click="togglePreview(voice)"
+                                            class="btn btn-circle btn-sm bg-base-100 hover:bg-base-200 border-base-300 shadow-sm"
+                                            :title="previewPlayingId === voice.id ? 'Stop' : 'Listen'">
+                                            <span v-if="previewLoadingId === voice.id"
+                                                class="loading loading-spinner loading-xs text-primary"></span>
+                                            <div v-else-if="previewPlayingId === voice.id" class="flex gap-0.5 items-end h-3">
+                                                <span class="w-0.5 h-3 bg-primary animate-pulse"></span>
+                                                <span class="w-0.5 h-2 bg-primary animate-pulse"
+                                                    style="animation-delay: 150ms"></span>
+                                                <span class="w-0.5 h-1.5 bg-primary animate-pulse"
+                                                    style="animation-delay: 300ms"></span>
+                                            </div>
+                                            <svg v-else xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-primary"
+                                                viewBox="0 0 20 20" fill="currentColor">
+                                                <path fill-rule="evenodd"
+                                                    d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z"
+                                                    clip-rule="evenodd" />
+                                            </svg>
+                                        </button>
+
+                                        <!-- Use Voice -->
+                                        <button type="button" @click="selectVoice(voice.id)"
+                                            class="btn btn-sm btn-primary rounded-xl px-4 text-xs h-8 min-h-[32px]">
+                                            Select
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>

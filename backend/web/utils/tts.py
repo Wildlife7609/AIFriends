@@ -39,6 +39,99 @@ def pcm_to_wav(pcm_bytes: bytes, sample_rate: int = 24000) -> bytes:
         wav_file.writeframes(pcm_bytes)
     return wav_buf.getvalue()
 
+class StreamingTTSFilter:
+    """
+    A stateful streaming filter to clean text character-by-character for TTS.
+    Filters out:
+    - *...* (asterisk action descriptions)
+    - （...） (Chinese parenthesized translation/actions)
+    - (...) (English parenthesized translation/actions)
+    - [...] (Brackets, keeping only valid Gemini tags like [laughs])
+    
+    Includes automatic resets for unclosed tags to prevent infinite swallowing.
+    """
+    def __init__(self):
+        self.in_asterisk = False
+        self.in_parenthesis_zh = False
+        self.in_parenthesis_en = False
+        self.in_bracket = False
+        self.bracket_buffer = []
+        
+        # Keep track of characters processed in an ignored state to reset unclosed tags
+        self.asterisk_char_count = 0
+        self.parenthesis_zh_char_count = 0
+        self.parenthesis_en_char_count = 0
+
+    def filter_chunk(self, text: str) -> str:
+        filtered_chars = []
+        valid_tags = {'sighs', 'laughs', 'whispers', 'screams', 'cries', 'groans'}
+        
+        for ch in text:
+            # Heuristic auto-resets: if we've consumed >120 chars inside an unclosed tag block,
+            # assume the LLM forgot to close it and force-reset the state.
+            if self.in_asterisk and self.asterisk_char_count > 120:
+                self.in_asterisk = False
+                self.asterisk_char_count = 0
+            if self.in_parenthesis_zh and self.parenthesis_zh_char_count > 120:
+                self.in_parenthesis_zh = False
+                self.parenthesis_zh_char_count = 0
+            if self.in_parenthesis_en and self.parenthesis_en_char_count > 120:
+                self.in_parenthesis_en = False
+                self.parenthesis_en_char_count = 0
+
+            if ch == '*':
+                self.in_asterisk = not self.in_asterisk
+                self.asterisk_char_count = 0
+                continue
+            elif ch == '（':
+                self.in_parenthesis_zh = True
+                self.parenthesis_zh_char_count = 0
+                continue
+            elif ch == '）':
+                self.in_parenthesis_zh = False
+                self.parenthesis_zh_char_count = 0
+                continue
+            elif ch == '(':
+                self.in_parenthesis_en = True
+                self.parenthesis_en_char_count = 0
+                continue
+            elif ch == ')':
+                self.in_parenthesis_en = False
+                self.parenthesis_en_char_count = 0
+                continue
+            elif ch == '[':
+                self.in_bracket = True
+                self.bracket_buffer = []
+                continue
+            elif ch == ']':
+                if self.in_bracket:
+                    self.in_bracket = False
+                    tag = ''.join(self.bracket_buffer).lower().strip()
+                    if tag in valid_tags:
+                        filtered_chars.extend(['[', tag, ']'])
+                continue
+            
+            if self.in_bracket:
+                self.bracket_buffer.append(ch)
+                continue
+                
+            # Accumulate char counts if currently ignoring
+            if self.in_asterisk:
+                self.asterisk_char_count += 1
+            if self.in_parenthesis_zh:
+                self.parenthesis_zh_char_count += 1
+            if self.in_parenthesis_en:
+                self.parenthesis_en_char_count += 1
+
+            if (self.in_asterisk or 
+                self.in_parenthesis_zh or 
+                self.in_parenthesis_en):
+                continue
+                
+            filtered_chars.append(ch)
+            
+        return ''.join(filtered_chars)
+
 def clean_text_for_tts(text: str, provider: str = "gemini") -> str:
     """
     Filter out action descriptions in brackets/parentheses and asterisks.
@@ -68,6 +161,13 @@ def clean_text_for_tts(text: str, provider: str = "gemini") -> str:
     # 净化尾部省略号，防止 TTS API 报错
     text = re.sub(r'\.{2,}$', '。', text)
     text = re.sub(r'…+$', '。', text)
+    
+    # Check if there is at least one letter, number, or CJK character (verbal content)
+    # excluding the Gemini emotion tags
+    text_no_tags = re.sub(r'\[[^\]]+\]', '', text)
+    if not re.search(r'[a-zA-Z0-9\u4e00-\u9fff\u3040-\u309f\u30a0-\u30ff]', text_no_tags):
+        return ""
+        
     return text.strip()
 
 
@@ -115,10 +215,18 @@ def call_google_tts(text: str, voice_name: Optional[str] = None, tts_config: Opt
     client = _get_gemini_client()
 
     if tts_config:
+        def sanitize_vocal_traits(val: str) -> str:
+            if not val:
+                return val
+            import re
+            val = re.sub(r'\barrogant\b', 'proud', val, flags=re.IGNORECASE)
+            val = re.sub(r'\bhaughty\b', 'proud', val, flags=re.IGNORECASE)
+            return val
+
         traits = {
-            "Emotional/Speaking Style": tts_config.get('style'),
-            "Pace/Speed": tts_config.get('pace'),
-            "Accent": tts_config.get('accent'),
+            "Emotional/Speaking Style": sanitize_vocal_traits(tts_config.get('style')),
+            "Pace/Speed": sanitize_vocal_traits(tts_config.get('pace')),
+            "Accent": sanitize_vocal_traits(tts_config.get('accent')),
         }
         # Filter out empty, None, or 'normal' values to keep prompt clean
         active_traits = {
@@ -136,33 +244,43 @@ def call_google_tts(text: str, voice_name: Optional[str] = None, tts_config: Opt
 
     tts_logger.info("\n📡 [TTS API SEND] voice=%s\n    prompt=%r", gemini_voice, prompt_content)
 
-    response = client.models.generate_content(
-        model='gemini-3.1-flash-tts-preview',
-        contents=prompt_content,
-        config=types.GenerateContentConfig(
-            response_modalities=["AUDIO"],
-            speech_config=types.SpeechConfig(
-                voice_config=types.VoiceConfig(
-                    prebuilt_voice_config=types.PrebuiltVoiceConfig(
-                        voice_name=gemini_voice
+    try:
+        response = client.models.generate_content(
+            model='gemini-3.1-flash-tts-preview',
+            contents=prompt_content,
+            config=types.GenerateContentConfig(
+                response_modalities=["AUDIO"],
+                speech_config=types.SpeechConfig(
+                    voice_config=types.VoiceConfig(
+                        prebuilt_voice_config=types.PrebuiltVoiceConfig(
+                            voice_name=gemini_voice
+                        )
                     )
                 )
             )
         )
-    )
-    
-    audio_bytes = None
-    if response.candidates:
-        for candidate in response.candidates:
-            if candidate.content and candidate.content.parts:
-                for part in candidate.content.parts:
-                    if part.inline_data and part.inline_data.data:  # 同时检查 data 非 None
-                        audio_bytes = part.inline_data.data
-                        break
-                        
-    if not audio_bytes:
-        # 详细诊断信息
-        candidates = response.candidates or []
+        
+        audio_bytes = None
+        if response.candidates:
+            for candidate in response.candidates:
+                if candidate.content and candidate.content.parts:
+                    for part in candidate.content.parts:
+                        if part.inline_data and part.inline_data.data:  # 同时检查 data 非 None
+                            audio_bytes = part.inline_data.data
+                            break
+                            
+        if not audio_bytes:
+            raise Exception("No audio data returned from Gemini TTS API (candidates empty or no audio)")
+            
+    except Exception as ex:
+        if tts_config:
+            tts_logger.warning(
+                "\n⚠️ [TTS FALLBACK] Failed/Blocked with traits: %s. Error: %s.\nRetrying without style notes on text: %r",
+                tts_config, ex, text
+            )
+            return call_google_tts(text, voice_name=voice_name, tts_config=None)
+        
+        candidates = getattr(response, 'candidates', None) or [] if 'response' in locals() else []
         diag_lines = [f"  candidates count: {len(candidates)}"]
         for i, c in enumerate(candidates):
             finish_reason = getattr(c, 'finish_reason', 'N/A')
@@ -180,8 +298,8 @@ def call_google_tts(text: str, voice_name: Optional[str] = None, tts_config: Opt
             "\n❌ [TTS API NO AUDIO] voice=%s  text=%r\n%s",
             gemini_voice, prompt_content, diag
         )
-        raise Exception("No audio data returned from Gemini TTS API")
-        
+        raise ex
+
     return pcm_to_wav(audio_bytes, sample_rate=24000)
 
 
@@ -215,13 +333,13 @@ def synthesize_audio(
 
     voice = actual_voice or ("Charon" if gender == "male" else "Aoede")
 
-    # Resolve TTS style config: explicit override > friend > character > defaults
+    # Resolve TTS style config: explicit override > character.tts_preset > friend.tts_config > defaults
     if tts_config is None:
         raw_config = {}
-        if friend and hasattr(friend, 'tts_config') and friend.tts_config:
-            raw_config = friend.tts_config
-        elif character and hasattr(character, 'tts_preset') and character.tts_preset:
+        if character and hasattr(character, 'tts_preset') and character.tts_preset:
             raw_config = character.tts_preset
+        elif friend and hasattr(friend, 'tts_config') and friend.tts_config:
+            raw_config = friend.tts_config
         tts_config = raw_config
 
     resolved_config = {

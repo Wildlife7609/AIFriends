@@ -19,7 +19,8 @@ const emit = defineEmits([
     'typingState',
     'stopAudio',
     'audioChunk',
-    'initAudioStream'
+    'initAudioStream',
+    'imagePending'
 ])
 
 const inputText = ref('')
@@ -211,6 +212,8 @@ const handleSend = async () => {
                         console.log("📝 [SSE onmessage] Routing standard text meta to addToLastMessage")
                         emit('addToLastMessage', null, json.meta)
                     }
+                } else if (json.type === 'image_pending') {
+                    emit('imagePending', json.parent_message_id)
                 } else if (json.type === 'emotion') {
                     emit('emotionChange', json.value)
                 }

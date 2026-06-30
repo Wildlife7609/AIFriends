@@ -1,5 +1,8 @@
 import os
+import sys
 import django
+
+sys.path.append("/Users/guoyilin/AIFriends/backend")
 
 # Initialize Django environment
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "backend.settings")
@@ -8,11 +11,6 @@ django.setup()
 def test_tts_api():
     """
     诊断 Gemini Native 语音合成 (TTS) API 连通性与性能
-    
-    1. 读取本地配置的 GEMINI_API_KEY。
-    2. 调用 tts 工具模块中的 call_google_tts 生成一段文本的语音。
-    3. 验证返回的语音数据大小。
-    4. 将音频写入 tests/view_tests/ 目录或测试目录下的 wav 文件进行本地存储和校验。
     """
     print("=== Diagnostic: Gemini Native Audio TTS API ===")
     

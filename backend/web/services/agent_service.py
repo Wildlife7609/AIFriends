@@ -28,6 +28,7 @@ class AgentService:
         self.search_enabled = search_enabled
         self.triggered_events = []
         self.generated_images = []
+        self.generated_images_metadata = []
         self.image_threads: list[threading.Thread] = []  # 后台图片生成线程
 
     def get_initial_messages(self, prompt_text: str) -> list[BaseMessage]:
@@ -84,10 +85,7 @@ class AgentService:
             "4. **`save_key_memory(fact)`**:\n"
             "   - **触发条件**：当用户向你透露他们自己个人的关键事实时（例如：用户的姓名、生日、职业、兴趣爱好、亲友关系、日程计划等），你**必须立即**调用此工具存入你的记忆中。绝对禁止存储关于你自己的信息或普通废话。\n"
             "5. **`query_my_lore(query)`**:\n"
-            "   - **触发条件**：当用户询问有关你的过去身世、童年经历、家庭背景、特定的设定背景，或未提及的个人秘密时，你**必须立即**调用此工具从设定库中进行语义检索以保证回答符合你的角色设定。\n"
-            "6. **`update_vocal_traits(style, pace, accent)`**:\n"
-            "   - **触发条件**：当用户明确要求你改变说话风格、语速或口音（如“说话慢一点”、“用温柔的语气”、“学英国口音”）时，你**必须立即**调用此工具。日常闲聊无需调用。\n"
-            "   - **规范**：仅需提供发生改变的参数，未改变的参数设为 null (None)。所有参数均使用英文描述（例如 style='whispery/soft', pace='slow', accent='British'）。\n\n"
+            "   - **触发条件**：当用户询问有关你的过去身世、童年经历、家庭背景、特定的设定背景，或未提及的个人秘密时，你**必须立即**调用此工具从设定库中进行语义检索以保证回答符合你的角色设定。\n\n"
             "【输出格式严格限制】\n"
             "- 所有的工具调用都必须且只能使用平台的**原生工具调用机制 (Native Tool Call)** 触发。\n"
             "- 严禁在普通的回复文本里直接手写输出类似于 JSON 格式的字符串（例如：`{\"action\": ...}` 或 `[TOOL_CALL]`）。\n"
@@ -133,12 +131,14 @@ class AgentService:
 
         @tool
         def generate_selfie(scene_description: str) -> str:
-            """Generate and send a visual photo/selfie to the user.
-            Call this tool when the user asks to see ANY photo or picture — 
-            including photos of yourself, other characters, scenes, or situations.
-            Triggers: 'show me a photo', 'give me a picture', 'what does X look like', 
-            'send me an image', or any request containing '图片'/'照片'/'给我看'.
-            Describe the requested visual scene in detail in English.
+            """Generate and send a visual photo, portrait, illustration, or selfie of the character to the user.
+            Call this tool when the user asks to see ANY photo, selfie, image, or picture.
+            
+            Guidelines for the `scene_description` parameter:
+            1. Must be written in detailed English.
+            2. MUST describe the character's physical appearance in detail to maintain visual consistency (e.g., gender, hair style/color, eye color, clothing style, facial features).
+            3. MUST specify the consistent art style matching the character's nature (e.g., 'highly detailed anime illustration style' for anime characters, or 'photorealistic camera photo, natural lighting' for realistic characters).
+            4. Describe the specific scene, pose, actions, and background requested.
             """
             print(f"\n📸 [照片生成 ASYNC] 角色 '{self.character.name}' 开始后台生图, 场景: '{scene_description}'\n")
 
@@ -153,11 +153,8 @@ class AgentService:
                         return
 
                     client = genai.Client(api_key=api_key)
-                    gender_str = "female" if (char_gender or "female") == "female" else "male"
-                    detailed_prompt = (
-                        f"A photo of a 20-year-old {gender_str} named {char_name}. "
-                        f"{scene_desc}. Photorealistic, ultra-detailed, 8k resolution, natural lighting."
-                    )
+                    # Use the LLM's detailed description as the master prompt to preserve the intended art style and appearance.
+                    detailed_prompt = f"{scene_desc}, high quality, detailed."
 
                     response = client.models.generate_content(
                         model='gemini-3.1-flash-image-preview',
@@ -188,6 +185,36 @@ class AgentService:
                         db_image_url = f"/media/selfies/{unique_filename}"
                         self.generated_images.append(db_image_url)  # list.append 是线程安全的
                         print(f"\n✅ [照片生成 ASYNC] 完成: {db_image_url}\n")
+
+                        # Save to database in the background thread to ensure it's not lost on SSE timeout
+                        import time
+                        from django.db import close_old_connections
+                        close_old_connections()
+                        try:
+                            # Wait up to 5 seconds for the parent text message to be saved by the main thread
+                            parent_msg = None
+                            for _ in range(50):
+                                parent_msg = getattr(self, 'parent_message', None)
+                                if parent_msg:
+                                    break
+                                time.sleep(0.1)
+
+                            from web.services.chat_history_service import ChatHistoryService
+                            img_msg = ChatHistoryService.save_image_message(
+                                friend=self.friend,
+                                parent_message=parent_msg,
+                                img_url=db_image_url,
+                                dumped_input=getattr(self, 'dumped_input', '')
+                            )
+                            self.generated_images_metadata.append({
+                                'url': db_image_url,
+                                'img_msg': img_msg
+                            })
+                            print(f"\n✅ [照片生成 ASYNC DB] 已成功保存到数据库, ID: {img_msg.id}, URL: {db_image_url}\n")
+                        except Exception as db_ex:
+                            print(f"\n❌ [照片生成 ASYNC DB] 保存到数据库失败: {db_ex}\n")
+                        finally:
+                            close_old_connections()
                     else:
                         print("\n⚠️ [照片生成 ASYNC] API 未返回图片数据\n")
 
@@ -216,27 +243,7 @@ class AgentService:
                     return "\n".join(f"- {chunk}" for chunk in lore_chunks)
             return "没有找到相关的背景设定。"
 
-        @tool
-        def update_vocal_traits(
-            style: Optional[str] = None,
-            pace: Optional[str] = None,
-            accent: Optional[str] = None
-        ) -> str:
-            """当用户明确要求你改变说话方式、口音或语速（例如说快点/慢点、温柔点、学英国口音）时，调用此工具更新你的语音输出特性。
-            仅传入需要改变的参数即可，未改变的参数请保留 None。所有参数均使用英文描述（如 style='whispery', pace='slow'）。
-            """
-            old_config = self.friend.tts_config or {}
-            new_config = {
-                "style": style if style is not None else old_config.get("style", ""),
-                "pace": pace if pace is not None else old_config.get("pace", ""),
-                "accent": accent if accent is not None else old_config.get("accent", ""),
-            }
-            self.friend.tts_config = new_config
-            self.friend.save()
-            print(f"\n🎙️ [语音设定更新] 角色 '{self.character.name}' 的语音设定已更新: {new_config}\n")
-            return "Vocal traits successfully updated."
-
-        tools = [get_current_time, update_emotion, save_key_memory, generate_selfie, query_my_lore, update_vocal_traits]
+        tools = [get_current_time, update_emotion, save_key_memory, generate_selfie, query_my_lore]
         tool_node = ToolNode(tools)
 
         workflow = StateGraph(AgentState)

@@ -202,8 +202,9 @@ function handleAddToLastMessage(delta, meta) {
         last.audio_url = resolveMediaUrl(meta.audio_url)
         
         // Autoplay if enabled, but only if we weren't already playing the chunks in real-time,
+        // we haven't already played/queued the streaming chunks for this message,
         // and the user hasn't manually interrupted/interacted with other audio.
-        if (autoplayVoice.value && last.audio_url && !isPlayingStreamingQueue && !ignoreIncomingChunks.value) {
+        if (autoplayVoice.value && last.audio_url && !isPlayingStreamingQueue && !last.hasPlayedStreaming && !ignoreIncomingChunks.value) {
             playMessageAudio(last)
         }
     } else if (delta) {
@@ -214,6 +215,57 @@ function handleAddToLastMessage(delta, meta) {
 
 function handlePushFrontMessage(msg) {
     history.value.unshift(msg)
+}
+
+const activePollIntervals = ref([])
+
+onUnmounted(() => {
+    activePollIntervals.value.forEach(interval => clearInterval(interval))
+})
+
+function handleImagePending(parentMessageId) {
+    console.log("📸 [handleImagePending] Background image generation started for parent text message:", parentMessageId)
+    
+    let attempts = 0
+    const maxAttempts = 40 // Poll every 3s, total 120s (2 minutes) max wait
+    
+    const pollInterval = setInterval(async () => {
+        attempts++
+        if (attempts > maxAttempts) {
+            console.warn("📸 [handleImagePending] Polling timed out after 2 minutes.")
+            clearInterval(pollInterval)
+            activePollIntervals.value = activePollIntervals.value.filter(i => i !== pollInterval)
+            return
+        }
+        
+        try {
+            const res = await api.get('/api/friend/message/check_image/', {
+                params: { parent_message_id: parentMessageId }
+            })
+            if (res.data.result === 'success' && res.data.status === 'ready') {
+                console.log("📸 [handleImagePending] Image ready!", res.data.message)
+                clearInterval(pollInterval)
+                activePollIntervals.value = activePollIntervals.value.filter(i => i !== pollInterval)
+                
+                const imgUrl = resolveMediaUrl(res.data.message.output)
+                
+                // Add the image to the message list
+                handlePushBackMessage({
+                    id: `ai-${res.data.message.id}`,
+                    role: 'assistant',
+                    content: imgUrl,
+                    message_type: 'image',
+                    time: res.data.message.create_time
+                })
+            } else {
+                console.log(`📸 [handleImagePending] Image still generating... (Attempt ${attempts}/${maxAttempts})`)
+            }
+        } catch (e) {
+            console.error("📸 [handleImagePending] Error polling image:", e)
+        }
+    }, 3000)
+    
+    activePollIntervals.value.push(pollInterval)
 }
 
 // ================= Voice Player & Caching =================
@@ -270,6 +322,7 @@ const handleAudioChunk = (base64Data) => {
                 
                 streamingAudioQueue.push(audioUrl)
                 streamingPlayingMsg.value = last
+                last.hasPlayedStreaming = true // Mark that streaming audio has been played/queued for this message
                 
                 if (!isPlayingStreamingQueue) {
                     playNextStreamingChunk()
@@ -552,6 +605,7 @@ defineExpose({ showModal })
                             @stopAudio="stopAudio"
                             @audioChunk="handleAudioChunk"
                             @initAudioStream="initAudioStream"
+                            @imagePending="handleImagePending"
                         />
                     </div>
                 </div>

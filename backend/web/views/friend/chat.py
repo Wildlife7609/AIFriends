@@ -115,6 +115,8 @@ class FriendChatView(APIView):
                 tts_events = {}   # idx -> threading.Event()
 
                 accumulated_sentence = ""
+                from web.utils.tts import StreamingTTSFilter
+                tts_filter = StreamingTTSFilter()
                 
                 accumulated_audio_bytes = []
                 audio_format = "mp3"
@@ -270,7 +272,8 @@ class FriendChatView(APIView):
                                     yield f"data: {json.dumps({'content': clean_content}, ensure_ascii=False)}\n\n"
 
                                     if use_tts:
-                                        accumulated_sentence += clean_content
+                                        tts_clean_content = tts_filter.filter_chunk(clean_content)
+                                        accumulated_sentence += tts_clean_content
                                         process_accumulated(is_final=False)
 
                             if hasattr(msg, 'usage_metadata') and msg.usage_metadata:
@@ -330,30 +333,24 @@ class FriendChatView(APIView):
 
                     # Save main text message to DB early (so we have its ID for reply_to)
                     new_message = save_to_db()
+                    agent_service.parent_message = new_message
+                    agent_service.dumped_input = dumped_input
 
-                    # Polling wait loop for both audio chunks and image threads
+                    # If image thread was started, notify the frontend that an image is pending
+                    if agent_service.image_threads:
+                        yield f"data: {json.dumps({'type': 'image_pending', 'parent_message_id': new_message.id}, ensure_ascii=False)}\n\n"
+
+                    # Polling wait loop (only blocks/waits for audio chunks)
                     saved_images_count = 0
                     deadline = time.monotonic() + 45.0  # 45-second deadline safety net
 
-                    while (next_audio_idx < sentence_counter 
-                           or any(t.is_alive() for t in agent_service.image_threads) 
-                           or saved_images_count < len(agent_service.generated_images)) and time.monotonic() < deadline:
+                    while (next_audio_idx < sentence_counter) and time.monotonic() < deadline:
                         
-                        # A. Check for new images and yield them immediately
-                        has_new_images = False
-                        img_url = None
-                        if new_message and len(agent_service.generated_images) > saved_images_count:
-                            has_new_images = True
-                            img_url = agent_service.generated_images[saved_images_count]
-
-                        if has_new_images and img_url:
-                            img_msg = ChatHistoryService.save_image_message(
-                                friend=friend,
-                                parent_message=new_message,
-                                img_url=img_url,
-                                dumped_input=dumped_input
-                            )
-                            img_meta = {
+                        # A. Check for new images and yield them immediately if ready (no blocking wait for them)
+                        while len(agent_service.generated_images_metadata) > saved_images_count:
+                            img_meta = agent_service.generated_images_metadata[saved_images_count]
+                            img_msg = img_meta['img_msg']
+                            yield_meta = {
                                 'id': img_msg.id,
                                 'user_message': img_msg.user_message,
                                 'output': img_msg.output,  # 相对路径，前端拼接 HTTP_URL
@@ -361,7 +358,7 @@ class FriendChatView(APIView):
                                 'create_time': img_msg.create_time.isoformat(),
                                 'usage': {}
                             }
-                            yield f"data: {json.dumps({'meta': img_meta}, ensure_ascii=False)}\n\n"
+                            yield f"data: {json.dumps({'meta': yield_meta}, ensure_ascii=False)}\n\n"
                             saved_images_count += 1
 
                         # B. Yield ready audio chunk in chronological order
