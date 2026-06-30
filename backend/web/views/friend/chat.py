@@ -36,7 +36,6 @@ class FriendChatView(APIView):
             # 1. Read request parameters
             friend_id = request.data.get('friend_id')
             user_message_text = request.data.get('message', '').strip()
-            search_enabled = request.data.get('search_enabled', False)
             voice_enabled = request.data.get('voice_enabled', False)
 
             if not friend_id:
@@ -55,8 +54,7 @@ class FriendChatView(APIView):
             # 3. Initialize AgentService to build prompt and graph
             agent_service = AgentService(
                 friend=friend,
-                user_message_text=user_message_text,
-                search_enabled=search_enabled
+                user_message_text=user_message_text
             )
             prompt_text = agent_service.build_prompt()
             initial_messages = agent_service.get_initial_messages(prompt_text)
@@ -227,8 +225,24 @@ class FriendChatView(APIView):
                 try:
 
                     from langchain_core.messages import BaseMessageChunk
+                    from langgraph.errors import GraphRecursionError
 
-                    for msg, metadata in app.stream(inputs, stream_mode="messages"):
+                    config = {"recursion_limit": 8}
+                    stream_generator = app.stream(inputs, stream_mode="messages", config=config)
+                    while True:
+                        try:
+                            msg, metadata = next(stream_generator)
+                        except StopIteration:
+                            break
+                        except GraphRecursionError as gre:
+                            logger.warning("Graph recursion limit reached: %s", gre)
+                            fallback_reply = f"*{character.name} scratches head and smiles* Oops, I got a bit distracted just now. What were we saying?"
+                            yield f"data: {json.dumps({'content': fallback_reply}, ensure_ascii=False)}\n\n"
+                            ai_response_text = fallback_reply
+                            if use_tts:
+                                send_to_tts(fallback_reply)
+                            break
+
                         # Yield any events triggered during tool execution (e.g. emotion change, images, memory info)
                         while agent_service.triggered_events:
                             ev = agent_service.triggered_events.pop(0)

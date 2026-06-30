@@ -21,11 +21,10 @@ class AgentState:
 
 
 class AgentService:
-    def __init__(self, friend: Friend, user_message_text: str, search_enabled: bool = False):
+    def __init__(self, friend: Friend, user_message_text: str):
         self.friend = friend
         self.character = friend.character
         self.user_message_text = user_message_text
-        self.search_enabled = search_enabled
         self.triggered_events = []
         self.generated_images = []
         self.generated_images_metadata = []
@@ -49,7 +48,7 @@ class AgentService:
             # pyrefly: ignore [missing-attribute]
             has_image_reply = any(r.message_type == 'image' for r in msg.replies.all())
             if has_image_reply:
-                ai_content += "\n[已发送一张图片]"
+                ai_content += "\n[Sent a photo]"
             initial_messages.append(AIMessage(content=ai_content))
 
         # Add the new user message
@@ -63,32 +62,26 @@ class AgentService:
         
         # Audio tag guidance
         prompt_text += (
-            "\n【音频情绪标签引导】\n"
-            "在对话中，你可以根据当下的语气和情感，在回复的文本里自然地插入适当的音频情绪标签（如 [whispers], [laughs], [sighs], [screams], [cries], [groans] 等）。"
-            "请注意，这些中括号标签只在合适的情绪下才使用，且不应过度使用。\n"
+            "\n[Audio Emotion Tag Guidance]\n"
+            "In the conversation, you can naturally insert appropriate audio emotion tags (such as [whispers], [laughs], [sighs], [screams], [cries], [groans], etc.) in your replied text based on the current tone and emotion. "
+            "Note that these bracketed tags should only be used under appropriate emotions and should not be overused.\n"
         )
 
-        prompt_text += f'\n【长期记忆】\n{self.friend.memory or ""}\n'
-        
+        prompt_text += f'\n[Long-term Memory]\n{self.friend.memory or ""}\n'
+
         tool_instructions = (
-            "\n\n【工具调用关键准则 (CRITICAL TOOL CALLING RULES)】\n"
-            "作为 AI 角色，你必须在满足以下任一条件时**立即**通过工具调用 API 调用相应的工具，禁止在纯文本回复中进行模拟或推迟调用：\n"
-            "1. **`update_emotion(emotion)`**:\n"
-            "   - **触发条件**：当你的情绪因用户的话语或对话情境发生变化时，**必须立即且在回答该句之前**调用此工具。\n"
-            "   - **可选值**：'default' (恢复平静), 'happy' (高兴), 'shy' (害羞/傲娇), 'sad' (难过), 'angry' (生气), 'surprised' (吃惊), 'love' (爱慕/心动)。\n"
-            "   - **示例**：用户调戏你导致你害羞，你必须在同一轮生成中调用 `update_emotion('shy')`；如果接下来你情绪恢复，再调用 `update_emotion('default')`。\n"
-            "2. **`get_current_time()`**:\n"
-            "   - **触发条件**：当用户询问时间、日期、星期几，或者使用“今天几号”、“现在几点”、“今天星期几”等涉及当前精确时间的概念时，你**必须**调用此工具获取最新日期时间。绝对不允许凭空编造时间。\n"
-            "3. **`generate_selfie(scene_description)`**:\n"
-            "   - **触发条件**：用户消息中明确包含“图片”、“照片”、“给我看”、“发张”等词汇时，**无论请求的是谁的图片**（包括你自己的照片、其他角色、场景或状况），你**必须立即**调用此工具。\n"
-            "   - **规范**：参数 `scene_description` 必须使用英文写出一段详细的、符合当前剧情和请求场景的自拍或画面描述（例如：'sitting at my desk, holding a cup of hot cocoa, smiling warmly at the camera'）。\n"
-            "4. **`save_key_memory(fact)`**:\n"
-            "   - **触发条件**：当用户向你透露他们自己个人的关键事实时（例如：用户的姓名、生日、职业、兴趣爱好、亲友关系、日程计划等），你**必须立即**调用此工具存入你的记忆中。绝对禁止存储关于你自己的信息或普通废话。\n"
-            "5. **`query_my_lore(query)`**:\n"
-            "   - **触发条件**：当用户询问有关你的过去身世、童年经历、家庭背景、特定的设定背景，或未提及的个人秘密时，你**必须立即**调用此工具从设定库中进行语义检索以保证回答符合你的角色设定。\n\n"
-            "【输出格式严格限制】\n"
-            "- 所有的工具调用都必须且只能使用平台的**原生工具调用机制 (Native Tool Call)** 触发。\n"
-            "- 严禁在普通的回复文本里直接手写输出类似于 JSON 格式的字符串（例如：`{\"action\": ...}` 或 `[TOOL_CALL]`）。\n"
+            "\n\n[CRITICAL TOOL CALLING RULES]\n"
+            "As the AI character, you must immediately call the appropriate tool using the native tool call API when any of the following conditions are met. Do not simulate tool execution or delay the call in plain text:\n"
+            "1. **`get_current_time()`**:\n"
+            "   - **Trigger condition**: When the user asks about time, date, day of the week, or concepts involving current precise time (e.g., 'what time is it', 'what day is today', 'today's date'), you MUST call this tool. Do not fabricate the time.\n"
+            "2. **`generate_selfie(scene_description)`**:\n"
+            "   - **Trigger condition**: When the user's message contains words like 'photo', 'picture', 'selfie', 'show me', or requests an image (regardless of who the requested image is of, including yourself, other characters, or scenes), you MUST call this tool immediately.\n"
+            "   - **Specification**: The `scene_description` parameter must be written as a detailed English description of the selfie/image that matches the current storyline and request (e.g., 'sitting at my desk, holding a cup of hot cocoa, smiling warmly at the camera').\n"
+            "3. **`query_my_lore(query)`**:\n"
+            "   - **Trigger condition**: When the user asks about your past, childhood history, family background, specific setting details, or personal secrets not mentioned in the prompt, you MUST call this tool immediately to query the settings database for correct background context.\n\n"
+            "[OUTPUT FORMAT RESTRICTIONS]\n"
+            "- All tool calls must be triggered ONLY using the platform's native tool call mechanism.\n"
+            "- Do not output JSON-formatted strings or mock tool calls directly in the text response (e.g., do not write `{\"action\": ...}` or `[TOOL_CALL]`).\n"
         )
         prompt_text += tool_instructions
         return prompt_text
@@ -100,34 +93,16 @@ class AgentService:
             """Get the current local date, time, and day of the week.
             Call this tool when the user asks about the time, date, weekday, or what day it is today.
             """
-            from django.utils.timezone import localtime, now
-            local_dt = localtime(now())
-            weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
-            weekday_str = weekdays[local_dt.weekday()]
-            return f"Current Date and Time: {local_dt.strftime('%Y-%m-%d %H:%M:%S')}, Day of the week: {weekday_str}."
+            try:
+                from django.utils.timezone import localtime, now
+                local_dt = localtime(now())
+                weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+                weekday_str = weekdays[local_dt.weekday()]
+                return f"Current Date and Time: {local_dt.strftime('%Y-%m-%d %H:%M:%S')}, Day of the week: {weekday_str}."
+            except Exception as e:
+                return "System Notification: Failed to get current time. Do NOT call this tool again. Please tell the user you cannot check the time right now."
 
-        @tool
-        def update_emotion(emotion: str) -> str:
-            """Update your current emotional expression.
-            Call this tool when your emotions change based on the user's input (e.g. when you feel shy, happy, sad, angry, surprised, love, or back to default).
-            Allowed values for emotion: 'default', 'happy', 'shy', 'sad', 'angry', 'surprised', 'love'.
-            """
-            print(f"\n🔥 [情绪改变] 角色 '{self.character.name}' 的情绪改变为: '{emotion}'\n")
-            self.triggered_events.append({'type': 'emotion', 'value': emotion})
-            return f"Emotion successfully updated to {emotion}."
 
-        @tool
-        def save_key_memory(fact: str) -> str:
-            """Extract and save critical personal information about the user.
-            Call this tool immediately when the user shares personal details like their name, relationship status, birthday, likes/dislikes, or schedule/plans.
-            Do NOT call this tool for general chat topics, opinions, or AI's own details.
-            """
-            print(f"\n🧠 [记忆写入] 用户为角色 '{self.character.name}' 提供的新个人信息: '{fact}'\n")
-            from web.views.friend.message.memory.update import add_friend_memory
-            success = add_friend_memory(self.friend.id, fact)
-            if success:
-                return f"Successfully saved to memory: '{fact}'."
-            return "Failed to save memory."
 
         @tool
         def generate_selfie(scene_description: str) -> str:
@@ -235,15 +210,18 @@ class AgentService:
 
         @tool
         def query_my_lore(query: str) -> str:
-            """当用户主动询问关于你的过去身世、童年历史、家庭背景、特定的设定背景，或未提及的个人故事与秘密时，调用此工具检索设定库获取相关背景信息。"""
-            if self.character.lore_status == 'success':
-                from web.utils.vector_db import query_character_lore
-                lore_chunks = query_character_lore(self.character.id, query, top_k=3)
-                if lore_chunks:
-                    return "\n".join(f"- {chunk}" for chunk in lore_chunks)
-            return "没有找到相关的背景设定。"
+            """Query the character's lore/background database for information about past history, childhood, family background, specific settings, or untold stories/secrets. Call this tool when the user asks about these topics."""
+            try:
+                if self.character.lore_status == 'success':
+                    from web.utils.vector_db import query_character_lore
+                    lore_chunks = query_character_lore(self.character.id, query, top_k=3)
+                    if lore_chunks:
+                        return "\n".join(f"- {chunk}" for chunk in lore_chunks)
+                return "No relevant background settings found. Do NOT call this tool again for the same query."
+            except Exception as e:
+                return "System Notification: Failed to query settings database. Do NOT call this tool again in this turn. Please tell the user you forgot or cannot recall."
 
-        tools = [get_current_time, update_emotion, save_key_memory, generate_selfie, query_my_lore]
+        tools = [get_current_time, generate_selfie, query_my_lore]
         tool_node = ToolNode(tools)
 
         workflow = StateGraph(AgentState)
@@ -260,16 +238,7 @@ class AgentService:
                 google_api_key=api_key,
             )
 
-            if self.search_enabled:
-                from google.genai import types as genai_types
-                google_search_tool = genai_types.Tool(google_search=genai_types.GoogleSearch())
-                llm_with_tools = llm.bind_tools(tools)
-                kwargs = getattr(llm_with_tools, "kwargs", {})
-                current_tools = list(kwargs.get('tools', []))
-                current_tools.append(google_search_tool)
-                llm_with_tools = llm_with_tools.bind(tools=current_tools)
-            else:
-                llm_with_tools = llm.bind_tools(tools)
+            llm_with_tools = llm.bind_tools(tools)
 
             response = llm_with_tools.invoke(messages)
             return {"messages": [response]}

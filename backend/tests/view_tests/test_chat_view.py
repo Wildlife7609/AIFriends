@@ -43,7 +43,6 @@ def test_chat_streaming_view():
     request = factory.post('/api/friend/chat/', {
         'friend_id': friend.id,
         'message': '你平时喜欢玩什么游戏呀？今天天气挺好的。',
-        'search_enabled': False,
         'voice_enabled': True
     }, format='json')
     
