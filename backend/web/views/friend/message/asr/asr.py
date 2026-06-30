@@ -58,7 +58,21 @@ class ASRView(APIView):
                         mime_type='audio/wav'
                     ),
                     types.Part.from_text(
-                        text="Transcribe the following audio. If it is silent or contains no speech, output nothing. Otherwise, output the transcribed text exactly. Do not add any explanation, commentary, or formatting."
+                        text = (
+                        "You are a precise, verbatim Speech-to-Text (ASR) engine.\n"
+                        "\n"
+                        "TASK:\n"
+                        "Transcribe the attached audio exactly as spoken. You MUST auto-detect the spoken language and output the transcription in that exact same language.\n"
+                        "\n"
+                        "RULES:\n"
+                        "1. LANGUAGE MATCHING: DO NOT TRANSLATE. Output the exact language spoken. (e.g., Output Japanese characters for Japanese speech, English for English speech, and Simplified Chinese for Chinese speech).\n"
+                        "2. CODE-SWITCHING: If the speaker mixes multiple languages in a single sentence (e.g., Chinese mixed with English terms), transcribe the mixed languages exactly as spoken.\n"
+                        "3. PUNCTUATION: Insert standard punctuation (.,?!) based on audio pauses and intonation.\n"
+                        "4. NO HALLUCINATIONS: If the audio is silent, background noise, or unintelligible, you MUST output EXACTLY this token: <EMPTY_AUDIO>\n"
+                        "\n"
+                        "OUTPUT CONSTRAINT:\n"
+                        "Provide ONLY the final transcript or the <EMPTY_AUDIO> token. NO preambles, NO markdown formatting, NO explanations."
+                        )
                     )
                 ]
             )
@@ -66,6 +80,10 @@ class ASRView(APIView):
             transcription = response.text or ""
             # Strip whitespace
             transcription = transcription.strip()
+
+            # Filter out the empty audio token so it doesn't get sent as chat text
+            if transcription == "<EMPTY_AUDIO>":
+                transcription = ""
 
             return Response({
                 'result': True,

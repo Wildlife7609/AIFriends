@@ -1,5 +1,5 @@
 <script setup>
-import { ref, nextTick, onBeforeUnmount } from 'vue'
+import { ref, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import streamApi from '@/js/http/streamApi.js'
 import api from '@/js/http/api.js'
 import CONFIG_API from '@/js/config/config.js'
@@ -73,6 +73,10 @@ const startRecording = async () => {
             baseAssetPath: baseUrl,
             onSpeechStart: () => {
                 isSpeaking.value = true
+                if (isSending.value) {
+                    console.log("🤫 [Barge-in] User started speaking, interrupting AI...")
+                    handleStop()
+                }
             },
             onSpeechEnd: (audio) => {
                 isSpeaking.value = false
@@ -85,10 +89,10 @@ const startRecording = async () => {
                 ort.env.wasm.numThreads = 1
                 ort.env.logLevel = "error"
             },
-            positiveSpeechThreshold: 0.5,
-            negativeSpeechThreshold: 0.35,
+            positiveSpeechThreshold: 0.6,
+            negativeSpeechThreshold: 0.4,
             minSpeechFrames: 5,
-            redemptionFrames: 8,
+            redemptionFrames: 12,
         })
         await vadInstance.start()
     } catch (e) {
@@ -132,6 +136,7 @@ const sendToBackend = async (arrayBuffer) => {
         const text = response.data?.text?.trim()
         if (text) {
             inputText.value = text
+            isSending.value = false
             await handleSend()
         } else {
             console.warn("ASR returned empty text")
@@ -255,7 +260,27 @@ const handleKeydown = (e) => {
     }
 }
 
+let isReconnecting = false
+const handleDeviceChange = async () => {
+    if (inputMode.value === 'voice' && vadInstance && !isReconnecting) {
+        isReconnecting = true
+        console.log("🎙️ [DeviceChange] Audio input device change detected, reconnecting microphone...")
+        stopRecording()
+        // Wait a short moment for OS to settle the default device assignment
+        await new Promise(resolve => setTimeout(resolve, 800))
+        if (inputMode.value === 'voice') {
+            await startRecording()
+        }
+        isReconnecting = false
+    }
+}
+
+onMounted(() => {
+    navigator.mediaDevices?.addEventListener('devicechange', handleDeviceChange)
+})
+
 onBeforeUnmount(() => {
+    navigator.mediaDevices?.removeEventListener('devicechange', handleDeviceChange)
     stopRecording()
     if (currentAbortController) {
         currentAbortController.abort()
@@ -269,28 +294,18 @@ defineExpose({ focus, close })
     <div class="flex items-center gap-3 px-4 py-3 bg-black/50 backdrop-blur-md border-t border-white/10">
         <!-- Text area (Text Mode) -->
         <div v-if="inputMode === 'text'" class="flex-1 relative">
-            <textarea
-                ref="inputRef"
-                autofocus
-                v-model="inputText"
-                @keydown="handleKeydown"
-                :disabled="isSending"
-                placeholder="Type a message..."
-                rows="1"
+            <textarea ref="inputRef" autofocus v-model="inputText" @keydown="handleKeydown" :disabled="isSending"
+                placeholder="Type a message..." rows="1"
                 class="w-full resize-none rounded-2xl px-4 py-2.5 text-base leading-relaxed bg-white/10 border border-white/20 text-white placeholder-white/40 focus:outline-none focus:border-white/40 transition-all duration-200 max-h-32 overflow-y-auto backdrop-blur-sm"
-                :class="{ 'opacity-50 cursor-not-allowed': isSending }"
-                style="field-sizing: content;"
-            />
+                :class="{ 'opacity-50 cursor-not-allowed': isSending }" style="field-sizing: content;" />
         </div>
 
         <!-- Audio Speaking Sound Waves (Voice Mode) -->
-        <div v-else class="flex-1 relative flex items-center justify-center h-10 bg-white/5 border border-white/10 rounded-2xl px-4 overflow-hidden">
+        <div v-else
+            class="flex-1 relative flex items-center justify-center h-[54px] bg-white/5 border border-white/10 rounded-2xl px-4 overflow-hidden">
             <div v-if="isSpeaking" class="flex items-center justify-center gap-1 h-6 flex-1">
-                <div
-                    v-for="i in 32" :key="i"
-                    class="w-0.5 bg-blue-400 rounded-full animate-wave"
-                    :style="{ animationDelay: `${i * 0.015}s` }"
-                ></div>
+                <div v-for="i in 32" :key="i" class="w-0.5 bg-blue-400 rounded-full animate-wave"
+                    :style="{ animationDelay: `${i * 0.015}s` }"></div>
             </div>
             <div v-else class="text-white/50 text-sm tracking-wide select-none">
                 Listening... (Start speaking)
@@ -300,32 +315,29 @@ defineExpose({ focus, close })
 
 
         <!-- Microphone Toggle Button -->
-        <button
-            @click="toggleInputMode"
-            type="button"
+        <button @click="toggleInputMode" type="button"
             class="w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200 shrink-0 border"
             :class="inputMode === 'voice' ? 'bg-primary border-primary text-primary-content hover:bg-primary/80 shadow-lg shadow-primary/30' : 'bg-white/5 border-white/10 text-white/50 hover:bg-white/10 hover:text-white/80'"
             title="Toggle Voice Input">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 0 0 6-6v-1.5m-6 7.5a6 6 0 0 1-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 0 1-3-3V4.5a3 3 0 1 1 6 0v8.25a3 3 0 0 1-3 3Z" />
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
+                stroke="currentColor" class="w-5 h-5">
+                <path stroke-linecap="round" stroke-linejoin="round"
+                    d="M12 18.75a6 6 0 0 0 6-6v-1.5m-6 7.5a6 6 0 0 1-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 0 1-3-3V4.5a3 3 0 1 1 6 0v8.25a3 3 0 0 1-3 3Z" />
             </svg>
         </button>
 
         <!-- Send / Stop Button -->
-        <button
-            v-if="!isSending"
-            @click="handleSend"
-            :disabled="!inputText.trim()"
+        <button v-if="!isSending || inputMode === 'voice'" @click="handleSend"
+            :disabled="!inputText.trim() || inputMode === 'voice'"
             class="w-10 h-10 rounded-full flex items-center justify-center bg-primary hover:bg-primary/80 border-0 text-primary-content hover:scale-105 active:scale-95 transition-all duration-200 shrink-0 shadow-lg shadow-primary/40"
-            :class="{ 'opacity-40 cursor-not-allowed': !inputText.trim() }"
+            :class="{ 'opacity-40 cursor-not-allowed': !inputText.trim() || inputMode === 'voice' }"
             title="Send (Enter)">
             <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M3.478 2.405a.75.75 0 00-.926.94l2.432 7.905H13.5a.75.75 0 010 1.5H4.984l-2.432 7.905a.75.75 0 00.926.94 60.519 60.519 0 0018.445-8.986.75.75 0 000-1.218A60.517 60.517 0 003.478 2.405z" />
+                <path
+                    d="M3.478 2.405a.75.75 0 00-.926.94l2.432 7.905H13.5a.75.75 0 010 1.5H4.984l-2.432 7.905a.75.75 0 00.926.94 60.519 60.519 0 0018.445-8.986.75.75 0 000-1.218A60.517 60.517 0 003.478 2.405z" />
             </svg>
         </button>
-        <button
-            v-else
-            @click="handleStop"
+        <button v-else @click="handleStop"
             class="w-10 h-10 rounded-full flex items-center justify-center bg-error hover:bg-error/80 border-0 text-error-content hover:scale-105 active:scale-95 transition-all duration-200 shrink-0 shadow-lg shadow-error/40"
             title="Stop generating">
             <svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" class="w-4 h-4" viewBox="0 0 16 16">
@@ -346,6 +358,7 @@ defineExpose({ focus, close })
         height: 4px;
         opacity: 0.3;
     }
+
     100% {
         height: 20px;
         opacity: 1;
