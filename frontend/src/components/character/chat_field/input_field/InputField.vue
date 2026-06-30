@@ -19,7 +19,6 @@ const props = defineProps({
 const emit = defineEmits([
     'pushBackMessage',
     'addToLastMessage',
-    'typingState',
     'stopAudio',
     'audioChunk',
     'initAudioStream',
@@ -27,7 +26,6 @@ const emit = defineEmits([
 ])
 
 const inputText = ref('')
-const isSending = ref(false)
 const inputRef = ref(null)
 
 // Audio / VAD states
@@ -44,7 +42,6 @@ function focus() {
 
 function close() {
     inputText.value = ''
-    isSending.value = false
     inputMode.value = 'text'
     stopRecording()
     if (currentAbortController) {
@@ -73,7 +70,7 @@ const startRecording = async () => {
             baseAssetPath: baseUrl,
             onSpeechStart: () => {
                 isSpeaking.value = true
-                if (isSending.value) {
+                if (currentAbortController) {
                     console.log("🤫 [Barge-in] User started speaking, interrupting AI...")
                     handleStop()
                 }
@@ -123,8 +120,6 @@ const toggleInputMode = () => {
 }
 
 const sendToBackend = async (arrayBuffer) => {
-    isSending.value = true
-    emit('typingState', true)
     emit('stopAudio')
 
     try {
@@ -136,22 +131,18 @@ const sendToBackend = async (arrayBuffer) => {
         const text = response.data?.text?.trim()
         if (text) {
             inputText.value = text
-            isSending.value = false
             await handleSend()
         } else {
             console.warn("ASR returned empty text")
         }
     } catch (e) {
         console.error("ASR Error:", e)
-    } finally {
-        isSending.value = false
-        emit('typingState', false)
     }
 }
 
 const handleSend = async () => {
     const text = inputText.value.trim()
-    if (!text || isSending.value) return
+    if (!text) return
 
     if (currentAbortController) {
         currentAbortController.abort()
@@ -161,8 +152,6 @@ const handleSend = async () => {
     currentAbortController = new AbortController()
     const signal = currentAbortController.signal
 
-    isSending.value = true
-    emit('typingState', true)
     inputText.value = ''
 
     // 1. Push user message
@@ -235,10 +224,10 @@ const handleSend = async () => {
             console.error(err)
         }
     } finally {
-        isSending.value = false
-        emit('typingState', false)
         currentAbortController = null
-        nextTick(() => inputRef.value?.focus())
+        if (inputMode.value === 'text') {
+            nextTick(() => inputRef.value?.focus())
+        }
     }
 }
 
@@ -248,8 +237,6 @@ const handleStop = () => {
         currentAbortController = null
     }
     emit('stopAudio')
-    isSending.value = false
-    emit('typingState', false)
 }
 
 const handleKeydown = (e) => {
@@ -294,10 +281,10 @@ defineExpose({ focus, close })
     <div class="flex items-center gap-3 px-4 py-3 bg-black/50 backdrop-blur-md border-t border-white/10">
         <!-- Text area (Text Mode) -->
         <div v-if="inputMode === 'text'" class="flex-1 relative">
-            <textarea ref="inputRef" autofocus v-model="inputText" @keydown="handleKeydown" :disabled="isSending"
+            <textarea ref="inputRef" autofocus v-model="inputText" @keydown="handleKeydown"
                 placeholder="Type a message..." rows="1"
                 class="w-full resize-none rounded-2xl px-4 py-2.5 text-base leading-relaxed bg-white/10 border border-white/20 text-white placeholder-white/40 focus:outline-none focus:border-white/40 transition-all duration-200 max-h-32 overflow-y-auto backdrop-blur-sm"
-                :class="{ 'opacity-50 cursor-not-allowed': isSending }" style="field-sizing: content;" />
+                style="field-sizing: content;" />
         </div>
 
         <!-- Audio Speaking Sound Waves (Voice Mode) -->
@@ -326,8 +313,8 @@ defineExpose({ focus, close })
             </svg>
         </button>
 
-        <!-- Send / Stop Button -->
-        <button v-if="!isSending || inputMode === 'voice'" @click="handleSend"
+        <!-- Send Button -->
+        <button @click="handleSend"
             :disabled="!inputText.trim() || inputMode === 'voice'"
             class="w-10 h-10 rounded-full flex items-center justify-center bg-primary hover:bg-primary/80 border-0 text-primary-content hover:scale-105 active:scale-95 transition-all duration-200 shrink-0 shadow-lg shadow-primary/40"
             :class="{ 'opacity-40 cursor-not-allowed': !inputText.trim() || inputMode === 'voice' }"
@@ -335,13 +322,6 @@ defineExpose({ focus, close })
             <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
                 <path
                     d="M3.478 2.405a.75.75 0 00-.926.94l2.432 7.905H13.5a.75.75 0 010 1.5H4.984l-2.432 7.905a.75.75 0 00.926.94 60.519 60.519 0 0018.445-8.986.75.75 0 000-1.218A60.517 60.517 0 003.478 2.405z" />
-            </svg>
-        </button>
-        <button v-else @click="handleStop"
-            class="w-10 h-10 rounded-full flex items-center justify-center bg-error hover:bg-error/80 border-0 text-error-content hover:scale-105 active:scale-95 transition-all duration-200 shrink-0 shadow-lg shadow-error/40"
-            title="Stop generating">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" class="w-4 h-4" viewBox="0 0 16 16">
-                <rect width="10" height="10" x="3" y="3" rx="1.5" />
             </svg>
         </button>
     </div>
