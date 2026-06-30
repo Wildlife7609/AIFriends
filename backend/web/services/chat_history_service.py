@@ -1,8 +1,12 @@
 import os
 import uuid
 import threading
+import logging
 from django.conf import settings
 from django.utils.timezone import now
+
+logger = logging.getLogger('chat')
+
 
 from web.models.friend import Friend, Message, MessageLlmDetail
 from web.views.friend.message.memory.update import update_memory
@@ -41,16 +45,17 @@ class ChatHistoryService:
         output_tokens = _get_field(final_usage, 'output_tokens', 'completion_tokens')
         total_tokens  = _get_field(final_usage, 'total_tokens')  or (input_tokens + output_tokens)
 
-        # Print Token Statistics to console
-        print(f"\n📊 [Token 统计] 与角色 '{friend.character.name}' 的对话:")
+        # Log Token Statistics to console
+        token_stats = [f"📊 [Token 统计] 与角色 '{friend.character.name}' 的对话:"]
         if model_usage:
             for m_name, m_tokens in model_usage.items():
                 m_total = m_tokens['input'] + m_tokens['output']
-                print(f"   🤖 {m_name}:")
-                print(f"      Input:  {m_tokens['input']}")
-                print(f"      Output: {m_tokens['output']}")
-                print(f"      Total:  {m_total}")
-        print(f"   [汇总] Input={input_tokens}  Output={output_tokens}  Total={total_tokens}\n")
+                token_stats.append(f"   🤖 {m_name}:")
+                token_stats.append(f"      Input:  {m_tokens['input']}")
+                token_stats.append(f"      Output: {m_tokens['output']}")
+                token_stats.append(f"      Total:  {m_total}")
+        token_stats.append(f"   [汇总] Input={input_tokens}  Output={output_tokens}  Total={total_tokens}")
+        logger.info("\n" + "\n".join(token_stats))
 
         # Save the accumulated audio to media directory
         audio_relative_path = None
@@ -66,7 +71,7 @@ class ChatHistoryService:
                             with wave.open(io.BytesIO(chunk), "rb") as wf:
                                 raw_pcm.extend(wf.readframes(wf.getnframes()))
                         except Exception as wave_err:
-                            print(f"Error reading WAV chunk via wave module: {wave_err}")
+                            logger.error("Error reading WAV chunk via wave module: %s", wave_err)
                             if len(chunk) > 44:
                                 raw_pcm.extend(chunk[44:])
                     # Re-wrap the combined PCM in a fresh WAV header
@@ -87,7 +92,7 @@ class ChatHistoryService:
                     
                 audio_relative_path = relative_path
             except Exception as e:
-                print(f"Error saving persistent audio file in ChatHistoryService: {e}")
+                logger.error("Error saving persistent audio file in ChatHistoryService: %s", e, exc_info=True)
 
         # Save main message log
         new_msg = Message.objects.create(

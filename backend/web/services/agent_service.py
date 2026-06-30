@@ -1,10 +1,14 @@
 import os
 import uuid
 import threading
+import logging
 from typing import Annotated, Sequence, Optional
 from dataclasses import dataclass, field
 from django.utils.timezone import localtime, now
 from django.conf import settings
+
+logger = logging.getLogger('chat')
+
 
 from langchain_core.messages import BaseMessage, HumanMessage, AIMessage, SystemMessage
 from langchain_google_genai import ChatGoogleGenerativeAI
@@ -115,7 +119,7 @@ class AgentService:
             3. MUST specify the consistent art style matching the character's nature (e.g., 'highly detailed anime illustration style' for anime characters, or 'photorealistic camera photo, natural lighting' for realistic characters).
             4. Describe the specific scene, pose, actions, and background requested.
             """
-            print(f"\n📸 [照片生成 ASYNC] 角色 '{self.character.name}' 开始后台生图, 场景: '{scene_description}'\n")
+            logger.info("📸 [照片生成 ASYNC] 角色 '%s' 开始后台生图, 场景: '%s'", self.character.name, scene_description)
 
             def _generate_in_background(char_name, char_gender, scene_desc):
                 """后台线程：执行实际图片生成，完成后写入 self.generated_images。"""
@@ -124,7 +128,7 @@ class AgentService:
                     from google.genai import types as google_types
                     api_key = os.environ.get("GEMINI_API_KEY")
                     if not api_key:
-                        print("[照片生成 ASYNC] 缺少 GEMINI_API_KEY，跳过")
+                        logger.warning("[照片生成 ASYNC] 缺少 GEMINI_API_KEY，跳过")
                         return
 
                     client = genai.Client(api_key=api_key)
@@ -159,7 +163,7 @@ class AgentService:
                             f.write(image_bytes)
                         db_image_url = f"/media/selfies/{unique_filename}"
                         self.generated_images.append(db_image_url)  # list.append 是线程安全的
-                        print(f"\n✅ [照片生成 ASYNC] 完成: {db_image_url}\n")
+                        logger.info("✅ [照片生成 ASYNC] 完成: %s", db_image_url)
 
                         # Save to database in the background thread to ensure it's not lost on SSE timeout
                         import time
@@ -185,16 +189,16 @@ class AgentService:
                                 'url': db_image_url,
                                 'img_msg': img_msg
                             })
-                            print(f"\n✅ [照片生成 ASYNC DB] 已成功保存到数据库, ID: {img_msg.id}, URL: {db_image_url}\n")
+                            logger.info("✅ [照片生成 ASYNC DB] 已成功保存到数据库, ID: %s, URL: %s", img_msg.id, db_image_url)
                         except Exception as db_ex:
-                            print(f"\n❌ [照片生成 ASYNC DB] 保存到数据库失败: {db_ex}\n")
+                            logger.error("❌ [照片生成 ASYNC DB] 保存到数据库失败: %s", db_ex, exc_info=True)
                         finally:
                             close_old_connections()
                     else:
-                        print("\n⚠️ [照片生成 ASYNC] API 未返回图片数据\n")
+                        logger.warning("⚠️ [照片生成 ASYNC] API 未返回图片数据")
 
                 except Exception as e:
-                    print(f"\n❌ [照片生成 ASYNC] 生图失败: {e}\n")
+                    logger.error("❌ [照片生成 ASYNC] 生图失败: %s", e, exc_info=True)
 
             # 启动后台线程，立即返回，不阻塞 LangGraph
             t = threading.Thread(

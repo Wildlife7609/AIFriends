@@ -457,7 +457,7 @@ class FriendChatView(APIView):
                         try:
                             save_to_db()
                         except Exception as e:
-                            print(f"Error saving chat history in finally block: {e}")
+                            logger.error("Error saving chat history in finally block: %s", e, exc_info=True)
 
             response = StreamingHttpResponse(event_stream(), content_type="text/event-stream")
             response['Cache-Control'] = 'no-cache'
