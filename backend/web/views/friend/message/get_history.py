@@ -33,19 +33,15 @@ class GetHistoryView(APIView):
         
         messages_data = []
         for m in messages:
-            output_val = m.output
-            if m.message_type == 'image' and output_val and output_val.startswith('/'):
-                output_val = request.build_absolute_uri(output_val)
+            output_val = m.output  # 保留相对路径，前端拼接 HTTP_URL
             audio_url = ""
             if m.audio_file:
-                from django.conf import settings
-                audio_url = request.build_absolute_uri(settings.MEDIA_URL + m.audio_file)
+                audio_url = f"/media/{m.audio_file}"
 
             replies_data = []
+            # pyrefly: ignore [missing-attribute]
             for r in m.replies.all():
-                r_output = r.output
-                if r.message_type == 'image' and r_output and r_output.startswith('/'):
-                    r_output = request.build_absolute_uri(r_output)
+                r_output = r.output  # 保留相对路径，前端拼接 HTTP_URL
                 replies_data.append({
                     'id': r.id,
                     'output': r_output,

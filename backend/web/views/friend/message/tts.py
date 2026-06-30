@@ -24,11 +24,21 @@ class MessageTTSView(APIView):
             if text and voice_id:
                 try:
                     audio_truncated = False
-                    
-                    audio_bytes, audio_format = synthesize_audio(text, voice_id, gender)
+
+                    # Accept optional TTS style config from audition request
+                    tts_config = {}
+                    style = request.data.get('style', '')
+                    pace = request.data.get('pace', '')
+                    accent = request.data.get('accent', '')
+                    if style or pace or accent:
+                        tts_config = {'style': style, 'pace': pace, 'accent': accent}
+
+                    audio_bytes, audio_format = synthesize_audio(
+                        text, voice_id, gender, tts_config=tts_config or None
+                    )
                     if not audio_bytes:
                         return Response({'result': 'error', 'msg': 'Could not synthesize speech'}, status=500)
-                    
+
                     audio_b64 = base64.b64encode(audio_bytes).decode('utf-8')
                     return Response({
                         'result': 'success',
@@ -49,7 +59,7 @@ class MessageTTSView(APIView):
             
         # If the audio file is already generated, return its URL directly
         if message.audio_file:
-            audio_url = request.build_absolute_uri(settings.MEDIA_URL + message.audio_file)
+            audio_url = f"/media/{message.audio_file}"
             return Response({
                 'result': 'success',
                 'audio_url': audio_url
@@ -85,7 +95,7 @@ class MessageTTSView(APIView):
             message.audio_file = relative_path
             message.save()
             
-            audio_url = request.build_absolute_uri(settings.MEDIA_URL + message.audio_file)
+            audio_url = f"/media/{message.audio_file}"
             return Response({
                 'result': 'success',
                 'audio_url': audio_url,

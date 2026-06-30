@@ -1,8 +1,18 @@
 <script setup>
-import { ref, computed, onUnmounted } from 'vue'
+import { ref, computed, watch, onUnmounted } from 'vue'
 import api from '@/js/http/api.js'
 
 const modelValue = defineModel()
+const props = defineProps({
+    ttsPreset: {
+        type: Object,
+        default: () => ({})
+    },
+    greeting: {
+        type: String,
+        default: ''
+    }
+})
 
 const isModalOpen = ref(false)
 const activeTab = ref('gemini')
@@ -10,9 +20,14 @@ const previewLoadingId = ref(null)
 const previewPlayingId = ref(null)
 
 // 组件顶层
-const audioCache = new Map()        // voice.id → base64 audioUrl
+const audioCache = new Map()        // cacheKey → base64 audioUrl，上限约 30 条（单一 style 配置）
 let previewAudio = null
 let currentAbortController = null
+
+// style/pace/accent 或 greeting 改变时清空缓存，防止无限增长
+watch(() => [props.ttsPreset, props.greeting], () => {
+    audioCache.clear()
+}, { deep: true })
 
 const presetVoices = [
     // Gemini TTS Voices
@@ -282,21 +297,30 @@ async function togglePreview(voice) {
     previewLoadingId.value = voice.id
 
     try {
-        // 优先用内存缓存
-        let audioUrl = audioCache.get(voice.id)
+        // 用 voice.id + tts 配置 作为缓存 key，style/pace/accent 变化时重新请求
+        const style = props.ttsPreset?.style || ''
+        const pace = props.ttsPreset?.pace || ''
+        const accent = props.ttsPreset?.accent || ''
+        const cacheKey = `${voice.id}|${style}|${pace}|${accent}`
+        let audioUrl = audioCache.get(cacheKey)
 
         if (!audioUrl) {
             const controller = new AbortController()
             currentAbortController = controller
 
-            const text = voice.tags.includes('Chinese')
-                ? "你好！我是这个音色，听起来怎么样？"
-                : "Hello! This is how I sound. Do you like it?"
+            // 优先用角色 greeting，否则用默认试听文本
+            const text = props.greeting?.trim()
+                || (voice.tags.includes('Chinese')
+                    ? "你好！我是这个音色，听起来怎么样？"
+                    : "Hello! This is how I sound. Do you like it?")
 
             const res = await api.post('/api/friend/message/tts/', {
                 text,
                 voice_id: voice.id,
-                gender: voice.gender
+                gender: voice.gender,
+                style,
+                pace,
+                accent,
             }, { signal: controller.signal })
 
             if (!res.data?.audio) {
@@ -307,7 +331,7 @@ async function togglePreview(voice) {
             const format = res.data.format || 'mp3'
             const mime = format === 'wav' ? 'audio/wav' : 'audio/mpeg'
             audioUrl = `data:${mime};base64,${res.data.audio}`
-            audioCache.set(voice.id, audioUrl)  // 写入缓存
+            audioCache.set(cacheKey, audioUrl)  // 写入缓存
         }
 
         // 防止慢请求返回时已被取消

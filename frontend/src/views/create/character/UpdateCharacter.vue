@@ -309,7 +309,7 @@ const submitCharacter = async () => {
                                 <Greeting v-model="character.greeting"></Greeting>
                                 <div class="flex flex-col sm:flex-row gap-5">
                                     <Tags v-model="character.tags" class="flex-1"></Tags>
-                                    <VoiceId v-model="character.voice_id" class="flex-1"></VoiceId>
+                                    <VoiceId v-model="character.voice_id" :ttsPreset="character.tts_preset" :greeting="character.greeting" class="flex-1"></VoiceId>
                                 </div>
                                 <IsPublic v-model="character.is_public"></IsPublic>
                                 <TtsPreset v-model="character.tts_preset"></TtsPreset>

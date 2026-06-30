@@ -23,8 +23,8 @@ def _get_gemini_client() -> genai.Client:
 
 # Default Voice Configuration Constants
 DEFAULT_TTS_STYLE = "Natural conversation, warm and expressive."
-DEFAULT_TTS_PACE = "normal"
-DEFAULT_TTS_ACCENT = "normal"
+DEFAULT_TTS_PACE = ""
+DEFAULT_TTS_ACCENT = ""
 
 
 def pcm_to_wav(pcm_bytes: bytes, sample_rate: int = 24000) -> bytes:
@@ -70,57 +70,57 @@ def clean_text_for_tts(text: str, provider: str = "gemini") -> str:
     text = re.sub(r'…+$', '。', text)
     return text.strip()
 
-def truncate_text_for_tts(text: str, max_len: int = 150) -> str:
-    """
-    Truncate text to max_len, searching backwards for the nearest punctuation (。！？.!?；;).
-    If none is found, hard truncate and append "...".
-    """
-    if not text or len(text) <= max_len:
-        return text
+
+# 150 character cut off
+# def truncate_text_for_tts(text: str, max_len: int = 150) -> str:
+#     """
+#     Truncate text to max_len, searching backwards for the nearest punctuation (。！？.!?；;).
+#     If none is found, hard truncate and append "...".
+#     """
+#     if not text or len(text) <= max_len:
+#         return text
     
-    sub_text = text[:max_len]
-    punctuations = "。！？.!?；;"
-    last_punc_idx = -1
-    for char in punctuations:
-        idx = sub_text.rfind(char)
-        if idx > last_punc_idx:
-            last_punc_idx = idx
+#     sub_text = text[:max_len]
+#     punctuations = "。！？.!?；;"
+#     last_punc_idx = -1
+#     for char in punctuations:
+#         idx = sub_text.rfind(char)
+#         if idx > last_punc_idx:
+#             last_punc_idx = idx
             
-    if last_punc_idx != -1:
-        return sub_text[:last_punc_idx + 1]
-    else:
-        return sub_text + "..."
+#     if last_punc_idx != -1:
+#         return sub_text[:last_punc_idx + 1]
+#     else:
+#         return sub_text + "..."
 
 
 
-def call_google_tts(text: str, voice_name: Optional[str] = None, tts_config: Optional[dict] = None, preview: bool = False) -> bytes:
+def call_google_tts(text: str, voice_name: Optional[str] = None, tts_config: Optional[dict] = None) -> bytes:
     """
     Call Gemini TTS API using GenAI SDK.
     Returns standard WAV bytes.
-    preview=True 时跳过 Director's Note，减少 prompt 长度以提升响应速度。
     """
     gemini_voice = "Aoede"
     if voice_name:
         valid_voices = {v.lower(): v for v in [
             "Zephyr", "Puck", "Charon", "Kore", "Fenrir", "Leda", "Orus", "Aoede", "Callirrhoe",
-            "Autonoe", "Enceladus", "Iapetus", "Umbriel", "Algieba", "Despina", "Erinome", 
-            "Algenib", "Rasalgethi", "Laomedeia", "Achernar", "Alnilam", "Schedar", "Gacrux", 
+            "Autonoe", "Enceladus", "Iapetus", "Umbriel", "Algieba", "Despina", "Erinome",
+            "Algenib", "Rasalgethi", "Laomedeia", "Achernar", "Alnilam", "Schedar", "Gacrux",
             "Pulcherrima", "Achird", "Zubenelgenubi", "Vindemiatrix", "Sadachbia", "Sadaltager", "Sulafat"
         ]}
         voice_clean = voice_name.strip().split(":")[-1].lower()
         if voice_clean in valid_voices:
             gemini_voice = valid_voices[voice_clean]
-            
+
     client = _get_gemini_client()
-    
-    # preview 模式跳过 Director's Note，直接发送文本
-    if not preview and tts_config:
+
+    if tts_config:
         traits = {
             "Emotional/Speaking Style": tts_config.get('style'),
             "Pace/Speed": tts_config.get('pace'),
             "Accent": tts_config.get('accent'),
         }
-        # Filter out empty, None, or 'normal' default settings to optimize prompt size and avoid model confusion
+        # Filter out empty, None, or 'normal' values to keep prompt clean
         active_traits = {
             k: v for k, v in traits.items()
             if v and str(v).strip().lower() not in ('none', 'null', 'normal', '')
@@ -133,8 +133,8 @@ def call_google_tts(text: str, voice_name: Optional[str] = None, tts_config: Opt
         prompt_content = director_note + text
     else:
         prompt_content = text
-    
-    tts_logger.info("\n📡 [TTS API SEND] voice=%s  preview=%s\n    prompt=%r", gemini_voice, preview, prompt_content)
+
+    tts_logger.info("\n📡 [TTS API SEND] voice=%s\n    prompt=%r", gemini_voice, prompt_content)
 
     response = client.models.generate_content(
         model='gemini-3.1-flash-tts-preview',
@@ -184,85 +184,50 @@ def call_google_tts(text: str, voice_name: Optional[str] = None, tts_config: Opt
         
     return pcm_to_wav(audio_bytes, sample_rate=24000)
 
-def call_siliconflow_tts(text: str, voice_name: Optional[str] = None) -> bytes:
-    """
-    Placeholder for future SiliconFlow CosyVoice integration.
-    """
-    raise NotImplementedError("SiliconFlow CosyVoice provider is not implemented yet.")
 
 def synthesize_audio(
-    text: str, 
-    voice_id: Optional[str] = None, 
+    text: str,
+    voice_id: Optional[str] = None,
     gender: Optional[str] = 'female',
     friend = None,
-    character = None
+    character = None,
+    tts_config: Optional[dict] = None,
 ) -> Tuple[bytes, str]:
     """
-    Main TTS router (Factory Pattern).
+    Synthesize speech using Gemini TTS.
     Returns a tuple: (audio_bytes, format_extension)
-    format_extension is either "mp3" or "wav".
+    format_extension is always "wav".
+
+    tts_config: optional override (e.g. from audition request).
+                Falls back to friend.tts_config → character.tts_preset → defaults.
     """
-    # 1. Parse provider and actual voice name
-    provider = None
-    actual_voice = None
-    
+    # Strip provider prefix if present (e.g. "gemini:Aoede" → "Aoede")
+    actual_voice = voice_id
     if voice_id and ":" in voice_id:
-        parts = voice_id.split(":", 1)
-        provider = parts[0].lower()
-        actual_voice = parts[1]
-    
-    if not provider:
-        provider = os.environ.get("TTS_PROVIDER", "gemini").lower()
-        actual_voice = voice_id
-        
-    # 2. Clean brackets and action descriptions based on provider
-    clean_text = clean_text_for_tts(text, provider=provider)
+        actual_voice = voice_id.split(":", 1)[1]
+
+    # Clean text for Gemini TTS (preserve supported emotion tags)
+    clean_text = clean_text_for_tts(text, provider="gemini")
     tts_logger.info("\n🔤 [TTS 清理后] raw=%r  →  clean=%r", text, clean_text)
     if not clean_text:
         tts_logger.warning("\n⚠️ [TTS] 清理后为空，跳过该段文本")
-        return b"", "mp3"
-        
-    # 3. Route to the appropriate engine
-    if provider == "gemini":
-        voice = actual_voice or ("Charon" if gender == "male" else "Aoede")
-        
-        # Get voice configuration
-        tts_config = {}
+        return b"", "wav"
+
+    voice = actual_voice or ("Charon" if gender == "male" else "Aoede")
+
+    # Resolve TTS style config: explicit override > friend > character > defaults
+    if tts_config is None:
+        raw_config = {}
         if friend and hasattr(friend, 'tts_config') and friend.tts_config:
-            tts_config = friend.tts_config
+            raw_config = friend.tts_config
         elif character and hasattr(character, 'tts_preset') and character.tts_preset:
-            tts_config = character.tts_preset
-            
-        resolved_config = {
-            "style": tts_config.get("style") or DEFAULT_TTS_STYLE,
-            "pace": tts_config.get("pace") or DEFAULT_TTS_PACE,
-            "accent": tts_config.get("accent") or DEFAULT_TTS_ACCENT,
-        }
-        
-        # Marketplace 试听模式：无 friend/character，跳过 Director's Note 加快响应
-        is_preview = (friend is None and character is None)
-        return call_google_tts(clean_text, voice, tts_config=resolved_config, preview=is_preview), "wav"
-        
-    elif provider == "siliconflow":
-        return call_siliconflow_tts(clean_text, actual_voice), "mp3"
-        
-    else:
-        # Default to Gemini TTS
-        voice = actual_voice or ("Charon" if gender == "male" else "Aoede")
-        
-        # Get voice configuration
-        tts_config = {}
-        if friend and hasattr(friend, 'tts_config') and friend.tts_config:
-            tts_config = friend.tts_config
-        elif character and hasattr(character, 'tts_preset') and character.tts_preset:
-            tts_config = character.tts_preset
-            
-        resolved_config = {
-            "style": tts_config.get("style") or DEFAULT_TTS_STYLE,
-            "pace": tts_config.get("pace") or DEFAULT_TTS_PACE,
-            "accent": tts_config.get("accent") or DEFAULT_TTS_ACCENT,
-        }
-        
-        # Marketplace 试听模式：无 friend/character，跳过 Director's Note 加快响应
-        is_preview = (friend is None and character is None)
-        return call_google_tts(clean_text, voice, tts_config=resolved_config, preview=is_preview), "wav"
+            raw_config = character.tts_preset
+        tts_config = raw_config
+
+    resolved_config = {
+        "style": tts_config.get("style") or DEFAULT_TTS_STYLE,
+        "pace": tts_config.get("pace") or DEFAULT_TTS_PACE,
+        "accent": tts_config.get("accent") or DEFAULT_TTS_ACCENT,
+    }
+
+    return call_google_tts(clean_text, voice, tts_config=resolved_config), "wav"

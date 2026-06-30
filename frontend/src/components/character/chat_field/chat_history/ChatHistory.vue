@@ -2,6 +2,12 @@
 import { ref, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { marked } from 'marked'
 import api from '@/js/http/api.js'
+import CONFIG_API from '@/js/config/config.js'
+
+function resolveMediaUrl(url) {
+    if (!url) return url
+    return url.startsWith('/') ? CONFIG_API.HTTP_URL + url : url
+}
 
 const props = defineProps({
     friendId: {
@@ -68,7 +74,7 @@ async function loadMore() {
                         emit('pushFrontMessage', {
                             id: `ai-${r.id}`,
                             role: 'assistant',
-                            content: r.output,
+                            content: r.message_type === 'image' ? resolveMediaUrl(r.output) : r.output,
                             message_type: r.message_type,
                             time: r.create_time
                         })
@@ -77,10 +83,10 @@ async function loadMore() {
                 emit('pushFrontMessage', {
                     id: `ai-${m.id}`,
                     role: 'assistant',
-                    content: m.output,
+                    content: m.message_type === 'image' ? resolveMediaUrl(m.output) : m.output,
                     message_type: m.message_type,
                     time: m.create_time,
-                    audio_url: m.audio_url
+                    audio_url: resolveMediaUrl(m.audio_url)
                 })
                 if (m.message_type === 'text') {
                     emit('pushFrontMessage', {
@@ -193,7 +199,8 @@ defineExpose({ scrollToBottom })
             <!-- User message -->
             <div v-if="msg.role === 'user'" class="flex items-end gap-2 flex-row-reverse">
                 <div class="max-w-[85%]">
-                    <div class="bg-primary/90 text-primary-content rounded-2xl rounded-br-sm px-4 py-2.5 text-base leading-relaxed shadow-md whitespace-pre-wrap">
+                    <div
+                        class="bg-primary/90 text-primary-content rounded-2xl rounded-br-sm px-4 py-2.5 text-base leading-relaxed shadow-md whitespace-pre-wrap">
                         {{ msg.content }}
                     </div>
                     <p class="text-xs text-white/30 mt-1 mr-1 text-right">{{ formatTime(msg.time) }}</p>
@@ -205,7 +212,8 @@ defineExpose({ scrollToBottom })
                 <div class="avatar shrink-0">
                     <div class="w-12 h-12 rounded-full bg-base-300 overflow-hidden ring-2 ring-white/20">
                         <img v-if="character.photo" :src="character.photo" class="object-cover w-full h-full" />
-                        <span v-else class="flex items-center justify-center w-full h-full text-lg font-black text-primary">
+                        <span v-else
+                            class="flex items-center justify-center w-full h-full text-lg font-black text-primary">
                             {{ character.name?.charAt(0) }}
                         </span>
                     </div>
@@ -215,56 +223,62 @@ defineExpose({ scrollToBottom })
                     <div v-if="!msg.content && index === history.length - 1"
                         class="bg-white/15 backdrop-blur-md border border-white/10 rounded-2xl rounded-bl-sm px-4 py-2.5 shadow-md">
                         <div class="flex gap-1 items-center h-4">
-                            <span class="w-2 h-2 bg-white/60 rounded-full animate-bounce" style="animation-delay: 0ms"></span>
-                            <span class="w-2 h-2 bg-white/60 rounded-full animate-bounce" style="animation-delay: 150ms"></span>
-                            <span class="w-2 h-2 bg-white/60 rounded-full animate-bounce" style="animation-delay: 300ms"></span>
+                            <span class="w-2 h-2 bg-white/60 rounded-full animate-bounce"
+                                style="animation-delay: 0ms"></span>
+                            <span class="w-2 h-2 bg-white/60 rounded-full animate-bounce"
+                                style="animation-delay: 150ms"></span>
+                            <span class="w-2 h-2 bg-white/60 rounded-full animate-bounce"
+                                style="animation-delay: 300ms"></span>
                         </div>
                     </div>
                     <!-- Content when streaming or complete -->
-                    <div v-else-if="msg.message_type === 'image'" class="overflow-hidden rounded-2xl rounded-bl-sm shadow-md border border-white/10 max-w-xs sm:max-w-sm">
-                        <img :src="msg.content" alt="Selfie" class="object-cover w-full h-auto max-h-80 hover:scale-105 transition-transform duration-300" />
+                    <div v-else-if="msg.message_type === 'image'"
+                        class="overflow-hidden rounded-2xl rounded-bl-sm shadow-md border border-white/10 max-w-xs sm:max-w-sm">
+                        <img :src="msg.content" alt="Selfie"
+                            class="object-cover w-full h-auto max-h-80 hover:scale-105 transition-transform duration-300" />
                     </div>
                     <div v-else>
                         <!-- Voice Play Button (shows as disabled placeholder during generation, active when completed) -->
                         <div v-if="msg.content && msg.message_type !== 'image'" class="flex justify-start mb-1.5">
-                            <button 
-                                @click="msg.id ? $emit('playAudio', msg) : null"
+                            <button @click="msg.id ? $emit('playAudio', msg) : null"
                                 class="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold backdrop-blur-md transition-all duration-300 shadow-sm border"
                                 :class="[
-                                    msg.playState === 'playing' 
-                                        ? 'bg-primary/20 text-primary border-primary/30' 
+                                    msg.playState === 'playing'
+                                        ? 'bg-primary/20 text-primary border-primary/30'
                                         : msg.playState === 'loading'
-                                        ? 'bg-warning/20 text-warning border-warning/30'
-                                        : !msg.id
-                                        ? 'bg-white/5 text-white/40 border-white/5 cursor-not-allowed opacity-55'
-                                        : 'bg-white/10 text-white/80 border-white/10 hover:bg-white/20'
-                                ]"
-                                :disabled="!msg.id"
-                            >
+                                            ? 'bg-warning/20 text-warning border-warning/30'
+                                            : !msg.id
+                                                ? 'bg-white/5 text-white/40 border-white/5 cursor-not-allowed opacity-55'
+                                                : 'bg-white/10 text-white/80 border-white/10 hover:bg-white/20'
+                                ]" :disabled="!msg.id">
                                 <!-- Spinner for Loading -->
-                                <span v-if="msg.playState === 'loading'" class="loading loading-spinner loading-xs w-3 h-3"></span>
-                                
+                                <span v-if="msg.playState === 'loading'"
+                                    class="loading loading-spinner loading-xs w-3 h-3"></span>
+
                                 <!-- Animated Equalizer for Playing -->
-                                <div v-else-if="msg.playState === 'playing'" class="flex items-end gap-[2px] w-3 h-2.5 mb-[1px]">
+                                <div v-else-if="msg.playState === 'playing'"
+                                    class="flex items-end gap-[2px] w-3 h-2.5 mb-[1px]">
                                     <div class="w-[2px] bg-primary rounded-full animate-eq-bar-1 h-1"></div>
                                     <div class="w-[2px] bg-primary rounded-full animate-eq-bar-2 h-2"></div>
                                     <div class="w-[2px] bg-primary rounded-full animate-eq-bar-3 h-0.5"></div>
                                 </div>
-                                
+
                                 <!-- Static Speaker for Idle / Generating -->
-                                <svg v-else xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 010 12.728M16.463 8.288a5.25 5.25 0 010 7.424M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z" />
+                                <svg v-else xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+                                    stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5">
+                                    <path stroke-linecap="round" stroke-linejoin="round"
+                                        d="M19.114 5.636a9 9 0 010 12.728M16.463 8.288a5.25 5.25 0 010 7.424M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z" />
                                 </svg>
 
                                 <span>
-                                    {{ msg.playState === 'playing' ? 'Playing' : msg.playState === 'loading' ? 'Loading' : !msg.id ? 'Generating Voice...' : 'Play Voice' }}
+                                    {{ msg.playState === 'playing' ? 'Playing' : msg.playState === 'loading' ? 'Loading'
+                                        : !msg.id ? 'Generating Voice...' : 'Play Voice' }}
                                 </span>
                             </button>
                         </div>
 
                         <!-- Text Bubble -->
-                        <div
-                            class="bg-white/15 backdrop-blur-md text-white rounded-2xl rounded-bl-sm px-4 py-2.5 text-base leading-relaxed shadow-md border border-white/10 markdown-content"
+                        <div class="bg-white/15 backdrop-blur-md text-white rounded-2xl rounded-bl-sm px-4 py-2.5 text-base leading-relaxed shadow-md border border-white/10 markdown-content"
                             v-html="renderMarkdown(msg.content)">
                         </div>
                     </div>
@@ -283,31 +297,56 @@ defineExpose({ scrollToBottom })
 
 /* 隐藏 IE, Edge 和 Firefox 的滚动条 */
 .no-scrollbar {
-    -ms-overflow-style: none; /* IE and Edge */
-    scrollbar-width: none; /* Firefox */
+    -ms-overflow-style: none;
+    /* IE and Edge */
+    scrollbar-width: none;
+    /* Firefox */
 }
 
-.markdown-content :deep(h1), .markdown-content :deep(h2), .markdown-content :deep(h3) {
+.markdown-content :deep(h1),
+.markdown-content :deep(h2),
+.markdown-content :deep(h3) {
     font-weight: bold;
     margin-top: 0.5em;
     margin-bottom: 0.25em;
 }
-.markdown-content :deep(h1) { font-size: 1.3em; }
-.markdown-content :deep(h2) { font-size: 1.2em; }
-.markdown-content :deep(h3) { font-size: 1.1em; }
-.markdown-content :deep(p) { margin-bottom: 0.5em; }
-.markdown-content :deep(p:last-child) { margin-bottom: 0; }
+
+.markdown-content :deep(h1) {
+    font-size: 1.3em;
+}
+
+.markdown-content :deep(h2) {
+    font-size: 1.2em;
+}
+
+.markdown-content :deep(h3) {
+    font-size: 1.1em;
+}
+
+.markdown-content :deep(p) {
+    margin-bottom: 0.5em;
+}
+
+.markdown-content :deep(p:last-child) {
+    margin-bottom: 0;
+}
+
 .markdown-content :deep(ul) {
     list-style-type: disc;
     margin-left: 1.25rem;
     margin-bottom: 0.5em;
 }
+
 .markdown-content :deep(ol) {
     list-style-type: decimal;
     margin-left: 1.25rem;
     margin-bottom: 0.5em;
 }
-.markdown-content :deep(li) { margin-bottom: 0.25em; }
+
+.markdown-content :deep(li) {
+    margin-bottom: 0.25em;
+}
+
 .markdown-content :deep(code) {
     background-color: rgba(255, 255, 255, 0.15);
     padding: 0.125rem 0.25rem;
@@ -315,6 +354,7 @@ defineExpose({ scrollToBottom })
     font-family: monospace;
     font-size: 0.9em;
 }
+
 .markdown-content :deep(pre) {
     background-color: rgba(0, 0, 0, 0.3);
     padding: 0.75rem;
@@ -323,19 +363,28 @@ defineExpose({ scrollToBottom })
     margin-top: 0.5em;
     margin-bottom: 0.5em;
 }
+
 .markdown-content :deep(pre code) {
     background-color: transparent;
     padding: 0;
     font-size: 0.85em;
 }
-.markdown-content :deep(strong) { font-weight: bold; }
-.markdown-content :deep(em) { font-style: italic; }
+
+.markdown-content :deep(strong) {
+    font-weight: bold;
+}
+
+.markdown-content :deep(em) {
+    font-style: italic;
+}
+
 .markdown-content :deep(blockquote) {
     border-left: 3px solid rgba(255, 255, 255, 0.3);
     padding-left: 0.75rem;
     color: rgba(255, 255, 255, 0.7);
     margin: 0.5em 0;
 }
+
 .markdown-content :deep(a) {
     color: #38bdf8;
     text-decoration: underline;
@@ -345,10 +394,12 @@ defineExpose({ scrollToBottom })
 .animate-eq-bar-1 {
     animation: eq-bounce 0.8s ease-in-out infinite alternate;
 }
+
 .animate-eq-bar-2 {
     animation: eq-bounce 0.5s ease-in-out infinite alternate;
     animation-delay: 0.15s;
 }
+
 .animate-eq-bar-3 {
     animation: eq-bounce 0.7s ease-in-out infinite alternate;
     animation-delay: 0.3s;
@@ -358,6 +409,7 @@ defineExpose({ scrollToBottom })
     0% {
         height: 3px;
     }
+
     100% {
         height: 10px;
     }

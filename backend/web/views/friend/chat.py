@@ -356,7 +356,7 @@ class FriendChatView(APIView):
                             img_meta = {
                                 'id': img_msg.id,
                                 'user_message': img_msg.user_message,
-                                'output': request.build_absolute_uri(img_msg.output) if img_msg.output.startswith('/') else img_msg.output,
+                                'output': img_msg.output,  # 相对路径，前端拼接 HTTP_URL
                                 'message_type': img_msg.message_type,
                                 'create_time': img_msg.create_time.isoformat(),
                                 'usage': {}
@@ -420,8 +420,7 @@ class FriendChatView(APIView):
                     if new_message:
                         audio_url = ""
                         if new_message.audio_file:
-                            from django.conf import settings
-                            audio_url = request.build_absolute_uri(settings.MEDIA_URL + new_message.audio_file)
+                            audio_url = f"/media/{new_message.audio_file}"
 
                         meta_data = {
                             'id': new_message.id,

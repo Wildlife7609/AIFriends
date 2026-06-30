@@ -4,6 +4,12 @@ import InputField from '@/components/character/chat_field/input_field/InputField
 import ChatHistory from '@/components/character/chat_field/chat_history/ChatHistory.vue'
 import CharacterPhotoField from '@/components/character/chat_field/character_photo_field/CharacterPhotoField.vue'
 import api from '@/js/http/api.js'
+import CONFIG_API from '@/js/config/config.js'
+
+function resolveMediaUrl(url) {
+    if (!url) return url
+    return url.startsWith('/') ? CONFIG_API.HTTP_URL + url : url
+}
 
 
 const props = defineProps(['friend'])
@@ -181,13 +187,19 @@ function handlePushBackMessage(msg) {
 }
 
 function handleAddToLastMessage(delta, meta) {
-    const last = history.value[history.value.length - 1]
-    if (!last || last.role !== 'assistant') return
+    // Find the last assistant message that is NOT an image, to avoid overwriting image content
+    const last = [...history.value].reverse().find(msg => msg.role === 'assistant' && msg.message_type !== 'image')
+    if (!last) {
+        console.warn("⚠️ [handleAddToLastMessage] No target assistant text message found in history to append to.")
+        return
+    }
+    
     if (meta) {
+        console.log("📝 [handleAddToLastMessage] Applying final meta to message:", last.id || 'placeholder', "meta:", meta)
         last.content = meta.output
         last.time = meta.create_time
         last.id = `ai-${meta.id}`
-        last.audio_url = meta.audio_url
+        last.audio_url = resolveMediaUrl(meta.audio_url)
         
         // Autoplay if enabled, but only if we weren't already playing the chunks in real-time,
         // and the user hasn't manually interrupted/interacted with other audio.
@@ -243,8 +255,9 @@ const stopAudio = () => {
 
 const handleAudioChunk = (base64Data) => {
     try {
-        const last = history.value[history.value.length - 1]
-        if (last && last.role === 'assistant') {
+        // Find the last assistant message that is NOT an image, so audio chunks go to the text message
+        const last = [...history.value].reverse().find(msg => msg.role === 'assistant' && msg.message_type !== 'image')
+        if (last) {
             if (!last.audioChunks) {
                 last.audioChunks = []
             }
@@ -262,6 +275,8 @@ const handleAudioChunk = (base64Data) => {
                     playNextStreamingChunk()
                 }
             }
+        } else {
+            console.warn("⚠️ [handleAudioChunk] No target assistant text message found to append audio chunk.")
         }
     } catch (e) {
         console.error("Error collecting audio chunk:", e)
@@ -350,7 +365,7 @@ const playMessageAudio = async (msg) => {
                 message_id: cleanId
             })
             if (res.data && res.data.result === 'success') {
-                url = res.data.audio_url
+                url = resolveMediaUrl(res.data.audio_url)
                 msg.audio_url = url // Cache it on the message object
             } else {
                 throw new Error(res.data?.msg || 'Failed to synthesize audio')
@@ -362,7 +377,7 @@ const playMessageAudio = async (msg) => {
         }
 
         // Create new Audio element and play
-        activeAudio = new Audio(url)
+        activeAudio = new Audio(resolveMediaUrl(url))
         
         activeAudio.onplaying = () => {
             if (currentPlayingMsg.value === msg) {
