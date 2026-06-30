@@ -9,6 +9,10 @@ const props = defineProps({
     friendId: {
         type: [Number, String],
         required: true
+    },
+    voiceEnabled: {
+        type: Boolean,
+        default: true
     }
 })
 
@@ -186,7 +190,7 @@ const handleSend = async () => {
                 friend_id: props.friendId,
                 message: text,
                 search_enabled: searchEnabled.value,
-                voice_enabled: true
+                voice_enabled: props.voiceEnabled
             },
             onmessage(json, isDone) {
                 if (isDone) return

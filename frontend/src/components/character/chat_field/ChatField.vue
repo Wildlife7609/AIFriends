@@ -598,6 +598,7 @@ defineExpose({ showModal })
                             v-if="friend"
                             ref="input-ref"
                             :friendId="friend.friend_id"
+                            :voiceEnabled="autoplayVoice"
                             @pushBackMessage="handlePushBackMessage"
                             @addToLastMessage="handleAddToLastMessage"
                             @emotionChange="handleEmotionChange"
