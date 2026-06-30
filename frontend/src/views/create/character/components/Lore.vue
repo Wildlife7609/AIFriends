@@ -37,11 +37,12 @@ const charCount = computed(() => modelValue.value ? modelValue.value.length : 0)
 
 // Avoid UI lockup on large texts (>= 50k chars) by showing a truncated preview
 const isLargeText = computed(() => {
-    return modelValue.value && modelValue.value.length > 50000
+    return !!(modelValue.value && modelValue.value.length > 50000)
 })
 
 const displayedText = computed({
     get() {
+        if (!modelValue.value) return ''
         if (isLargeText.value) {
             return modelValue.value.substring(0, 5000) + '\n\n... [Lore text is too long and has been truncated in the preview. The complete content will be saved and indexed on the server.]'
         }
@@ -49,7 +50,7 @@ const displayedText = computed({
     },
     set(val) {
         if (!isLargeText.value) {
-            modelValue.value = val
+            modelValue.value = val || ''
         }
     }
 })
@@ -359,7 +360,7 @@ const showTipsModal = ref(false)
             <textarea v-model="displayedText" :readonly="isLargeText"
                 class="textarea textarea-bordered w-full h-64 rounded-2xl focus:textarea-primary transition-all duration-300 font-mono text-sm leading-relaxed p-4 pr-12"
                 :class="isLargeText ? 'bg-base-200/50 text-base-content/60 cursor-not-allowed' : ''"
-                placeholder="Please drag & drop or click above to upload a .txt lore file first. Once imported, you can preview and make micro-adjustments here directly..."></textarea>
+                placeholder="Type or paste the character's background settings/wiki details here directly, or drag and drop/upload a .txt file above (upload is recommended for large texts)..."></textarea>
 
             <!-- Character count floating badge -->
             <div
@@ -412,11 +413,11 @@ const showTipsModal = ref(false)
                         class="text-xs opacity-75 leading-relaxed bg-base-200/50 p-3 rounded-2xl border border-base-300/40">
                         ℹ️ <strong>How It Works & Editing Rules</strong>:
                         <br />
-                        1. <strong>First-time Import</strong>: You must upload a .txt file via the upload zone first.
+                        1. <strong>Input Options</strong>: You can type or paste settings directly in the box below, or drag and drop/upload a <code>.txt</code> plain text file above.
                         <br />
-                        2. <strong>Micro-adjustments</strong>: Once imported, if the text is under 50,000 characters, you can edit it directly in the preview box below. For texts over 50,000 characters, it will switch to read-only mode to prevent browser lag.
+                        2. <strong>Size Limit & Lag Protection</strong>: If the text is under 50,000 characters, you can edit it directly in the box below. For texts over 50,000 characters, it will automatically switch to read-only preview mode to prevent browser lag.
                         <br />
-                        3. <strong>Vector Indexing</strong>: Clicking "Save Changes" at the bottom of the page will automatically start background vector database indexing.
+                        3. <strong>Vector Database Indexing</strong>: Clicking "Save Changes" (or "Create Character") at the bottom of the page will automatically start background vector database indexing.
                     </p>
                 </div>
                 <div class="modal-action">
