@@ -47,6 +47,48 @@ class ASRView(APIView):
             # Wrap raw PCM16 (16000Hz) in WAV format
             wav_bytes = pcm_to_wav(pcm_bytes, sample_rate=16000)
 
+            # Get friend context if friend_id is provided
+            friend_id = request.query_params.get('friend_id')
+            context_hint = ""
+            if friend_id:
+                try:
+                    from web.models.friend import Friend, Message
+                    friend = Friend.objects.select_related('character').get(id=friend_id, me__user=request.user)
+                    char_name = friend.character.name
+                    
+                    # Fetch the last message of this conversation to provide context
+                    last_msg = Message.objects.filter(friend=friend).order_by('-id').first()
+                    
+                    context_hint = (
+                        f"\n[CONTEXT CLUES]\n"
+                        f"- AI Character name is: '{char_name}' (especially pay attention to this name's spelling/characters)\n"
+                    )
+                    if last_msg:
+                        if last_msg.user_message:
+                            context_hint += f"- Previous User message: '{last_msg.user_message[:100]}'\n"
+                        if last_msg.output:
+                            context_hint += f"- Last AI reply: '{last_msg.output[:100]}'\n"
+                except Exception:
+                    pass
+
+            system_instruction = (
+                "You are a precise, verbatim Speech-to-Text (ASR) engine.\n"
+                "\n"
+                "TASK:\n"
+                "Transcribe the attached audio exactly as spoken. You MUST auto-detect the spoken language and output the transcription in that exact same language.\n"
+                "\n"
+                "RULES:\n"
+                "1. LANGUAGE MATCHING: DO NOT TRANSLATE. Output the exact language spoken. (e.g., Output Japanese characters for Japanese speech, English for English speech, and Simplified Chinese for Chinese speech).\n"
+                "2. CODE-SWITCHING: If the speaker mixes multiple languages in a single sentence (e.g., Chinese mixed with English terms), transcribe the mixed languages exactly as spoken.\n"
+                "3. PUNCTUATION: Insert standard punctuation (.,?!) based on audio pauses and intonation.\n"
+                "4. NO HALLUCINATIONS: If the audio is silent, background noise, or unintelligible, you MUST output EXACTLY this token: <EMPTY_AUDIO>\n"
+                "\n"
+                "OUTPUT CONSTRAINT:\n"
+                "Provide ONLY the final transcript or the <EMPTY_AUDIO> token. NO preambles, NO markdown formatting, NO explanations."
+            )
+            if context_hint:
+                system_instruction += context_hint
+
             # Call Gemini to transcribe
             client = genai.Client(api_key=api_key)
             response = client.models.generate_content(
@@ -58,21 +100,7 @@ class ASRView(APIView):
                         mime_type='audio/wav'
                     ),
                     types.Part.from_text(
-                        text = (
-                        "You are a precise, verbatim Speech-to-Text (ASR) engine.\n"
-                        "\n"
-                        "TASK:\n"
-                        "Transcribe the attached audio exactly as spoken. You MUST auto-detect the spoken language and output the transcription in that exact same language.\n"
-                        "\n"
-                        "RULES:\n"
-                        "1. LANGUAGE MATCHING: DO NOT TRANSLATE. Output the exact language spoken. (e.g., Output Japanese characters for Japanese speech, English for English speech, and Simplified Chinese for Chinese speech).\n"
-                        "2. CODE-SWITCHING: If the speaker mixes multiple languages in a single sentence (e.g., Chinese mixed with English terms), transcribe the mixed languages exactly as spoken.\n"
-                        "3. PUNCTUATION: Insert standard punctuation (.,?!) based on audio pauses and intonation.\n"
-                        "4. NO HALLUCINATIONS: If the audio is silent, background noise, or unintelligible, you MUST output EXACTLY this token: <EMPTY_AUDIO>\n"
-                        "\n"
-                        "OUTPUT CONSTRAINT:\n"
-                        "Provide ONLY the final transcript or the <EMPTY_AUDIO> token. NO preambles, NO markdown formatting, NO explanations."
-                        )
+                        text=system_instruction
                     )
                 ]
             )

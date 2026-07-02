@@ -123,7 +123,7 @@ const sendToBackend = async (arrayBuffer) => {
     emit('stopAudio')
 
     try {
-        const response = await api.post('/api/friend/message/asr/', arrayBuffer, {
+        const response = await api.post(`/api/friend/message/asr/?friend_id=${props.friendId}`, arrayBuffer, {
             headers: {
                 'Content-Type': 'application/octet-stream'
             }
