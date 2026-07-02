@@ -43,7 +43,7 @@ class AgentService:
         message_raw = list(
             Message.objects.filter(friend=self.friend, reply_to__isnull=True)
             .prefetch_related('replies')
-            .order_by('-id')[:6]
+            .order_by('-id')[:5]
         )
         message_raw.reverse()
         for msg in message_raw:
