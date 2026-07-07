@@ -37,8 +37,13 @@ const onCrop = (croppedBase64) => {
         })
 }
 
+const setPhotoFromBase64 = (base64) => {
+    cropModal.value?.showModal(base64)
+}
+
 defineExpose({
-    getUploadFile: () => uploadFile.value
+    getUploadFile: () => uploadFile.value,
+    setPhotoFromBase64
 })
 </script>
 

@@ -56,6 +56,18 @@ const modalStyle = computed(() => {
 })
 
 function handlePushBackMessage(msg) {
+    // Prevent duplicate messages (only check the last 5 messages since duplicates only occur on the latest response)
+    const isDuplicate = history.value.slice(-5).some(m => {
+        if (msg.id && m.id === msg.id) return true
+        if (msg.message_type === 'image' && m.message_type === 'image' && m.content === msg.content) return true
+        return false
+    })
+    
+    if (isDuplicate) {
+        console.log("📸 [handlePushBackMessage] Suppressed duplicate image/message:", msg)
+        return
+    }
+
     history.value.push(msg)
     chatHistoryRef.value?.scrollToBottom()
 }

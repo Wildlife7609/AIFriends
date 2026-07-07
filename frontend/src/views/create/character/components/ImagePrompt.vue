@@ -1,13 +1,39 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import api from '@/js/http/api.js'
 
 const modelValue = defineModel()
+const emit = defineEmits(['useAsAvatar', 'useAsBackground'])
+
+const props = defineProps({
+    initialPreviewUrl: {
+        type: String,
+        default: null
+    }
+})
 
 const isPreviewing = ref(false)
-const previewImageUrl = ref(null)
+const previewImageUrl = ref(props.initialPreviewUrl)
 const previewError = ref('')
 const isModalOpen = ref(false)
+
+watch(() => props.initialPreviewUrl, (newVal) => {
+    if (newVal) {
+        previewImageUrl.value = newVal
+    }
+})
+
+const downloadImage = () => {
+    if (!previewImageUrl.value) return
+    const link = document.createElement('a')
+    link.href = previewImageUrl.value
+    link.download = 'character_preview.png'
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+}
+
+const previewFile = ref(null)
 
 const handlePreview = async () => {
     if (!modelValue.value || !modelValue.value.trim()) {
@@ -19,6 +45,7 @@ const handlePreview = async () => {
         isPreviewing.value = true
         previewError.value = ''
         previewImageUrl.value = null
+        previewFile.value = null
 
         const res = await api.post('/api/create/character/preview_image/', {
             image_prompt: modelValue.value.trim()
@@ -27,6 +54,12 @@ const handlePreview = async () => {
         const data = res.data
         if (data.result === true && data.image_base64) {
             previewImageUrl.value = data.image_base64
+            // Convert to a File object
+            fetch(data.image_base64)
+                .then(res => res.blob())
+                .then(blob => {
+                    previewFile.value = new File([blob], 'preview_portrait.png', { type: 'image/png' })
+                })
         } else {
             previewError.value = data.msg || 'Failed to generate preview image.'
         }
@@ -36,6 +69,10 @@ const handlePreview = async () => {
         isPreviewing.value = false
     }
 }
+
+defineExpose({
+    getPreviewFile: () => previewFile.value
+})
 </script>
 
 <template>
@@ -110,9 +147,30 @@ const handlePreview = async () => {
 
     <!-- Zoom Lightbox Modal (DaisyUI structure) -->
     <dialog id="zoom_preview_modal" class="modal" :class="{ 'modal-open': isModalOpen }">
-        <div class="modal-box p-0 max-w-xl bg-transparent shadow-none relative flex justify-center border-none">
+        <div class="modal-box p-0 max-w-xl bg-base-100 rounded-3xl overflow-hidden relative flex flex-col items-center border border-base-200 shadow-2xl">
             <button @click="isModalOpen = false" class="btn btn-sm btn-circle absolute right-4 top-4 text-white bg-black/40 border-none hover:bg-black/60 hover:scale-105 active:scale-95 z-20">✕</button>
-            <img :src="previewImageUrl" class="rounded-3xl max-w-full max-h-[80vh] object-contain shadow-2xl border border-white/10" alt="Character Portrait Full View" />
+            <img :src="previewImageUrl" class="max-w-full max-h-[70vh] object-contain" alt="Character Portrait Full View" />
+            
+            <div class="w-full p-4 bg-base-100 border-t border-base-200 flex flex-wrap gap-2 justify-center items-center">
+                <button type="button" @click="downloadImage" class="btn btn-outline btn-primary btn-sm rounded-xl px-4 gap-1.5">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                    </svg>
+                    下载图片
+                </button>
+                <button type="button" @click="emit('useAsAvatar', previewImageUrl); isModalOpen = false" class="btn btn-primary btn-sm rounded-xl px-4 gap-1.5">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd" />
+                    </svg>
+                    设为头像
+                </button>
+                <button type="button" @click="emit('useAsBackground', previewImageUrl); isModalOpen = false" class="btn btn-secondary btn-sm rounded-xl px-4 gap-1.5">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M4 3a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V5a2 2 0 00-2-2H4zm12 12H4l4-8 3 6 2-4 3 6z" clip-rule="evenodd" />
+                    </svg>
+                    设为背景
+                </button>
+            </div>
         </div>
         <form method="dialog" class="modal-backdrop bg-black/75 backdrop-blur-xs">
             <button @click="isModalOpen = false">close</button>

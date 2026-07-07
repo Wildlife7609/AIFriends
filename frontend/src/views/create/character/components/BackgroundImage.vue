@@ -37,9 +37,14 @@ const getUploadFile = () => {
     return selectedFile.value
 }
 
+const setBackgroundFromBase64 = (base64) => {
+    cropModal.value?.showModal(base64)
+}
+
 defineExpose({
     getUploadFile,
-    previewUrl
+    previewUrl,
+    setBackgroundFromBase64
 })
 </script>
 

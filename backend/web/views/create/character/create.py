@@ -33,6 +33,7 @@ class CharacterCreateView(APIView):
             # File inputs
             photo = request.FILES.get('photo', None)
             background_image = request.FILES.get('background_image', None)
+            preview_image = request.FILES.get('preview_image', None)
 
             if not name:
                 return Response({
@@ -82,6 +83,7 @@ class CharacterCreateView(APIView):
                 prompt=prompt,
                 lore_text=lore_text,
                 image_prompt=image_prompt,
+                preview_image=preview_image,
             )
 
             # Trigger vector indexing asynchronously

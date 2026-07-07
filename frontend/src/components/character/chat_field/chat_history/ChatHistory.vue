@@ -1,5 +1,5 @@
 <script setup>
-import { ref, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { ref, nextTick, onMounted, onBeforeUnmount, watch } from 'vue'
 import { marked } from 'marked'
 import api from '@/js/http/api.js'
 import CONFIG_API from '@/js/config/config.js'
@@ -29,6 +29,44 @@ const emit = defineEmits(['pushFrontMessage', 'playAudio'])
 const containerRef = ref(null)
 const sentinelRef = ref(null)
 const activeZoomUrl = ref(null)
+const renderedZoomUrl = ref(null)
+
+watch(activeZoomUrl, (newVal) => {
+    if (newVal) {
+        renderedZoomUrl.value = newVal
+    } else {
+        // Wait for the modal fade-out transition to complete (300ms) before clearing the image source
+        setTimeout(() => {
+            if (!activeZoomUrl.value) {
+                renderedZoomUrl.value = null
+            }
+        }, 300)
+    }
+})
+
+const downloadChatImage = async () => {
+    if (!activeZoomUrl.value) return
+    try {
+        const response = await fetch(activeZoomUrl.value)
+        const blob = await response.blob()
+        const url = window.URL.createObjectURL(blob)
+        const link = document.createElement('a')
+        link.href = url
+        link.download = `chat_image_${Date.now()}.png`
+        document.body.appendChild(link)
+        link.click()
+        document.body.removeChild(link)
+        window.URL.revokeObjectURL(url)
+    } catch (err) {
+        const link = document.createElement('a')
+        link.href = activeZoomUrl.value
+        link.target = '_blank'
+        link.download = `chat_image_${Date.now()}.png`
+        document.body.appendChild(link)
+        link.click()
+        document.body.removeChild(link)
+    }
+}
 
 
 let isLoading = false
@@ -294,12 +332,21 @@ defineExpose({ scrollToBottom })
     <!-- Image Zoom Lightbox Modal (Teleported to Body for Viewport-wide Overlays) -->
     <Teleport to="body">
         <dialog id="chat_image_zoom_modal" class="modal z-[100000]" :class="{ 'modal-open': activeZoomUrl }">
-            <div class="modal-box p-0 max-w-2xl bg-transparent shadow-none relative flex justify-center border-none">
+            <div class="modal-box p-0 max-w-2xl bg-base-100 rounded-3xl overflow-hidden relative flex flex-col items-center border border-base-200/50 shadow-2xl">
                 <button @click="activeZoomUrl = null"
                     class="btn btn-sm btn-circle absolute right-4 top-4 text-white bg-black/40 border-none hover:bg-black/60 hover:scale-105 active:scale-95 z-20">✕</button>
-                <img :src="activeZoomUrl"
-                    class="rounded-3xl max-w-full max-h-[85vh] object-contain shadow-2xl border border-white/10"
+                <img v-if="renderedZoomUrl" :src="renderedZoomUrl"
+                    class="max-w-full max-h-[75vh] object-contain"
                     alt="Enlarged Chat Image" />
+                
+                <div class="w-full p-4 bg-base-100 border-t border-base-200/30 flex justify-center items-center">
+                    <button type="button" @click="downloadChatImage" class="btn btn-primary btn-sm rounded-xl px-5 gap-1.5 shadow-md shadow-primary/20 hover:scale-[1.02] active:scale-95 transition-transform duration-200">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4.5 w-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                        </svg>
+                        下载图片 (Download)
+                    </button>
+                </div>
             </div>
             <form method="dialog" class="modal-backdrop bg-black/75 backdrop-blur-xs">
                 <button @click="activeZoomUrl = null">close</button>

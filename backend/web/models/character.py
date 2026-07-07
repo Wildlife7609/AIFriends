@@ -45,6 +45,12 @@ class Character(models.Model):
         return f"{self.author.user.username} - {self.name} - {localtime(self.create_time).strftime('%Y-%m-%d %H:%M:%S')}"
 
 
+def preview_image_upload_path(instance, filename):
+    ext = filename.split('.')[-1]
+    filename = f'{uuid.uuid4().hex[:10]}.{ext}'
+    return f'character/preview_image/{instance.character.author.user_id}_{filename}'
+
+
 class CharacterDetail(models.Model):
     """
     One-to-One extension of Character that stores large text fields.
@@ -55,6 +61,7 @@ class CharacterDetail(models.Model):
     prompt = models.TextField(max_length=100000, blank=True, default='')
     lore_text = models.TextField(blank=True, default='')
     image_prompt = models.TextField(blank=True, default='')
+    preview_image = models.ImageField(upload_to=preview_image_upload_path, blank=True, null=True)
 
     def __str__(self):
         return f"Detail for {self.character.name}"

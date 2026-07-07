@@ -37,6 +37,7 @@ onBeforeUnmount(() => {
 // Refs to grab data from child components (File uploads only)
 const photoRef = useTemplateRef('photoRef')
 const bgRef = useTemplateRef('bgRef')
+const imagePromptRef = useTemplateRef('imagePromptRef')
 
 // Data-driven state for textual fields
 const character = ref({})
@@ -161,6 +162,7 @@ const submitCharacter = async () => {
 
         const photoFile = photoRef.value?.getUploadFile()
         const bgFile = bgRef.value?.getUploadFile()
+        const previewFile = imagePromptRef.value?.getPreviewFile()
 
         // Validation
         if (!name) {
@@ -184,6 +186,7 @@ const submitCharacter = async () => {
         // Only append files if they selected new ones
         if (photoFile) formData.append('photo', photoFile)
         if (bgFile) formData.append('background_image', bgFile)
+        if (previewFile) formData.append('preview_image', previewFile)
 
         if (prompt) formData.append('prompt', prompt)
         if (image_prompt) formData.append('image_prompt', image_prompt)
@@ -309,7 +312,13 @@ const submitCharacter = async () => {
                             <div
                                 class="bg-base-200/40 rounded-2xl p-6 flex flex-col gap-5 border border-base-200 shadow-sm flex-1">
                                 <Prompt v-model="character.prompt"></Prompt>
-                                <ImagePrompt v-model="character.image_prompt"></ImagePrompt>
+                                <ImagePrompt 
+                                    ref="imagePromptRef"
+                                    v-model="character.image_prompt"
+                                    :initialPreviewUrl="character.preview_image"
+                                    @use-as-avatar="(url) => photoRef?.setPhotoFromBase64(url)"
+                                    @use-as-background="(url) => bgRef?.setBackgroundFromBase64(url)"
+                                ></ImagePrompt>
                                 <Greeting v-model="character.greeting"></Greeting>
                                 <div class="flex flex-col sm:flex-row gap-5">
                                     <Tags v-model="character.tags" class="flex-1"></Tags>

@@ -87,6 +87,10 @@ class CharacterUpdateView(APIView):
             if 'background_image' in request.FILES:
                 character.background_image = request.FILES.get('background_image')
 
+            if 'preview_image' in request.FILES:
+                detail.preview_image = request.FILES.get('preview_image')
+                detail.save(update_fields=['preview_image'])
+
             # 7. Update timestamp and save Character
             character.update_time = now()
             character.save()
