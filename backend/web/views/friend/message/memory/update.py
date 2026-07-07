@@ -1,9 +1,12 @@
 import os
+import logging
 from pydantic import BaseModel, Field
 from typing import Optional
 from google import genai
 from google.genai import types
 from web.models.friend import Message
+
+logger = logging.getLogger('chat')
 
 class MemoryUpdateSchema(BaseModel):
     user_facts: list[str] = Field(default_factory=list, description="Updated list of key facts about the user.")
@@ -58,8 +61,8 @@ def update_memory(friend):
             friend.memory = new_facts_text
             friend.save()
     except Exception as e:
-        # Global Exception protection: print logs and safely exit without database edits
-        print(f"Error updating memory or tts config: {e}")
+        # Global Exception protection: log errors and safely exit without database edits
+        logger.error(f"Error updating memory or tts config: {e}", exc_info=True)
 
 def add_friend_memory(friend_id: int, fact: str) -> bool:
     try:
@@ -73,6 +76,6 @@ def add_friend_memory(friend_id: int, fact: str) -> bool:
         friend.save()
         return True
     except Exception as e:
-        print(f"Error adding friend memory: {e}")
+        logger.error(f"Error adding friend memory: {e}", exc_info=True)
         return False
 

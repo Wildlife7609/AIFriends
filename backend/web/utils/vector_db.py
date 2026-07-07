@@ -6,6 +6,9 @@ import lancedb
 import pyarrow as pa
 from django.conf import settings
 from google import genai
+import logging
+
+logger = logging.getLogger('chat')
 
 class LoreVectorService:
     def __init__(self, table_name="character_lore", dimension=768, chunk_size=400):
@@ -103,9 +106,9 @@ class LoreVectorService:
         try:
             table = self._get_or_create_table()
             table.delete(f"character_id = {character_id}")
-            print(f"Cleaned up LanceDB lore index for character {character_id}")
+            logger.info(f"Cleaned up LanceDB lore index for character {character_id}")
         except Exception as e:
-            print(f"Failed to delete character lore index for {character_id}: {e}")
+            logger.error(f"Failed to delete character lore index for {character_id}: {e}", exc_info=True)
 
     def query_character_lore(self, character_id, query_text, top_k=3) -> list[str]:
         """Convert query_text to vector and find top-k closest matches in DB."""
@@ -128,7 +131,7 @@ class LoreVectorService:
             )
             return [r["text"] for r in results]
         except Exception as e:
-            print(f"Error querying LanceDB for character {character_id}: {e}")
+            logger.error(f"Error querying LanceDB for character {character_id}: {e}", exc_info=True)
             return []
 
     def _bg_index_character_lore(self, character_id, raw_text):
@@ -142,7 +145,7 @@ class LoreVectorService:
             detail, _ = CharacterDetail.objects.get_or_create(character=character)
 
             if detail.lore_text != raw_text:
-                print(f"Character {character_id} lore text was modified/cleared in DB before indexing started. Aborting.")
+                logger.warning(f"Character {character_id} lore text was modified/cleared in DB before indexing started. Aborting.")
                 return
 
             character.lore_status = 'indexing'
@@ -175,11 +178,11 @@ class LoreVectorService:
                     db_char = Character.objects.get(id=character_id)
                     db_detail = CharacterDetail.objects.get(character_id=character_id)
                 except (Character.DoesNotExist, CharacterDetail.DoesNotExist):
-                    print(f"Character {character_id} was deleted during indexing. Aborting background thread.")
+                    logger.warning(f"Character {character_id} was deleted during indexing. Aborting background thread.")
                     return
 
                 if db_detail.lore_text != raw_text:
-                    print(f"Character {character_id} lore text was modified/cleared in DB during indexing. Aborting background thread.")
+                    logger.warning(f"Character {character_id} lore text was modified/cleared in DB during indexing. Aborting background thread.")
                     return
 
                 batch_chunks = chunks[i:i+batch_size]
@@ -196,11 +199,11 @@ class LoreVectorService:
                 db_char = Character.objects.get(id=character_id)
                 db_detail = CharacterDetail.objects.get(character_id=character_id)
             except (Character.DoesNotExist, CharacterDetail.DoesNotExist):
-                print(f"Character {character_id} was deleted during indexing. Aborting.")
+                logger.warning(f"Character {character_id} was deleted during indexing. Aborting.")
                 return
 
             if db_detail.lore_text != raw_text:
-                print(f"Character {character_id} lore text was modified/cleared in DB before final commit. Aborting.")
+                logger.warning(f"Character {character_id} lore text was modified/cleared in DB before final commit. Aborting.")
                 return
                 
             table.add(data_to_insert)
@@ -211,7 +214,7 @@ class LoreVectorService:
             
         except Exception as e:
             error_details = traceback.format_exc()
-            print(f"Error in bg_index_character_lore for character {character_id}:\n{error_details}")
+            logger.error(f"Error in bg_index_character_lore for character {character_id}:\n{error_details}")
             try:
                 character = Character.objects.get(id=character_id)
                 db_detail = CharacterDetail.objects.filter(character_id=character_id).first()
@@ -220,7 +223,7 @@ class LoreVectorService:
                     character.lore_error = f"{type(e).__name__}: {str(e)}"
                     character.save()
             except Exception as db_err:
-                print(f"Failed to update Character error status: {db_err}")
+                logger.error(f"Failed to update Character error status: {db_err}", exc_info=True)
         finally:
             close_old_connections()
 
@@ -239,7 +242,7 @@ class LoreVectorService:
             )
             t.start()
         except Exception as e:
-            print(f"Failed to trigger index_character_lore: {e}")
+            logger.error(f"Failed to trigger index_character_lore: {e}", exc_info=True)
 
 # Instantiate default singleton service for backward compatibility
 _default_service = LoreVectorService()

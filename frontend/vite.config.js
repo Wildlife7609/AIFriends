@@ -22,4 +22,8 @@ export default defineConfig({
     outDir: path.resolve(__dirname, '../backend/static/frontend'), // 打包到 Django static
     emptyOutDir: true,
   },
+  esbuild: {
+    // 👈 仅在生产打包 build 时，剔除所有的 console.log 和 debugger
+    drop: process.env.NODE_ENV === 'production' ? ['console', 'debugger'] : []
+  }
 })
