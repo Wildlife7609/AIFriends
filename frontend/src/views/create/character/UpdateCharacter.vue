@@ -15,6 +15,8 @@ import TtsPreset from './components/TtsPreset.vue'
 import IsPublic from './components/IsPublic.vue'
 import Lore from './components/Lore.vue'
 import Gender from './components/Gender.vue'
+import ImagePrompt from './components/ImagePrompt.vue'
+
 
 const router = useRouter()
 const route = useRoute()
@@ -155,7 +157,7 @@ const submitCharacter = async () => {
     try {
         isSubmitting.value = true
 
-        const { name, profile, prompt, greeting, tags, voice_id: voiceId, model_provider: modelProvider, is_public: isPublic, lore_text: loreText, gender, tts_preset: ttsPreset } = character.value
+        const { name, profile, prompt, image_prompt, greeting, tags, voice_id: voiceId, model_provider: modelProvider, is_public: isPublic, lore_text: loreText, gender, tts_preset: ttsPreset } = character.value
 
         const photoFile = photoRef.value?.getUploadFile()
         const bgFile = bgRef.value?.getUploadFile()
@@ -184,6 +186,7 @@ const submitCharacter = async () => {
         if (bgFile) formData.append('background_image', bgFile)
 
         if (prompt) formData.append('prompt', prompt)
+        if (image_prompt) formData.append('image_prompt', image_prompt)
         if (greeting) formData.append('greeting', greeting)
         if (loreText !== undefined) formData.append('lore_text', loreText)
         if (tags) formData.append('tags', tags)
@@ -306,6 +309,7 @@ const submitCharacter = async () => {
                             <div
                                 class="bg-base-200/40 rounded-2xl p-6 flex flex-col gap-5 border border-base-200 shadow-sm flex-1">
                                 <Prompt v-model="character.prompt"></Prompt>
+                                <ImagePrompt v-model="character.image_prompt"></ImagePrompt>
                                 <Greeting v-model="character.greeting"></Greeting>
                                 <div class="flex flex-col sm:flex-row gap-5">
                                     <Tags v-model="character.tags" class="flex-1"></Tags>

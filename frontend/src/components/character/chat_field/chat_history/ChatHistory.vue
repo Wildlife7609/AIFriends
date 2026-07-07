@@ -28,6 +28,8 @@ const emit = defineEmits(['pushFrontMessage', 'playAudio'])
 
 const containerRef = ref(null)
 const sentinelRef = ref(null)
+const activeZoomUrl = ref(null)
+
 
 let isLoading = false
 let hasMessages = true
@@ -233,7 +235,8 @@ defineExpose({ scrollToBottom })
                     </div>
                     <!-- Content when streaming or complete -->
                     <div v-else-if="msg.message_type === 'image'"
-                        class="overflow-hidden rounded-2xl rounded-bl-sm shadow-md border border-white/10 max-w-xs sm:max-w-sm">
+                        class="overflow-hidden rounded-2xl rounded-bl-sm shadow-md border border-white/10 max-w-xs sm:max-w-sm cursor-zoom-in"
+                        @click="activeZoomUrl = msg.content">
                         <img :src="msg.content" alt="Selfie"
                             class="object-cover w-full h-auto max-h-80 hover:scale-105 transition-transform duration-300" />
                     </div>
@@ -287,6 +290,22 @@ defineExpose({ scrollToBottom })
             </div>
         </template>
     </div>
+
+    <!-- Image Zoom Lightbox Modal (Teleported to Body for Viewport-wide Overlays) -->
+    <Teleport to="body">
+        <dialog id="chat_image_zoom_modal" class="modal z-[100000]" :class="{ 'modal-open': activeZoomUrl }">
+            <div class="modal-box p-0 max-w-2xl bg-transparent shadow-none relative flex justify-center border-none">
+                <button @click="activeZoomUrl = null"
+                    class="btn btn-sm btn-circle absolute right-4 top-4 text-white bg-black/40 border-none hover:bg-black/60 hover:scale-105 active:scale-95 z-20">✕</button>
+                <img :src="activeZoomUrl"
+                    class="rounded-3xl max-w-full max-h-[85vh] object-contain shadow-2xl border border-white/10"
+                    alt="Enlarged Chat Image" />
+            </div>
+            <form method="dialog" class="modal-backdrop bg-black/75 backdrop-blur-xs">
+                <button @click="activeZoomUrl = null">close</button>
+            </form>
+        </dialog>
+    </Teleport>
 </template>
 
 <style scoped>

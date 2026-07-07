@@ -53,6 +53,7 @@ class CharacterGetSingleView(APIView):
                 'voice_id': character.voice_id,
                 'gender': character.gender,
                 'lore_text': detail.lore_text if detail else '',
+                'image_prompt': detail.image_prompt if detail else '',
                 'lore_status': character.lore_status,
                 'lore_error': character.lore_error,
                 'tts_preset': character.tts_preset or {},

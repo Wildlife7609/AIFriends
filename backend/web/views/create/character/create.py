@@ -27,6 +27,8 @@ class CharacterCreateView(APIView):
             gender = request.data.get('gender', 'female').strip()[:10]
             model_provider = request.data.get('model_provider', 'gemini').strip()[:50]
             lore_text = request.data.get('lore_text', '').strip()
+            image_prompt = request.data.get('image_prompt', '').strip()
+
 
             # File inputs
             photo = request.FILES.get('photo', None)
@@ -79,6 +81,7 @@ class CharacterCreateView(APIView):
                 character=character,
                 prompt=prompt,
                 lore_text=lore_text,
+                image_prompt=image_prompt,
             )
 
             # Trigger vector indexing asynchronously

@@ -115,9 +115,9 @@ class AgentService:
             
             Guidelines for the `scene_description` parameter:
             1. Must be written in detailed English.
-            2. MUST describe the character's physical appearance in detail to maintain visual consistency (e.g., gender, hair style/color, eye color, clothing style, facial features).
-            3. MUST specify the consistent art style matching the character's nature (e.g., 'highly detailed anime illustration style' for anime characters, or 'photorealistic camera photo, natural lighting' for realistic characters).
-            4. Describe the specific scene, pose, actions, and background requested.
+            2. Do NOT describe the character's core facial/hair features or stable art style, as those are already pre-configured by the system.
+            3. Focus entirely on describing the dynamic aspects of the scene: the character's pose, current actions, facial expression/emotion, specific clothing variant for the scene, and detailed background environment.
+            4. Example: 'sitting cross-legged on a sandy beach, holding a seashell, smiling joyfully at the camera, ocean waves in the background, golden hour lighting'.
             """
             logger.info("📸 [照片生成 ASYNC] 角色 '%s' 开始后台生图, 场景: '%s'", self.character.name, scene_description)
 
@@ -132,8 +132,14 @@ class AgentService:
                         return
 
                     client = genai.Client(api_key=api_key)
-                    # Use the LLM's detailed description as the master prompt to preserve the intended art style and appearance.
-                    detailed_prompt = f"{scene_desc}, high quality, detailed."
+                    # Load the character's pre-configured stable image prompt
+                    character_detail = getattr(self.character, 'detail', None)
+                    stable_visual_prompt = character_detail.image_prompt.strip() if character_detail else ""
+
+                    if stable_visual_prompt:
+                        detailed_prompt = f"{stable_visual_prompt}, {scene_desc}."
+                    else:
+                        detailed_prompt = f"{scene_desc}, high quality, detailed."
 
                     response = client.models.generate_content(
                         model='gemini-3.1-flash-image-preview',
@@ -141,7 +147,7 @@ class AgentService:
                         config=google_types.GenerateContentConfig(
                             response_modalities=["IMAGE"],
                             image_config=google_types.ImageConfig(
-                                aspect_ratio="1:1"
+                                aspect_ratio="3:4"
                             )
                         )
                     )
@@ -181,6 +187,7 @@ class AgentService:
                             from web.services.chat_history_service import ChatHistoryService
                             img_msg = ChatHistoryService.save_image_message(
                                 friend=self.friend,
+                                # pyrefly: ignore [bad-argument-type]
                                 parent_message=parent_msg,
                                 img_url=db_image_url,
                                 dumped_input=getattr(self, 'dumped_input', '')

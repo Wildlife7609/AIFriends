@@ -54,6 +54,7 @@ class CharacterDetail(models.Model):
     character = models.OneToOneField(Character, on_delete=models.CASCADE, related_name='detail')
     prompt = models.TextField(max_length=100000, blank=True, default='')
     lore_text = models.TextField(blank=True, default='')
+    image_prompt = models.TextField(blank=True, default='')
 
     def __str__(self):
         return f"Detail for {self.character.name}"

@@ -67,6 +67,10 @@ class CharacterUpdateView(APIView):
                 detail.prompt = request.data.get('prompt', '').strip()
                 detail.save(update_fields=['prompt'])
 
+            if 'image_prompt' in request.data:
+                detail.image_prompt = request.data.get('image_prompt', '').strip()
+                detail.save(update_fields=['image_prompt'])
+
             lore_changed = False
             if 'lore_text' in request.data:
                 new_lore = request.data.get('lore_text', '').strip()

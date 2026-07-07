@@ -12,6 +12,8 @@ from web.views.create.character.update import CharacterUpdateView
 from web.views.create.character.get_single import CharacterGetSingleView
 from web.views.create.character.get_list import CharacterGetListView
 from web.views.create.character.remove import CharacterRemoveView
+from web.views.create.character.preview_image import CharacterPreviewImageView
+
 from web.views.homepage.index import HomepageIndexView
 from web.views.friend.get_list import FriendGetListView
 from web.views.friend.get_or_create import FriendGetOrCreateView
@@ -47,6 +49,8 @@ urlpatterns = [
     path('api/create/character/get_single/', CharacterGetSingleView.as_view(), name='character_get_single'),
     path('api/create/character/get_list/', CharacterGetListView.as_view(), name='character_get_list'),
     path('api/create/character/remove/', CharacterRemoveView.as_view(), name='character_remove'),
+    path('api/create/character/preview_image/', CharacterPreviewImageView.as_view(), name='character_preview_image'),
+
     
     path('', index, name='index'),
     re_path(r'^(?!media/|static/|assets/).*$', index)
