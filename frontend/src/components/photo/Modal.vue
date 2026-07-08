@@ -9,6 +9,7 @@ const props = defineProps({
     viewportHeight: { type: Number, default: 250 },
     boundaryWidth: { type: Number, default: 300 },
     boundaryHeight: { type: Number, default: 300 },
+    outputSize: { type: String, default: 'original' },
 })
 
 const emit = defineEmits(['crop'])
@@ -44,7 +45,33 @@ const closeModal = () => {
 const handleCrop = () => {
     if (croppieInstance) {
         const isCircle = props.viewportType === 'circle'
-        croppieInstance.result({ type: 'base64', size: 'viewport', format: 'png', circle: isCircle }).then((result) => {
+        
+        let outputSize = props.outputSize
+        const vWidth = Number(props.viewportWidth)
+        const vHeight = Number(props.viewportHeight)
+        
+        console.log("[Modal.vue] vWidth:", vWidth, "vHeight:", vHeight, "props.outputSize:", props.outputSize)
+        
+        if (outputSize === 'original') {
+            // Scale up viewport dimensions to guarantee high resolution
+            // Background (180x320) -> 6x = 1080x1920 (Standard HD vertical resolution)
+            // Avatar (250x250) -> 4x = 1000x1000 (Sharp avatar resolution)
+            const scaleFactor = vWidth === 180 ? 6 : 4
+            outputSize = {
+                width: vWidth * scaleFactor,
+                height: vHeight * scaleFactor
+            }
+        }
+        
+        console.log("[Modal.vue] Requesting crop with size:", outputSize)
+
+        croppieInstance.result({ type: 'base64', size: outputSize, format: 'png', circle: isCircle }).then((result) => {
+            const testImg = new Image()
+            testImg.onload = () => {
+                console.log("[Modal.vue] Result Base64 dimensions:", testImg.width, "x", testImg.height)
+            }
+            testImg.src = result
+            
             emit('crop', result)
             closeModal()
         })

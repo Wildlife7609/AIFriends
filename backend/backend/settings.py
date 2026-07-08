@@ -94,6 +94,7 @@ DATABASES = {
         'PASSWORD': os.getenv('DB_PASSWORD'),
         'HOST': os.getenv('DB_HOST'),
         'PORT': os.getenv('DB_PORT'),
+        'CONN_MAX_AGE': None, # None 表示永久连接，不限制生存时间，生产环境这里再修改成600
     }
 }
 
