@@ -7,23 +7,27 @@ import path from 'path'
 import tailwindcss from '@tailwindcss/vite'
 
 // https://vite.dev/config/
-export default defineConfig({
-  plugins: [
-    vue(),
-    vueDevTools(),
-    tailwindcss(),
-  ],
-  resolve: {
-    alias: {
-      '@': fileURLToPath(new URL('./src', import.meta.url))
+export default defineConfig(({ command }) => {
+  return {
+    // 👈 如果是 build (打包)，使用 Django 的静态资源路径；如果是 dev 开发，使用 '/'
+    base: command === 'build' ? '/static/frontend/' : '/',
+
+    plugins: [
+      vue(),
+      vueDevTools(),
+      tailwindcss(),
+    ],
+    resolve: {
+      alias: {
+        '@': fileURLToPath(new URL('./src', import.meta.url))
+      },
     },
-  },
-  build: {
-    outDir: path.resolve(__dirname, '../backend/static/frontend'), // 打包到 Django static
-    emptyOutDir: true,
-  },
-  esbuild: {
-    // 👈 仅在生产打包 build 时，剔除所有的 console.log 和 debugger
-    drop: process.env.NODE_ENV === 'production' ? ['console', 'debugger'] : []
+    build: {
+      outDir: path.resolve(__dirname, '../backend/static/frontend'), // 打包到 Django static
+      emptyOutDir: true,
+    },
+    esbuild: {
+      drop: process.env.NODE_ENV === 'production' ? ['console', 'debugger'] : []
+    }
   }
 })
