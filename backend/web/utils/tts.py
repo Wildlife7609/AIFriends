@@ -58,7 +58,9 @@ class StreamingTTSFilter:
 
     def filter_chunk(self, text: str) -> str:
         filtered_chars = []
-        valid_tags = {'sighs', 'laughs', 'whispers', 'screams', 'cries', 'groans'}
+        valid_tags = {'sighs', 'laughs', 'whispers', 'screams', 'cries', 'groans', 'amazed', 
+        'crying', 'curious', 'excited', 'gasp', 'giggles', 'mischievously', 'panicked', 
+        'sarcastic', 'serious', 'shouting', 'tired', 'trembling'}
         
         for ch in text:
             # Heuristic auto-resets: if we've consumed >120 chars inside an unclosed tag block,
