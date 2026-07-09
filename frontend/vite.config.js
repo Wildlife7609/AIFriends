@@ -27,7 +27,7 @@ export default defineConfig(({ command }) => {
       emptyOutDir: true,
     },
     esbuild: {
-      drop: process.env.NODE_ENV === 'production' ? ['console', 'debugger'] : []
+      drop: command === 'build' ? ['console', 'debugger'] : []
     }
   }
 })

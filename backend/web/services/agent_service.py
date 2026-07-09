@@ -49,7 +49,6 @@ class AgentService:
         for msg in message_raw:
             initial_messages.append(HumanMessage(content=msg.user_message))
             ai_content = msg.output
-            # pyrefly: ignore [missing-attribute]
             has_image_reply = any(r.message_type == 'image' for r in msg.replies.all())
             if has_image_reply:
                 ai_content += "\n[Sent a photo]"
@@ -196,6 +195,7 @@ class AgentService:
                                 'url': db_image_url,
                                 'img_msg': img_msg
                             })
+                            # pyrefly: ignore [missing-attribute]
                             logger.info("✅ [照片生成 ASYNC DB] 已成功保存到数据库, ID: %s, URL: %s", img_msg.id, db_image_url)
                         except Exception as db_ex:
                             logger.error("❌ [照片生成 ASYNC DB] 保存到数据库失败: %s", db_ex, exc_info=True)

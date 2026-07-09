@@ -3,7 +3,6 @@ import { ref, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import streamApi from '@/js/http/streamApi.js'
 import api from '@/js/http/api.js'
 import CONFIG_API from '@/js/config/config.js'
-import { MicVAD } from '@ricky0123/vad-web'
 
 const props = defineProps({
     friendId: {
@@ -28,13 +27,16 @@ const emit = defineEmits([
 const inputText = ref('')
 const inputRef = ref(null)
 
-// Audio / VAD states
+// Audio / Recording states
 const inputMode = ref('text') // 'text' or 'voice'
 const isSpeaking = ref(false)
-let vadInstance = null
 let currentAbortController = null
 
-
+// Web Audio API states for manual PCM recording
+let audioContext = null
+let mediaStream = null
+let scriptProcessor = null
+let audioChunks = []
 
 function focus() {
     nextTick(() => inputRef.value?.focus())
@@ -43,7 +45,7 @@ function focus() {
 function close() {
     inputText.value = ''
     inputMode.value = 'text'
-    stopRecording()
+    stopRecordingManual()
     if (currentAbortController) {
         currentAbortController.abort()
         currentAbortController = null
@@ -61,61 +63,95 @@ const float32ToInt16 = (float32Array) => {
     return buffer.buffer
 }
 
-const startRecording = async () => {
-    const baseUrl = window.location.port === '5173'
-        ? window.location.origin + "/vad/"
-        : window.location.origin + "/static/frontend/vad/"
+const startRecordingManual = async () => {
+    if (isSpeaking.value) return
+    
+    // Interrupt AI voice
+    emit('stopAudio')
+    if (currentAbortController) {
+        handleStop()
+    }
+
     try {
-        vadInstance = await MicVAD.new({
-            baseAssetPath: baseUrl,
-            onSpeechStart: () => {
-                isSpeaking.value = true
-                if (currentAbortController) {
-                    console.log("🤫 [Barge-in] User started speaking, interrupting AI...")
-                    handleStop()
-                }
-            },
-            onSpeechEnd: (audio) => {
-                isSpeaking.value = false
-                if (inputMode.value !== 'voice') return
-                const pcm16 = float32ToInt16(audio)
-                sendToBackend(pcm16)
-            },
-            ortConfig: (ort) => {
-                ort.env.wasm.wasmPaths = baseUrl
-                ort.env.wasm.numThreads = 1
-                ort.env.logLevel = "error"
-            },
-            positiveSpeechThreshold: 0.6,
-            negativeSpeechThreshold: 0.4,
-            minSpeechFrames: 5,
-            redemptionFrames: 12,
+        audioChunks = []
+        mediaStream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+                echoCancellation: true,
+                noiseSuppression: true,
+                autoGainControl: true
+            }
         })
-        await vadInstance.start()
+
+        audioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 })
+        const source = audioContext.createMediaStreamSource(mediaStream)
+
+        // 16000Hz, mono channel, buffer size 4096
+        scriptProcessor = audioContext.createScriptProcessor(4096, 1, 1)
+
+        scriptProcessor.onaudioprocess = (e) => {
+            const inputData = e.inputBuffer.getChannelData(0)
+            audioChunks.push(new Float32Array(inputData))
+        }
+
+        source.connect(scriptProcessor)
+        scriptProcessor.connect(audioContext.destination)
+
+        isSpeaking.value = true
+        console.log("🎙️ Recording started...")
     } catch (e) {
-        console.error("VAD 初始化失败:", e)
+        console.error("🎤 Failed to start recording:", e)
     }
 }
 
-const stopRecording = () => {
-    if (vadInstance) {
-        try {
-            vadInstance.destroy()
-        } catch (e) {
-            console.error("VAD destroy error:", e)
-        }
-        vadInstance = null
-    }
+const stopRecordingManual = async () => {
+    if (!isSpeaking.value) return
     isSpeaking.value = false
+    console.log("🎙️ Recording stopped, processing...")
+
+    // Disconnect and stop audio recording nodes
+    if (scriptProcessor) {
+        scriptProcessor.disconnect()
+        scriptProcessor = null
+    }
+    if (audioContext) {
+        audioContext.close()
+        audioContext = null
+    }
+    if (mediaStream) {
+        mediaStream.getTracks().forEach(track => track.stop())
+        mediaStream = null
+    }
+
+    if (audioChunks.length === 0) return
+
+    // Merge Float32 chunks
+    let totalLength = 0
+    audioChunks.forEach(chunk => totalLength += chunk.length)
+
+    const mergedArray = new Float32Array(totalLength)
+    let offset = 0
+    audioChunks.forEach(chunk => {
+        mergedArray.set(chunk, offset)
+        offset += chunk.length
+    })
+
+    // Convert Float32 to Int16 PCM
+    const pcm16 = float32ToInt16(mergedArray)
+
+    // Ensure we send enough data (e.g. at least ~0.2 seconds of audio)
+    if (pcm16.byteLength > 6400) {
+        sendToBackend(pcm16)
+    } else {
+        console.warn("⚠️ Audio clip too short, ignored.")
+    }
 }
 
 const toggleInputMode = () => {
     if (inputMode.value === 'text') {
         inputMode.value = 'voice'
-        startRecording()
     } else {
         inputMode.value = 'text'
-        stopRecording()
+        stopRecordingManual()
     }
 }
 
@@ -247,28 +283,32 @@ const handleKeydown = (e) => {
     }
 }
 
-let isReconnecting = false
-const handleDeviceChange = async () => {
-    if (inputMode.value === 'voice' && vadInstance && !isReconnecting) {
-        isReconnecting = true
-        console.log("🎙️ [DeviceChange] Audio input device change detected, reconnecting microphone...")
-        stopRecording()
-        // Wait a short moment for OS to settle the default device assignment
-        await new Promise(resolve => setTimeout(resolve, 800))
-        if (inputMode.value === 'voice') {
-            await startRecording()
-        }
-        isReconnecting = false
+// Global Spacebar shortcut handlers for Push-to-Talk
+const handleGlobalKeydown = (e) => {
+    if (inputMode.value !== 'voice') return
+    if (e.code === 'Space' && !e.repeat) {
+        e.preventDefault()
+        startRecordingManual()
+    }
+}
+
+const handleGlobalKeyup = (e) => {
+    if (inputMode.value !== 'voice') return
+    if (e.code === 'Space') {
+        e.preventDefault()
+        stopRecordingManual()
     }
 }
 
 onMounted(() => {
-    navigator.mediaDevices?.addEventListener('devicechange', handleDeviceChange)
+    window.addEventListener('keydown', handleGlobalKeydown)
+    window.addEventListener('keyup', handleGlobalKeyup)
 })
 
 onBeforeUnmount(() => {
-    navigator.mediaDevices?.removeEventListener('devicechange', handleDeviceChange)
-    stopRecording()
+    window.removeEventListener('keydown', handleGlobalKeydown)
+    window.removeEventListener('keyup', handleGlobalKeyup)
+    stopRecordingManual()
     if (currentAbortController) {
         currentAbortController.abort()
     }
@@ -288,16 +328,24 @@ defineExpose({ focus, close })
         </div>
 
         <!-- Audio Speaking Sound Waves (Voice Mode) -->
-        <div v-else
-            class="flex-1 relative flex items-center justify-center h-[54px] bg-white/5 border border-white/10 rounded-2xl px-4 overflow-hidden">
+        <button v-else
+            @mousedown="startRecordingManual"
+            @mouseup="stopRecordingManual"
+            @mouseleave="stopRecordingManual"
+            @touchstart.prevent="startRecordingManual"
+            @touchend.prevent="stopRecordingManual"
+            class="flex-1 relative flex items-center justify-center h-[54px] rounded-2xl px-4 overflow-hidden transition-all duration-200 select-none cursor-pointer border"
+            :class="isSpeaking ? 'bg-red-500/20 border-red-500/30 text-red-400' : 'bg-white/5 border-white/10 text-white/50 hover:bg-white/10 hover:text-white/80'">
             <div v-if="isSpeaking" class="flex items-center justify-center gap-1 h-6 flex-1">
-                <div v-for="i in 32" :key="i" class="w-0.5 bg-blue-400 rounded-full animate-wave"
-                    :style="{ animationDelay: `${i * 0.015}s` }"></div>
+                <span class="w-2 h-2 bg-red-500 rounded-full animate-ping mr-2 shrink-0"></span>
+                <div v-for="i in 24" :key="i" class="w-0.5 bg-red-400 rounded-full animate-wave"
+                    :style="{ animationDelay: `${i * 0.02}s` }"></div>
+                <span class="text-xs text-red-400/80 font-medium ml-2 select-none">松开发送</span>
             </div>
-            <div v-else class="text-white/50 text-sm tracking-wide select-none">
-                Listening... (Start speaking)
+            <div v-else class="text-sm tracking-wide select-none flex items-center gap-2 font-medium">
+                <span>🎤 按住说话 (或按住空格键)</span>
             </div>
-        </div>
+        </button>
 
 
 
