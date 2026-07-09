@@ -21,12 +21,6 @@ def _get_gemini_client() -> genai.Client:
         _gemini_client = genai.Client(api_key=api_key)
     return _gemini_client
 
-# Default Voice Configuration Constants
-DEFAULT_TTS_STYLE = "Natural conversation, warm and expressive."
-DEFAULT_TTS_PACE = ""
-DEFAULT_TTS_ACCENT = ""
-
-
 def pcm_to_wav(pcm_bytes: bytes, sample_rate: int = 24000) -> bytes:
     """
     Wrap raw PCM16 bytes in a WAV container.
@@ -169,31 +163,6 @@ def clean_text_for_tts(text: str, provider: str = "gemini") -> str:
         return ""
         
     return text.strip()
-
-
-# 150 character cut off
-# def truncate_text_for_tts(text: str, max_len: int = 150) -> str:
-#     """
-#     Truncate text to max_len, searching backwards for the nearest punctuation (。！？.!?；;).
-#     If none is found, hard truncate and append "...".
-#     """
-#     if not text or len(text) <= max_len:
-#         return text
-    
-#     sub_text = text[:max_len]
-#     punctuations = "。！？.!?；;"
-#     last_punc_idx = -1
-#     for char in punctuations:
-#         idx = sub_text.rfind(char)
-#         if idx > last_punc_idx:
-#             last_punc_idx = idx
-            
-#     if last_punc_idx != -1:
-#         return sub_text[:last_punc_idx + 1]
-#     else:
-#         return sub_text + "..."
-
-
 
 def call_google_tts(text: str, voice_name: Optional[str] = None, tts_config: Optional[dict] = None) -> bytes:
     """
@@ -343,9 +312,9 @@ def synthesize_audio(
         tts_config = raw_config
 
     resolved_config = {
-        "style": tts_config.get("style") or DEFAULT_TTS_STYLE,
-        "pace": tts_config.get("pace") or DEFAULT_TTS_PACE,
-        "accent": tts_config.get("accent") or DEFAULT_TTS_ACCENT,
+        "style": tts_config.get("style") or "",
+        "pace": tts_config.get("pace") or "",
+        "accent": tts_config.get("accent") or "",
     }
 
     return call_google_tts(clean_text, voice, tts_config=resolved_config), "wav"
