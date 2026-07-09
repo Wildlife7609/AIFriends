@@ -31,12 +31,8 @@ const inputRef = ref(null)
 const inputMode = ref('text') // 'text' or 'voice'
 const isSpeaking = ref(false)
 let currentAbortController = null
-
-// Web Audio API states for manual PCM recording
-let audioContext = null
-let mediaStream = null
-let scriptProcessor = null
-let audioChunks = []
+// MediaRecorder 录音状态
+let mediaRecorder = null
 
 function focus() {
     nextTick(() => inputRef.value?.focus())
@@ -53,15 +49,6 @@ function close() {
     emit('stopAudio')
 }
 
-// float32 array to 16-bit PCM buffer conversion
-const float32ToInt16 = (float32Array) => {
-    const buffer = new Int16Array(float32Array.length)
-    for (let i = 0; i < float32Array.length; i++) {
-        let s = Math.max(-1, Math.min(1, float32Array[i]))
-        buffer[i] = s < 0 ? s * 0x8000 : s * 0x7fff
-    }
-    return buffer.buffer
-}
 
 const startRecordingManual = async () => {
     if (isSpeaking.value) return
@@ -73,8 +60,9 @@ const startRecordingManual = async () => {
     }
 
     try {
-        audioChunks = []
-        mediaStream = await navigator.mediaDevices.getUserMedia({
+        let audioChunks = []
+        let recordedMimeType = 'audio/webm'
+        const stream = await navigator.mediaDevices.getUserMedia({
             audio: {
                 echoCancellation: true,
                 noiseSuppression: true,
@@ -82,68 +70,54 @@ const startRecordingManual = async () => {
             }
         })
 
-        audioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 })
-        const source = audioContext.createMediaStreamSource(mediaStream)
-
-        // 16000Hz, mono channel, buffer size 4096
-        scriptProcessor = audioContext.createScriptProcessor(4096, 1, 1)
-
-        scriptProcessor.onaudioprocess = (e) => {
-            const inputData = e.inputBuffer.getChannelData(0)
-            audioChunks.push(new Float32Array(inputData))
+        if (!MediaRecorder.isTypeSupported(recordedMimeType)) {
+            recordedMimeType = 'audio/mp4' // 苹果设备使用 mp4 (AAC) 格式
         }
 
-        source.connect(scriptProcessor)
-        scriptProcessor.connect(audioContext.destination)
+         // 初始化 MediaRecorder
+        mediaRecorder = new MediaRecorder(stream, { mimeType: recordedMimeType })
+        
+        // 录音数据产生时的回调，将其塞入缓存
+        mediaRecorder.ondataavailable = (e) => {
+            if (e.data && e.data.size > 0) {
+                audioChunks.push(e.data)
+            }
+        }
 
+        // 录音结束回调（处理数据）
+        mediaRecorder.onstop = async () => {
+            // 1. 停止推流
+            stream.getTracks().forEach(track => track.stop());
+
+            // 2. 组合音频数据
+            if (audioChunks.length === 0) return
+
+            const blob = new Blob(audioChunks, { type: recordedMimeType });
+            if (blob.size > 2000) {
+                sendToBackend(blob)
+            } else {
+                console.warn("⚠️ Audio clip too short, ignored.")
+            }
+
+            // 3. 清理状态
+            audioChunks = []
+            mediaRecorder = null
+        }
+
+        mediaRecorder.start()
         isSpeaking.value = true
-        console.log("🎙️ Recording started...")
+        console.log("🎙️ Recording started with mime type:", recordedMimeType)
     } catch (e) {
         console.error("🎤 Failed to start recording:", e)
     }
 }
 
 const stopRecordingManual = async () => {
-    if (!isSpeaking.value) return
+    if (!isSpeaking.value || !mediaRecorder) return
     isSpeaking.value = false
     console.log("🎙️ Recording stopped, processing...")
 
-    // Disconnect and stop audio recording nodes
-    if (scriptProcessor) {
-        scriptProcessor.disconnect()
-        scriptProcessor = null
-    }
-    if (audioContext) {
-        audioContext.close()
-        audioContext = null
-    }
-    if (mediaStream) {
-        mediaStream.getTracks().forEach(track => track.stop())
-        mediaStream = null
-    }
-
-    if (audioChunks.length === 0) return
-
-    // Merge Float32 chunks
-    let totalLength = 0
-    audioChunks.forEach(chunk => totalLength += chunk.length)
-
-    const mergedArray = new Float32Array(totalLength)
-    let offset = 0
-    audioChunks.forEach(chunk => {
-        mergedArray.set(chunk, offset)
-        offset += chunk.length
-    })
-
-    // Convert Float32 to Int16 PCM
-    const pcm16 = float32ToInt16(mergedArray)
-
-    // Ensure we send enough data (e.g. at least ~0.2 seconds of audio)
-    if (pcm16.byteLength > 6400) {
-        sendToBackend(pcm16)
-    } else {
-        console.warn("⚠️ Audio clip too short, ignored.")
-    }
+    mediaRecorder.stop()
 }
 
 const toggleInputMode = () => {
@@ -155,13 +129,13 @@ const toggleInputMode = () => {
     }
 }
 
-const sendToBackend = async (arrayBuffer) => {
+const sendToBackend = async (blob) => {
     emit('stopAudio')
 
     try {
-        const response = await api.post(`/api/friend/message/asr/?friend_id=${props.friendId}`, arrayBuffer, {
+        const response = await api.post(`/api/friend/message/asr/?friend_id=${props.friendId}`, blob, {
             headers: {
-                'Content-Type': 'application/octet-stream'
+                'Content-Type': blob.type
             }
         })
         const text = response.data?.text?.trim()

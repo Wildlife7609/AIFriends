@@ -4,48 +4,25 @@ import wave
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from rest_framework.parsers import BaseParser
 from google import genai
 from google.genai import types
 
-class OctetStreamParser(BaseParser):
-    """
-    Parser for raw binary data.
-    """
-    media_type = 'application/octet-stream'
-
-    def parse(self, stream, media_type=None, parser_context=None):
-        return stream.read()
-
-def pcm_to_wav(pcm_bytes: bytes, sample_rate: int = 16000) -> bytes:
-    """
-    Wrap raw PCM16 bytes in a WAV container.
-    """
-    wav_buf = io.BytesIO()
-    with wave.open(wav_buf, "wb") as wav_file:
-        wav_file.setnchannels(1)       # Mono
-        wav_file.setsampwidth(2)        # 16-bit
-        wav_file.setframerate(sample_rate)
-        wav_file.writeframes(pcm_bytes)
-    return wav_buf.getvalue()
 
 class ASRView(APIView):
     permission_classes = [IsAuthenticated]
-    parser_classes = [OctetStreamParser]
 
     def post(self, request):
         try:
-            # The parsed body is raw pcm bytes because of OctetStreamParser
-            pcm_bytes = request.data
-            if not pcm_bytes:
+            # 1. 此时获取的数据已经是前端直传的完整音频字节（webm 或 mp4）
+            audio_data = request.body
+            if not audio_data:
                 return Response({'result': False, 'msg': 'Empty audio data.'}, status=400)
 
             api_key = os.environ.get("GEMINI_API_KEY")
             if not api_key:
                 return Response({'result': False, 'msg': 'GEMINI_API_KEY not configured.'}, status=500)
 
-            # Wrap raw PCM16 (16000Hz) in WAV format
-            wav_bytes = pcm_to_wav(pcm_bytes, sample_rate=16000)
+            mime_type = request.content_type or 'audio/webm'  # e.g., 'audio/webm' 或 'audio/mp4'
 
             # Get friend context if friend_id is provided
             friend_id = request.query_params.get('friend_id')
@@ -105,8 +82,8 @@ class ASRView(APIView):
                 # pyrefly: ignore [bad-argument-type]
                 contents=[
                     types.Part.from_bytes(
-                        data=wav_bytes,
-                        mime_type='audio/wav'
+                        data=audio_data,
+                        mime_type=mime_type
                     ),
                     types.Part.from_text(
                         text=system_instruction
