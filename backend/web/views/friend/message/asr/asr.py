@@ -66,11 +66,10 @@ class ASRView(APIView):
                 "1. LANGUAGE MATCHING: DO NOT TRANSLATE. Output the exact language spoken. (e.g., Output Japanese characters for Japanese speech, English for English speech, and Simplified Chinese for Chinese speech).\n"
                 "2. CODE-SWITCHING: If the speaker mixes multiple languages in a single sentence (e.g., Chinese mixed with English terms), transcribe the mixed languages exactly as spoken.\n"
                 "3. PUNCTUATION: Insert standard punctuation (.,?!) based on audio pauses and intonation.\n"
-                "4. NO HALLUCINATIONS: If the audio is silent, background noise, or unintelligible, you MUST output EXACTLY this token: <EMPTY_AUDIO>\n"
-                "5. VOCABULARY BIASING: Use the provided [CONTEXT CLUES] (including character name, tags, and settings context) to bias and correct homophones, proper nouns, specialized terminology, and character names. If a spoken phrase sounds phonetically similar to any name or term mentioned in the context cues, you MUST prioritize transcribing it as that specific proper noun instead of a common word or homophone.\n"
+                "4. VOCABULARY BIASING: Use the provided [CONTEXT CLUES] (including character name, tags, and settings context) to bias and correct homophones, proper nouns, specialized terminology, and character names. If a spoken phrase sounds phonetically similar to any name or term mentioned in the context cues, you MUST prioritize transcribing it as that specific proper noun instead of a common word or homophone.\n"
                 "\n"
                 "OUTPUT CONSTRAINT:\n"
-                "Provide ONLY the final transcript or the <EMPTY_AUDIO> token. NO preambles, NO markdown formatting, NO explanations."
+                "Provide ONLY the final transcript. NO preambles, NO markdown formatting, NO explanations."
             )
             if context_hint:
                 system_instruction += context_hint
@@ -94,10 +93,6 @@ class ASRView(APIView):
             transcription = response.text or ""
             # Strip whitespace
             transcription = transcription.strip()
-
-            # Filter out the empty audio token so it doesn't get sent as chat text
-            if transcription == "<EMPTY_AUDIO>":
-                transcription = ""
 
             return Response({
                 'result': True,
