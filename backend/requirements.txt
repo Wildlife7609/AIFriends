@@ -12,10 +12,8 @@ Pillow
 
 # Gemini & AI Tools
 google-genai==2.10.0
-edge-tts==7.2.8
 langchain-core==1.4.8
 langchain-google-genai==4.2.7
-langchain-openai==1.3.3
 langgraph==1.2.8
 
 # Development Tools
