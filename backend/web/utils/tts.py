@@ -142,7 +142,9 @@ def clean_text_for_tts(text: str, provider: str = "gemini") -> str:
     if provider == "gemini":
         def keep_valid_tags(match):
             tag_content = match.group(1).lower().strip()
-            valid_tags = {'sighs', 'laughs', 'whispers', 'screams', 'cries', 'groans'}
+            valid_tags = {'sighs', 'laughs', 'whispers', 'screams', 'cries', 'groans', 'amazed',
+             'crying', 'curious', 'excited', 'gasp', 'giggles', 'mischievously', 'panicked', 
+             'sarcastic', 'serious', 'shouting', 'tired', 'trembling'}
             if tag_content in valid_tags:
                 return match.group(0)
             return ""
@@ -184,18 +186,10 @@ def call_google_tts(text: str, voice_name: Optional[str] = None, tts_config: Opt
     client = _get_gemini_client()
 
     if tts_config:
-        def sanitize_vocal_traits(val: str) -> str:
-            if not val:
-                return val
-            import re
-            val = re.sub(r'\barrogant\b', 'proud', val, flags=re.IGNORECASE)
-            val = re.sub(r'\bhaughty\b', 'proud', val, flags=re.IGNORECASE)
-            return val
-
         traits = {
-            "Emotional/Speaking Style": sanitize_vocal_traits(tts_config.get('style')),
-            "Pace/Speed": sanitize_vocal_traits(tts_config.get('pace')),
-            "Accent": sanitize_vocal_traits(tts_config.get('accent')),
+            "Style": tts_config.get('style'),
+            "Pace": tts_config.get('pace'),
+            "Accent": tts_config.get('accent'),
         }
         # Filter out empty, None, or 'normal' values to keep prompt clean
         active_traits = {
