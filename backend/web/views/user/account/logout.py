@@ -15,6 +15,6 @@ class LogoutView(APIView):
             response.delete_cookie('refresh_token')
             return response
         except Exception as e:
-            return Response({'result': False, 'msg': str(e)})
+            return Response({'result': False, 'msg': str(e)}, status=500)
 
     

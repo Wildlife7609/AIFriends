@@ -13,7 +13,7 @@ class CharacterRemoveView(APIView):
                 return Response({
                     'result': False,
                     'msg': 'Character ID is required.'
-                })
+                }, status=400)
 
             try:
                 # Ensure only the author can delete their own character
@@ -22,7 +22,7 @@ class CharacterRemoveView(APIView):
                 return Response({
                     'result': False,
                     'msg': 'Character not found or you do not have permission to delete it.'
-                })
+                }, status=404)
 
             # Delete the character from the database.
             # Django signals in web/signals.py will automatically:
@@ -40,4 +40,4 @@ class CharacterRemoveView(APIView):
             return Response({
                 'result': False,
                 'msg': str(e)
-            })
+            }, status=500)

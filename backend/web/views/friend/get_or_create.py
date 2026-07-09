@@ -16,7 +16,7 @@ class FriendGetOrCreateView(APIView):
                 return Response({
                     'result': False,
                     'msg': 'character_id is required.'
-                })
+                }, status=400)
 
             user_profile = UserProfile.objects.get(user=request.user)
 
@@ -26,19 +26,13 @@ class FriendGetOrCreateView(APIView):
                 return Response({
                     'result': False,
                     'msg': 'Character not found.'
-                })
+                }, status=404)
 
-            from web.utils.tts import (
-                DEFAULT_TTS_STYLE,
-                DEFAULT_TTS_PACE,
-                DEFAULT_TTS_ACCENT
-            )
-            
             preset = character.tts_preset or {}
             initial_config = {
-                "style": preset.get("style") or DEFAULT_TTS_STYLE,
-                "pace": preset.get("pace") or DEFAULT_TTS_PACE,
-                "accent": preset.get("accent") or DEFAULT_TTS_ACCENT,
+                "style": preset.get("style") or "",
+                "pace": preset.get("pace") or "",
+                "accent": preset.get("accent") or "",
             }
             
             friend, created = Friend.objects.get_or_create(
@@ -86,4 +80,4 @@ class FriendGetOrCreateView(APIView):
             return Response({
                 'result': False,
                 'msg': str(e)
-            })
+            }, status=500)

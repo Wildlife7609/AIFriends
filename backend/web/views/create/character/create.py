@@ -15,7 +15,7 @@ class CharacterCreateView(APIView):
                 return Response({
                     'result': False,
                     'msg': 'User profile not found.'
-                })
+                }, status=404)
             name = request.data.get('name', '').strip()
             profile = request.data.get('profile', '').strip()[:100000]
             is_public_raw = request.data.get('is_public')
@@ -39,22 +39,22 @@ class CharacterCreateView(APIView):
                 return Response({
                     'result': False,
                     'msg': 'Name is required.'
-                })
+                }, status=400)
             if not photo:
                 return Response({
                     'result': False,
                     'msg': 'Photo is required.'
-                })
+                }, status=400)
             if not background_image:
                 return Response({
                     'result': False,
                     'msg': 'Background image is required.'
-                })
+                }, status=400)
             if not profile:
                 return Response({
                     'result': False,
                     'msg': 'Profile is required.'
-                })
+                }, status=400)
 
             tts_preset = {
                 'style': request.data.get('style', '').strip(),
@@ -101,4 +101,4 @@ class CharacterCreateView(APIView):
             return Response({
                 'result': False,
                 'msg': str(e)
-            })
+            }, status=500)

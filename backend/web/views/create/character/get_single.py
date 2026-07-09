@@ -13,7 +13,7 @@ class CharacterGetSingleView(APIView):
                 return Response({
                     'result': False,
                     'msg': 'Character ID is required.'
-                })
+                }, status=400)
 
             try:
                 # Use select_related to fetch CharacterDetail in a single JOIN query
@@ -25,7 +25,7 @@ class CharacterGetSingleView(APIView):
                 return Response({
                     'result': False,
                     'msg': 'Character not found or you do not have permission to view it.'
-                })
+                }, status=404)
 
             if request.query_params.get('only_status') == 'true':
                 return Response({
@@ -70,4 +70,4 @@ class CharacterGetSingleView(APIView):
             return Response({
                 'result': False,
                 'msg': str(e)
-            })
+            }, status=500)

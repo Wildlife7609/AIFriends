@@ -19,14 +19,14 @@ class CharacterPreviewImageView(APIView):
                 return Response({
                     'result': False,
                     'msg': 'Image prompt is required for preview.'
-                })
+                }, status=400)
 
             api_key = os.environ.get("GEMINI_API_KEY")
             if not api_key:
                 return Response({
                     'result': False,
                     'msg': 'GEMINI_API_KEY is not configured.'
-                })
+                }, status=500)
 
             client = genai.Client(api_key=api_key)
             # Use a default test scene to demonstrate character appearance
@@ -67,11 +67,11 @@ class CharacterPreviewImageView(APIView):
                 return Response({
                     'result': False,
                     'msg': 'API did not return image data.'
-                })
+                }, status=500)
 
         except Exception as e:
             logger.error("❌ [Image Preview API] Preview image generation failed: %s", e, exc_info=True)
             return Response({
                 'result': False,
                 'msg': str(e)
-            })
+            }, status=500)

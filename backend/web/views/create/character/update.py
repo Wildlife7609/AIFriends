@@ -15,7 +15,7 @@ class CharacterUpdateView(APIView):
                 return Response({
                     'result': False,
                     'msg': 'Character ID is required.'
-                })
+                }, status=400)
 
             # 2. Find Character and Verify Ownership
             try:
@@ -24,7 +24,7 @@ class CharacterUpdateView(APIView):
                 return Response({
                     'result': False,
                     'msg': 'Character not found or you do not have permission to edit it.'
-                })
+                }, status=404)
 
             # 3. Get-or-create the detail row (safe for older characters without a detail record)
             detail, _ = CharacterDetail.objects.get_or_create(character=character)
@@ -111,4 +111,4 @@ class CharacterUpdateView(APIView):
             return Response({
                 'result': False,
                 'msg': str(e)
-            })
+            }, status=500)

@@ -14,17 +14,18 @@ function update(field, value) {
 
 <template>
     <details class="group w-full rounded-xl border border-base-200 bg-base-100 overflow-hidden shadow-sm">
-        <summary class="flex items-center justify-between cursor-pointer px-4 py-3 select-none hover:bg-base-200/50 transition-colors">
+        <summary
+            class="flex items-center justify-between cursor-pointer px-4 py-3 select-none hover:bg-base-200/50 transition-colors">
             <span class="flex items-center gap-2 text-sm font-semibold text-base-content">
                 🎭 TTS Voice Style
                 <span class="badge badge-xs badge-ghost">Optional</span>
                 <span class="text-xs font-normal text-base-content/50">Gemini 语音风格配置</span>
             </span>
-            <svg
-                class="h-4 w-4 text-base-content/40 transition-transform duration-200 group-open:rotate-180"
-                xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"
-            >
-                <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
+            <svg class="h-4 w-4 text-base-content/40 transition-transform duration-200 group-open:rotate-180"
+                xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                <path fill-rule="evenodd"
+                    d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+                    clip-rule="evenodd" />
             </svg>
         </summary>
 
@@ -32,39 +33,24 @@ function update(field, value) {
             <!-- Style -->
             <div class="flex flex-col gap-1">
                 <span class="text-xs font-semibold text-base-content/70">Style / 表达风格</span>
-                <input
-                    :value="modelValue?.style || ''"
-                    @input="update('style', $event.target.value)"
-                    type="text"
+                <input :value="modelValue?.style || ''" @input="update('style', $event.target.value)" type="text"
                     placeholder="e.g. Natural conversation, warm and expressive"
-                    class="input input-bordered input-sm rounded-xl text-xs focus:input-primary transition-all w-full"
-                />
+                    class="input input-bordered input-sm rounded-xl text-xs focus:input-primary transition-all w-full" />
             </div>
 
             <!-- Pace / Accent -->
             <div class="grid grid-cols-2 gap-3">
                 <div class="flex flex-col gap-1">
                     <span class="text-xs font-semibold text-base-content/70">Pace / 语速</span>
-                    <select
-                        :value="modelValue?.pace || ''"
-                        @change="update('pace', $event.target.value)"
-                        class="select select-bordered select-sm rounded-xl text-xs focus:select-primary transition-all w-full"
-                    >
-                        <option value="">Default</option>
-                        <option value="slow">Slow 慢</option>
-                        <option value="normal">Normal 正常</option>
-                        <option value="fast">Fast 快</option>
-                    </select>
+                    <input :value="modelValue?.pace || ''" @input="update('pace', $event.target.value)" type="text"
+                        placeholder="e.g. very slow, slow, fast, very fast"
+                        class="input input-bordered input-sm rounded-xl text-xs focus:input-primary transition-all w-full" />
                 </div>
                 <div class="flex flex-col gap-1">
                     <span class="text-xs font-semibold text-base-content/70">Accent / 口音</span>
-                    <input
-                        :value="modelValue?.accent || ''"
-                        @input="update('accent', $event.target.value)"
-                        type="text"
+                    <input :value="modelValue?.accent || ''" @input="update('accent', $event.target.value)" type="text"
                         placeholder="e.g. American, British..."
-                        class="input input-bordered input-sm rounded-xl text-xs focus:input-primary transition-all w-full"
-                    />
+                        class="input input-bordered input-sm rounded-xl text-xs focus:input-primary transition-all w-full" />
                 </div>
             </div>
         </div>
@@ -72,7 +58,7 @@ function update(field, value) {
 </template>
 
 <style scoped>
-details > summary::-webkit-details-marker {
+details>summary::-webkit-details-marker {
     display: none;
 }
 </style>

@@ -10,9 +10,9 @@ class RegisterView(APIView):
             username = request.data.get('username', '').strip()
             password = request.data.get('password', '').strip()
             if not username or not password:
-                return Response({'result': False, 'msg': 'username or password is null.'})
+                return Response({'result': False, 'msg': 'username or password is null.'}, status=400)
             if User.objects.filter(username=username).exists():
-                return Response({'result': False, 'msg': 'username is already exists.'})
+                return Response({'result': False, 'msg': 'username is already exists.'}, status=400)
 
             # 创建用户
             user = User.objects.create_user(username=username, password=password)
@@ -39,4 +39,4 @@ class RegisterView(APIView):
             )
             return response
         except Exception as e:
-            return Response({'result': False, 'msg': str(e)})
+            return Response({'result': False, 'msg': str(e)}, status=500)

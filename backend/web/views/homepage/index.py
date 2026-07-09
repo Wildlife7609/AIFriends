@@ -46,4 +46,4 @@ class HomepageIndexView(APIView):
             return Response({
                 'result': False,
                 'msg': str(e)
-            })
+            }, status=500)

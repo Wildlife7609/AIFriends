@@ -13,7 +13,7 @@ class FriendRemoveView(APIView):
                 return Response({
                     'result': False,
                     'msg': 'friend_id is required.'
-                })
+                }, status=400)
 
             try:
                 # Only allow user to delete their own friend
@@ -22,7 +22,7 @@ class FriendRemoveView(APIView):
                 return Response({
                     'result': False,
                     'msg': 'Friend not found or you do not have permission to remove it.'
-                })
+                }, status=404)
 
             # Delete the Friend relation (will cascade delete its Messages).
             # The signals defined in web/signals.py will automatically clean up the files.
@@ -37,4 +37,4 @@ class FriendRemoveView(APIView):
             return Response({
                 'result': False,
                 'msg': str(e)
-            })
+            }, status=500)

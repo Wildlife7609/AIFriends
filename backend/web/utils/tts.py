@@ -140,7 +140,7 @@ def clean_text_for_tts(text: str, provider: str = "gemini") -> str:
     text = re.sub(r'\([^)]*\)', '', text)
     text = re.sub(r'\*[^*]*\*', '', text)
     
-    # 仅保留 gemini 官方支持的情绪标签：[sighs], [laughs], [whispers], [screams], [cries], [groans]
+    # 仅保留 gemini 官方支持的情绪标签
     if provider == "gemini":
         def keep_valid_tags(match):
             tag_content = match.group(1).lower().strip()
@@ -190,7 +190,7 @@ def call_google_tts(text: str, voice_name: Optional[str] = None, tts_config: Opt
     if tts_config:
         traits = {
             "Style": tts_config.get('style'),
-            "Pace": tts_config.get('pace'),
+            "Pacing": tts_config.get('pace'),
             "Accent": tts_config.get('accent'),
         }
         # Filter out empty, None, or 'normal' values to keep prompt clean

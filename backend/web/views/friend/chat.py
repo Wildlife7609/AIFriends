@@ -39,15 +39,15 @@ class FriendChatView(APIView):
             voice_enabled = request.data.get('voice_enabled', False)
 
             if not friend_id:
-                return Response({'result': False, 'msg': 'friend_id is required.'})
+                return Response({'result': False, 'msg': 'friend_id is required.'}, status=400)
             if not user_message_text:
-                return Response({'result': False, 'msg': 'message is required.'})
+                return Response({'result': False, 'msg': 'message is required.'}, status=400)
 
             # 2. Get Friend relationship
             try:
                 friend = Friend.objects.select_related('character__detail').get(id=friend_id, me__user=request.user)
             except Friend.DoesNotExist:
-                return Response({'result': False, 'msg': 'Friend relationship not found.'})
+                return Response({'result': False, 'msg': 'Friend relationship not found.'}, status=404)
 
             character = friend.character
 
@@ -468,4 +468,4 @@ class FriendChatView(APIView):
             return Response({
                 'result': False,
                 'msg': f"AI Chat Error: {str(e)}"
-            })
+            }, status=500)
