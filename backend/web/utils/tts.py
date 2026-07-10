@@ -199,8 +199,8 @@ def call_google_tts(text: str, voice_name: Optional[str] = None, tts_config: Opt
             if v and str(v).strip().lower() not in ('none', 'null', 'normal', '')
         }
         if active_traits:
-            note = ", ".join(f"{k}: {v}" for k, v in active_traits.items())
-            director_note = f"[Director's note: speak using these vocal traits - {note}] "
+            note = "\n\n".join(f"{k}: {v}" for k, v in active_traits.items())
+            director_note = f"### DIRECTOR'S NOTES\n\n{note}\n\n"
         else:
             director_note = ""
         prompt_content = director_note + text
