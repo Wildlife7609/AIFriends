@@ -6,9 +6,6 @@ import Menu from './icons/Menu.vue'
 import Home from './icons/Homepage.vue'
 import Friends from './icons/Friends.vue'
 import Create from './icons/Create.vue'
-import UserProfile from './icons/UserProfile.vue'
-import UserSpace from './icons/UserSpace.vue'
-import UserLogout from './icons/UserLogout.vue'
 import Search from './icons/Search.vue'
 import UserMenu from './UserMenu.vue'
 
@@ -33,12 +30,9 @@ const handleSearch = () => {
 // Gorgeous DaisyUI themes
 const themes = [
     'light',
-    'dark',
     'cupcake',
-    'synthwave',
     'valentine',
     'forest',
-    'aqua',
     'nord',
     'sunset',
     'dim',
@@ -76,13 +70,10 @@ onMounted(() => {
                 </div>
                 <div class="navbar-center w-4/5 max-w-180 flex justify-center">
                     <div class="join w-4/5 flex justify-center items-center">
-                        <input
-                            v-model="searchQuery"
-                            @keyup.enter="handleSearch"
+                        <input v-model="searchQuery" @keyup.enter="handleSearch"
                             class="input input-bordered input-secondary join-item w-full rounded-l-full gap-0 focus:outline-none focus:border-secondary transition-all"
                             placeholder="Search characters or profiles..." />
-                        <button
-                            @click="handleSearch"
+                        <button @click="handleSearch"
                             class="btn btn-secondary join-item rounded-r-full hover:scale-[1.02] active:scale-[0.98] transition-all">
                             <Search />
                             Search
