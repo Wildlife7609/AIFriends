@@ -53,12 +53,12 @@ async function handleRegister() {
                 class="text-center text-5xl font-black tracking-tighter bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
                 AIFriends
             </div>
-            <div class="divider text-xs text-base-content/75 uppercase tracking-widest my-4">
+            <div class="divider text-xs text-base-content/75 uppercase tracking-widest my-2">
                 Create your account
             </div>
 
             <!-- Form -->
-            <form @submit.prevent="handleRegister" class="flex flex-col gap-4">
+            <form @submit.prevent="handleRegister" class="flex flex-col gap-2">
                 <fieldset class="fieldset p-0">
                     <legend class="fieldset-legend text-base">Username</legend>
                     <input v-model="username" id="username" name="username" type="text"
@@ -84,7 +84,7 @@ async function handleRegister() {
             </form>
 
             <!-- Footer -->
-            <div class="flex items-center justify-between mt-6 text-sm">
+            <div class="flex items-center justify-between mt-4 text-sm">
                 <span class="text-base-content/50">Already have an account?</span>
                 <RouterLink :to="{ name: 'login' }" class="btn btn-outline btn-primary btn-sm">
                     Login
