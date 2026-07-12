@@ -43,43 +43,41 @@ async function handleLogin() {
 </script>
 
 <template>
-    <div class="login-wrapper">
-        <div class="login-card">
-
+    <div class="flex justify-center items-center min-h-[80vh] pb-[20vh] w-full">
+        <div class="card card-border bg-base-200 shadow-2xl p-8 w-96 max-w-[92vw] card-animation">
             <!-- Header -->
-            <div class="login-header">
-                <div class="login-logo bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
-                    AI<span>Friends</span>
-                </div>
-                <div class="login-divider">
-                    <span class="login-subtitle">Sign in to continue</span>
-                </div>
+            <div
+                class="text-center text-5xl font-black tracking-tighter bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+                AIFriends
+            </div>
+            <div class="divider text-xs text-base-content/75 uppercase tracking-widest my-4">
+                Sign in to continue
             </div>
 
             <!-- Form -->
-            <form class="login-fields" @submit.prevent="handleLogin">
-                <div class="field-group">
-                    <label for="username">Username</label>
-                    <input v-model="username" name="username" type="text" class="input-primary"
-                        placeholder="Enter your username" required />
-                </div>
-                <div class="field-group">
-                    <label for="password">Password</label>
-                    <input v-model="password" name="password" type="password" class="input-primary"
-                        placeholder="Enter your password" required />
-                </div>
+            <form class="flex flex-col gap-4" @submit.prevent="handleLogin">
+                <fieldset class="fieldset p-0">
+                    <legend class="fieldset-legend text-base">Username</legend>
+                    <input v-model="username" name="username" type="text"
+                        class="input input-bordered input-primary w-full" placeholder="Enter your username" />
+                </fieldset>
+                <fieldset class="fieldset p-0">
+                    <legend class="fieldset-legend text-base">Password</legend>
+                    <input v-model="password" name="password" type="password"
+                        class="input input-bordered input-primary w-full" placeholder="Enter your password" />
+                </fieldset>
 
                 <!-- Error from backend -->
-                <div class="min-h-[1.25rem] text-red-500">
-                    <p v-if="errorMessage" class="login-error m-0">{{ errorMessage }}</p>
+                <div class="min-h-[1.25rem] text-red-500 text-center text-sm">
+                    <p v-if="errorMessage" class="m-0">{{ errorMessage }}</p>
                 </div>
 
-                <button type="submit" class="btn btn-primary w-full">Login</button>
+                <button type="submit" class="btn btn-primary w-full text-base">Login</button>
             </form>
 
             <!-- Footer -->
-            <div class="login-footer">
-                <span class="login-hint">New here?</span>
+            <div class="flex items-center justify-between mt-6 text-sm">
+                <span class="text-base-content/50">New here?</span>
                 <RouterLink :to="{ name: 'register' }" class="btn btn-outline btn-primary btn-sm">
                     Register
                 </RouterLink>
@@ -87,3 +85,21 @@ async function handleLogin() {
         </div>
     </div>
 </template>
+
+<style scoped>
+.card-animation {
+    animation: pop-in 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes pop-in {
+    from {
+        opacity: 0;
+        transform: translateY(18px) scale(0.95);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+</style>

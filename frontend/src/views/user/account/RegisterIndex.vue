@@ -46,50 +46,46 @@ async function handleRegister() {
 </script>
 
 <template>
-    <div class="login-wrapper">
-        <div class="login-card">
-
+    <div class="flex justify-center items-center min-h-[80vh] pb-[20vh] w-full">
+        <div class="card card-border bg-base-200 shadow-2xl p-8 w-96 max-w-[92vw] card-animation">
             <!-- Header -->
-            <div class="login-header">
-                <div class="login-logo bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
-                    AI<span>Friends</span>
-                </div>
-                <div class="login-divider">
-                    <span class="login-subtitle">Create your account</span>
-                </div>
+            <div
+                class="text-center text-5xl font-black tracking-tighter bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+                AIFriends
+            </div>
+            <div class="divider text-xs text-base-content/75 uppercase tracking-widest my-4">
+                Create your account
             </div>
 
             <!-- Form -->
-            <form @submit.prevent="handleRegister" class="login-fields">
-                <div class="field-group">
-                    <div class="field-group-item">
-                        <label for="username">Username</label>
-                        <input v-model="username" id="username" name="username" type="text"
-                            placeholder="Enter your username" required />
-                    </div>
-                </div>
-                <div class="field-group">
-                    <label for="password">Password</label>
-                    <input v-model="password" id="password" name="password" type="password" placeholder="••••••••"
-                        required />
-                </div>
-                <div class="field-group">
-                    <label for="confirmPassword">Confirm Password</label>
+            <form @submit.prevent="handleRegister" class="flex flex-col gap-4">
+                <fieldset class="fieldset p-0">
+                    <legend class="fieldset-legend text-base">Username</legend>
+                    <input v-model="username" id="username" name="username" type="text"
+                        class="input input-bordered input-primary w-full" placeholder="Enter your username" />
+                </fieldset>
+                <fieldset class="fieldset p-0">
+                    <legend class="fieldset-legend text-base">Password</legend>
+                    <input v-model="password" id="password" name="password" type="password"
+                        class="input input-bordered input-primary w-full" placeholder="••••••••" />
+                </fieldset>
+                <fieldset class="fieldset p-0">
+                    <legend class="fieldset-legend text-base">Confirm Password</legend>
                     <input v-model="confirmPassword" id="confirmPassword" name="confirmPassword" type="password"
-                        placeholder="••••••••" required />
-                </div>
+                        class="input input-bordered input-primary w-full" placeholder="••••••••" />
+                </fieldset>
 
                 <!-- Error -->
-                <div class="min-h-[1.25rem] text-red-500">
-                    <p v-if="errorMessage" class="login-error m-0">{{ errorMessage }}</p>
+                <div class="min-h-[1.25rem] text-red-500 text-center text-sm">
+                    <p v-if="errorMessage" class="m-0">{{ errorMessage }}</p>
                 </div>
 
-                <button type="submit" class="btn btn-primary w-full">Register</button>
+                <button type="submit" class="btn btn-primary w-full text-base">Register</button>
             </form>
 
             <!-- Footer -->
-            <div class="login-footer">
-                <span class="login-hint">Already have an account?</span>
+            <div class="flex items-center justify-between mt-6 text-sm">
+                <span class="text-base-content/50">Already have an account?</span>
                 <RouterLink :to="{ name: 'login' }" class="btn btn-outline btn-primary btn-sm">
                     Login
                 </RouterLink>
