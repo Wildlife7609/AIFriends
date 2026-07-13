@@ -6,7 +6,9 @@ db.sqlite3
 .DS_Store
 *.py[cod]
 .idea/
-media/
+backend/media/*
+!backend/media/character/
+!backend/media/user/
 staticfiles/
 static/
 
@@ -36,5 +38,6 @@ skills-lock.json
 antigravity_archive/
 
 # Antigravity agent
-.agents/
+.agents/*
+!.agents/skills/
 .gemini/

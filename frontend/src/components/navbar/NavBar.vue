@@ -54,13 +54,13 @@ onMounted(() => {
 
 <template>
     <div class="drawer lg:drawer-open">
-        <input id="my-drawer-4" type="checkbox" class="drawer-toggle" />
+        <input id="sidebar-toggle" type="checkbox" class="drawer-toggle" />
         <div class="drawer-content flex flex-col min-h-screen">
             <!-- Navbar -->
             <nav
-                class="navbar sticky top-0 z-45 w-full bg-base-100/80 backdrop-blur-md border-b border-base-300 shadow-sm px-4 transition-all duration-300">
+                class="navbar sticky top-0 z-45 w-full bg-base-100/80 backdrop-blur-md border-b border-base-300 shadow-sm px-4">
                 <div class="navbar-start">
-                    <label for="my-drawer-4" aria-label="open sidebar" class="btn btn-circle btn-ghost">
+                    <label for="sidebar-toggle" aria-label="open sidebar" class="btn btn-circle btn-ghost">
                         <!-- Sidebar toggle icon -->
                         <Menu />
                     </label>
@@ -143,7 +143,7 @@ onMounted(() => {
         </div>
 
         <div class="drawer-side is-drawer-close:overflow-visible z-50">
-            <label for="my-drawer-4" aria-label="close sidebar" class="drawer-overlay"></label>
+            <label for="sidebar-toggle     " aria-label="close sidebar" class="drawer-overlay"></label>
             <div
                 class="flex min-h-full flex-col items-start bg-base-200 border-r border-base-300 is-drawer-close:w-14 is-drawer-open:w-64 transition-all duration-300">
                 <!-- Sidebar content here -->
