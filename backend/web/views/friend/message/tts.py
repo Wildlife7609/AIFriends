@@ -1,11 +1,13 @@
 import os
-import base64
+import logging
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from django.conf import settings
 from web.models.friend import Message
 from web.utils.tts import synthesize_audio
+
+logger = logging.getLogger(__name__)
 
 class MessageTTSView(APIView):
     permission_classes = [IsAuthenticated]
@@ -103,6 +105,5 @@ class MessageTTSView(APIView):
             })
             
         except Exception as e:
-            import traceback
-            traceback.print_exc()
+            logger.exception("TTS synthesis failed for message_id=%s", message_id)
             return Response({'result': 'error', 'msg': str(e)}, status=500)

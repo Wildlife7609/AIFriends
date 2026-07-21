@@ -16,6 +16,9 @@ langchain-core==1.4.8
 langchain-google-genai==4.2.7
 langgraph==1.2.8
 
+# Production Server
+gunicorn>=21.0.0
+
 # Development Tools
 ipython==9.15.0
 

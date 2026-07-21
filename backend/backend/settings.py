@@ -11,6 +11,8 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
 from pathlib import Path
+import os
+
 
 # Load environment variables from .env file
 try:
@@ -27,12 +29,13 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = '***REMOVED***'
+# 生产环境通过 .env 注入，开发时保留默认值
+SECRET_KEY = os.getenv('SECRET_KEY', '***REMOVED***')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.getenv('DEBUG', 'True') == 'True'
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = os.getenv('ALLOWED_HOSTS', '127.0.0.1,localhost').split(',')
 
 
 # Application definition
@@ -84,7 +87,7 @@ WSGI_APPLICATION = 'backend.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
-import os
+
 
 DATABASES = {
     'default': {
@@ -146,8 +149,10 @@ STATICFILES_DIRS = [
     BASE_DIR / 'static',
 ]
 
-MEDIA_URL = 'http://127.0.0.1:8000/media/'
+MEDIA_URL = '/media/'      # 使用相对路径，避免生产环境出现 http:// 混合内容错误
 MEDIA_ROOT = BASE_DIR / 'media'
+
+STATIC_ROOT = BASE_DIR / 'staticfiles'  # collectstatic 输出目录，供 Caddy 直接伺服
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
@@ -181,7 +186,17 @@ CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
+    # 生产环境域名（部署时替换为你的实际域名）
+    # "https://yourdomain.com",
 ]
+
+# ── 反向代理 HTTPS 配置（Caddy TLS 终止后转 HTTP 给 Gunicorn）──────────────
+# 让 Django 信任 Caddy 注入的 X-Forwarded-Proto 头，正确识别 HTTPS 请求
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+# Django 4.0+ CSRF 校验需要明确列出可信来源（admin 后台登录必须）
+# 生产时替换为你的实际域名
+CSRF_TRUSTED_ORIGINS = os.getenv('CSRF_TRUSTED_ORIGINS', '').split(',') if os.getenv('CSRF_TRUSTED_ORIGINS') else []
 
 # ── Chat Pipeline Logging ──────────────────────────────────────────────────
 LOGGING = {

@@ -1,0 +1,38 @@
+# 敏感配置 - 绝对不能进镜像
+.env
+backend/.env
+*.env
+
+# Python 缓存
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# 前端依赖（镜像内会重新 npm ci）
+node_modules/
+frontend/node_modules/
+
+# Git
+.git/
+.gitignore
+
+# 用户上传文件（运行时通过 bind mount 挂入）
+backend/media/
+
+# collectstatic 输出（Dockerfile 内会重新生成）
+backend/staticfiles/
+
+# Vue 编译产物（由 Dockerfile Stage 1 重新构建，不依赖本地 npm run build）
+backend/static/frontend/
+
+# 向量数据库（运行时通过 volume 挂入）
+backend/lancedb/
+
+# 测试文件（含 .wav 音频，不需要进生产镜像）
+backend/tests/
+
+.DS_Store
+*.wav
+.vscode/
+.agents/
