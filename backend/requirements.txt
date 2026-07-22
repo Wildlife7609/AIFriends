@@ -6,6 +6,7 @@ django-cors-headers==4.9.0
 python-dotenv==1.2.2
 
 # Database & Storage
+psycopg[binary]==3.3.4
 lancedb==0.34.0
 pyarrow==24.0.0
 Pillow
