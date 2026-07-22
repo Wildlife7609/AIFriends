@@ -163,10 +163,20 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 # 使用JWT认证
 from datetime import timedelta
 
+# ── 速率限制配置（与前端一致）────────────────────────────────────────
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'rest_framework_simplejwt.authentication.JWTAuthentication',
     ),
+    'DEFAULT_THROTTLE_CLASSES': [
+        'rest_framework.throttling.AnonRateThrottle',  # 未登录用户
+        'rest_framework.throttling.UserRateThrottle'   # 已登录用户
+    ],
+    'DEFAULT_THROTTLE_RATES': {
+        'anon': '20/minute',    # 未登录：每分钟 20 次
+        'user': '60/minute',   # 已登录：每分钟 60 次
+        'login': '5/minute',   # 登录：每分钟 5 次
+    }
 }
 
 # SimpleJWT配置

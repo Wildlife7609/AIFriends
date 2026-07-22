@@ -1,3 +1,4 @@
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework_simplejwt.tokens import RefreshToken
 from web.models.user import UserProfile
 from django.contrib.auth import authenticate
@@ -7,6 +8,8 @@ from rest_framework.response import Response
 
 
 class LoginView(APIView):
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'login'
     def post(self, request, *arg, **kwargs):
         try:
             username = request.data.get('username', '').strip()
