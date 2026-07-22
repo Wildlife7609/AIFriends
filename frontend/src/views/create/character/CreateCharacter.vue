@@ -220,12 +220,9 @@ const submitCharacter = async () => {
                             <div
                                 class="bg-base-200/40 rounded-2xl p-6 flex flex-col gap-5 border border-base-200 shadow-sm flex-1">
                                 <Prompt v-model="character.prompt"></Prompt>
-                                <ImagePrompt 
-                                    ref="imagePromptRef"
-                                    v-model="character.image_prompt"
+                                <ImagePrompt ref="imagePromptRef" v-model="character.image_prompt"
                                     @use-as-avatar="(url) => photoRef?.setPhotoFromBase64(url)"
-                                    @use-as-background="(url) => bgRef?.setBackgroundFromBase64(url)"
-                                ></ImagePrompt>
+                                    @use-as-background="(url) => bgRef?.setBackgroundFromBase64(url)"></ImagePrompt>
                                 <Greeting v-model="character.greeting"></Greeting>
                                 <div class="flex flex-col sm:flex-row gap-5">
                                     <Tags v-model="character.tags" class="flex-1"></Tags>

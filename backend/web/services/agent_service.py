@@ -245,7 +245,7 @@ class AgentService:
                 raise ValueError("GEMINI_API_KEY is not configured in .env file.")
 
             llm = ChatGoogleGenerativeAI(
-                model="gemini-3.1-flash-lite",
+                model="gemini-3.5-flash-lite",
                 google_api_key=api_key,
             )
 
