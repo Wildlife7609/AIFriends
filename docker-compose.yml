@@ -1,6 +1,6 @@
 services:
   web:
-    build: .
+    image: us-west1-docker.pkg.dev/your-gcp-project-id/aifriends-repo/aifriends:latest
     restart: unless-stopped
     ports:
       # 只绑定到 127.0.0.1，防止绕过 Caddy 直接访问
