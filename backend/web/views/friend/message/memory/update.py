@@ -1,3 +1,4 @@
+from django.db import close_old_connections
 import os
 import logging
 from pydantic import BaseModel, Field
@@ -12,6 +13,7 @@ class MemoryUpdateSchema(BaseModel):
     user_facts: list[str] = Field(default_factory=list, description="Updated list of key facts about the user.")
 
 def update_memory(friend):
+    close_old_connections()
     # Get the last few messages using Message model directly to avoid IDE relationship warnings
     messages = Message.objects.filter(friend=friend, reply_to__isnull=True).order_by('-id')[:15]
     if not messages:
@@ -60,7 +62,9 @@ def update_memory(friend):
         if res.user_facts:
             new_facts_text = "\n".join(f"- {fact}" for fact in res.user_facts)
             friend.memory = new_facts_text
-            friend.save()
+            friend.save(update_fields=['memory'])
     except Exception as e:
         # Global Exception protection: log errors and safely exit without database edits
         logger.error(f"Error updating memory or tts config: {e}", exc_info=True)
+    finally:
+        close_old_connections()
