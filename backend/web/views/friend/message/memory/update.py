@@ -64,19 +64,3 @@ def update_memory(friend):
     except Exception as e:
         # Global Exception protection: log errors and safely exit without database edits
         logger.error(f"Error updating memory or tts config: {e}", exc_info=True)
-
-def add_friend_memory(friend_id: int, fact: str) -> bool:
-    try:
-        from web.models.friend import Friend
-        friend = Friend.objects.get(id=friend_id)
-        if not friend.memory:
-            friend.memory = f"- {fact}"
-        else:
-            # Append fact
-            friend.memory = f"{friend.memory}\n- {fact}"
-        friend.save()
-        return True
-    except Exception as e:
-        logger.error(f"Error adding friend memory: {e}", exc_info=True)
-        return False
-
