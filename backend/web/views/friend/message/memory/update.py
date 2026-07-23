@@ -40,6 +40,7 @@ def update_memory(friend):
             f"Current Long-term Memory:\n{friend.memory or 'None'}\n\n"
             f"Recent user messages:\n{conversation_text}\n"
             "Based on the conversation, extract any updated or new facts about the user for the long-term memory."
+            "IMPORTANT: Retain all existing valid facts from Current Long-term Memory unless they are contradicted or updated by recent messages."
         )
         
         response = client.models.generate_content(
