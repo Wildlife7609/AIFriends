@@ -249,7 +249,7 @@ class AgentService:
                 google_api_key=api_key,
             )
 
-            llm_with_tools = llm.bind_tools(tools)
+            llm_with_tools = llm.bind_tools(tools + [{"google_search": {}}])
 
             response = llm_with_tools.invoke(messages)
             return {"messages": [response]}
