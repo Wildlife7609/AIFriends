@@ -1,0 +1,28 @@
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework.permissions import IsAuthenticated
+
+class ChangePasswordView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        try:
+            user = request.user
+            old_password = request.data.get('old_password', '').strip()
+            new_password = request.data.get('new_password', '').strip()
+
+            if not old_password or not new_password:
+                return Response({'result': False, 'msg': 'The original password and the new password cannot be empty.'}, status=400)
+
+            if not user.check_password(old_password):
+                return Response({'result': False, 'msg': 'The original password is incorrect.'}, status=400)
+
+            if len(new_password) < 6:
+                return Response({'result': False, 'msg': 'The new password must be at least 6 characters long.'}, status=400)
+
+            user.set_password(new_password)
+            user.save()
+
+            return Response({'result': True, 'msg': 'Password changed successfully!'})
+        except Exception as e:
+            return Response({'result': False, 'msg': str(e)}, status=500)

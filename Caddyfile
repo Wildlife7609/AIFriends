@@ -11,9 +11,9 @@
     tls /etc/caddy/certs/cert.pem /etc/caddy/certs/key.pem
 
     # 直接伺服 Vue 编译产物 + Django admin/drf 静态文件
-    # 绕过 Gunicorn，由 Caddy 直接读取文件系统，速度极快
-    handle /static/* {
-        root * /var/www/aifriends
+    # handle_path 会自动剥离 /static 前缀，映射到 /var/www/aifriends/static 目录下
+    handle_path /static/* {
+        root * /var/www/aifriends/static
         file_server
     }
 

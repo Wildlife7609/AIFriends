@@ -6,6 +6,7 @@ from django.contrib.auth.models import User
 
 class RegisterView(APIView):
     def post(self, request):
+        return Response({'result': False, 'msg': 'Registration is currently unavailable.'}, status=400)
         try:
             username = request.data.get('username', '').strip()
             password = request.data.get('password', '').strip()

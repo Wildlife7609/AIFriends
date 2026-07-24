@@ -14,17 +14,17 @@ defineExpose({
 </script>
 
 <template>
-    <div class="flex flex-col w-full">
-        <div class="flex justify-between items-end mb-2 px-1">
-            <span class="text-sm font-semibold text-base-content/80">Bio</span>
-            <span class="text-xs text-base-content/50">
+    <div class="form-control w-full">
+        <label class="label justify-between items-end">
+            <span class="label-text font-semibold text-base-content/80">Bio</span>
+            <span class="label-text-alt text-xs text-base-content/50">
                 <span :class="{ 'text-error font-bold': (myProfile?.length || 0) >= 500 }">
                     {{ myProfile?.length || 0 }}
                 </span>
                 / 500
             </span>
-        </div>
-        <textarea v-model="myProfile" maxlength="500"
+        </label>
+        <textarea v-model="myProfile" maxlength="500" placeholder="Tell us about yourself..."
             class="textarea textarea-bordered textarea-primary w-full h-32 bg-base-100/50 focus:bg-base-100 shadow-sm focus:shadow-md transition-shadow leading-relaxed resize-none"></textarea>
     </div>
 </template>

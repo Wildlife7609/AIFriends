@@ -10,11 +10,10 @@
 
 import axios from "axios"
 import { useUserStore } from "@/stores/user.js";
-
-const BASE_URL = 'http://127.0.0.1:8000'
+import CONFIG_API from "@/js/config/config.js";
 
 const api = axios.create({
-    baseURL: BASE_URL,
+    baseURL: CONFIG_API.HTTP_URL,
     withCredentials: true,
 })
 
@@ -68,7 +67,7 @@ api.interceptors.response.use(
                 if (!isRefreshing) {
                     isRefreshing = true
                     axios.post(
-                        `${BASE_URL}/api/user/account/refresh_token/`,
+                        `${CONFIG_API.HTTP_URL}/api/user/account/refresh_token/`,
                         {},
                         { withCredentials: true, timeout: 5000 }
                     ).then(res => {

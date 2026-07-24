@@ -2,6 +2,7 @@
 import Username from './components/Username.vue';
 import Photo from '@/components/photo/Photo.vue';
 import Profile from './components/Profile.vue';
+import Password from './components/Password.vue';
 import { useUserStore } from '@/stores/user'
 import api from '@/js/http/api.js'
 import { useTemplateRef } from 'vue';
@@ -88,7 +89,8 @@ async function saveChanges() {
 </script>
 
 <template>
-    <div class="flex justify-center items-start h-full p-6 bg-base-200/30">
+    <div class="flex flex-col items-center h-full p-6 bg-base-200/30 overflow-y-auto gap-8">
+        <!-- Card 1: Personal Profile -->
         <div
             class="card bg-base-100 shadow-2xl shadow-base-300/50 w-full max-w-4xl border border-base-200/60 mt-8 transition-shadow transition-transform duration-300 hover:shadow-3xl">
             <div class="card-body p-8 sm:p-10">
@@ -115,11 +117,27 @@ async function saveChanges() {
                             <button class="btn btn-ghost hover:bg-base-200 transition-transform">Cancel</button>
                             <button @click="saveChanges"
                                 class="btn btn-primary px-8 shadow-lg shadow-primary/30 hover:scale-[1.02] transition-transform">
-                                Save Changes
+                                Save Profile
                             </button>
                         </div>
                     </div>
                 </div>
+            </div>
+        </div>
+
+        <!-- Card 2: Account Security / Change Password -->
+        <div
+            class="card bg-base-100 shadow-2xl shadow-base-300/50 w-full max-w-4xl border border-base-200/60 mb-8 transition-shadow transition-transform duration-300 hover:shadow-3xl">
+            <div class="card-body p-8 sm:p-10">
+                <div class="border-b border-base-200 pb-4 mb-8">
+                    <h2
+                        class="text-3xl font-extrabold bg-clip-text text-transparent bg-gradient-to-r from-primary to-secondary">
+                        Account Security
+                    </h2>
+                    <p class="text-base-content/60 mt-1">Change your account password securely.</p>
+                </div>
+
+                <Password @toast="(msg, isSuccess) => showToast(msg, isSuccess)" />
             </div>
         </div>
     </div>
