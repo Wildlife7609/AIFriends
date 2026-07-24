@@ -12,7 +12,7 @@ services:
       - "127.0.0.1:8000:8000"
     env_file:
       # 包含 GEMINI_API_KEY, DB_*, SECRET_KEY, DEBUG, ALLOWED_HOSTS 等
-      - ./backend/.env
+      - .env
     volumes:
       # 用户上传文件：容器内 /app/media ↔ 宿主机 /var/www/aifriends/media
       - /var/www/aifriends/media:/app/media
