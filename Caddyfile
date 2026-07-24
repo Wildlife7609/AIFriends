@@ -6,7 +6,10 @@
 # 验证语法：sudo caddy validate --config /etc/caddy/Caddyfile
 # 重载配置：sudo systemctl reload caddy
 
-yourdomain.com {
+*.aifriends.de5.net, aifriends.de5.net {
+    # 配置 Cloudflare Origin 自定义证书（一张证书支持 aifriends.de5.net 和 *.aifriends.de5.net）
+    tls /etc/caddy/certs/cert.pem /etc/caddy/certs/key.pem
+
     # 直接伺服 Vue 编译产物 + Django admin/drf 静态文件
     # 绕过 Gunicorn，由 Caddy 直接读取文件系统，速度极快
     handle /static/* {
