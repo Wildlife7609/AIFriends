@@ -193,11 +193,19 @@ SIMPLE_JWT = {
 # 配置跨域
 CORS_ALLOW_CREDENTIALS = True
 
-CORS_ALLOWED_ORIGINS = [
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-    # 生产环境域名（部署时替换为你的实际域名）
-    # "https://yourdomain.com",
+_cors_env = os.getenv('CORS_ALLOWED_ORIGINS')
+if _cors_env:
+    CORS_ALLOWED_ORIGINS = [origin.strip() for origin in _cors_env.split(',') if origin.strip()]
+else:
+    CORS_ALLOWED_ORIGINS = [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "https://aifriends.de5.net",
+    ]
+
+# 自动支持所有子域名跨域（如 www.aifriends.de5.net）
+CORS_ALLOWED_ORIGIN_REGEXES = [
+    r"^https://.*\.aifriends\.de5\.net$",
 ]
 
 # ── 反向代理 HTTPS 配置（Caddy TLS 终止后转 HTTP 给 Gunicorn）──────────────
