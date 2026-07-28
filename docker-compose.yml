@@ -14,12 +14,5 @@ services:
       # 包含 GEMINI_API_KEY, DB_*, SECRET_KEY, DEBUG, ALLOWED_HOSTS 等
       - .env
     volumes:
-      # 用户上传文件：容器内 /app/media ↔ 宿主机 /var/www/aifriends/media
-      - /var/www/aifriends/media:/app/media
       # 静态文件：宿主机目录名必须是 "static"，与 Caddyfile 的 /static/* 前缀一致
       - /var/www/aifriends/static:/app/staticfiles
-      # LanceDB 向量数据库：用 named volume 持久化，防止容器重建后数据丢失
-      - lancedb_data:/app/lancedb
-
-volumes:
-  lancedb_data:

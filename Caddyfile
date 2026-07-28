@@ -17,12 +17,6 @@
         file_server
     }
 
-    # 直接伺服用户上传的媒体文件（头像、角色图片等）
-    handle /media/* {
-        root * /var/www/aifriends
-        file_server
-    }
-
     # 其余所有请求（API、SPA 页面）代理到 Gunicorn
     handle {
         reverse_proxy localhost:8000
