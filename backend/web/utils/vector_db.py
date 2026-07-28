@@ -15,7 +15,11 @@ class LoreVectorService:
         self.table_name = table_name
         self.dimension = dimension
         self.chunk_size = chunk_size
-        self.db_path = os.path.join(settings.BASE_DIR, 'lancedb')
+        if getattr(settings, 'USE_GCS', False):
+            bucket_name = getattr(settings, 'GS_BUCKET_NAME', 'aifriends-storage')
+            self.db_path = f"gs://{bucket_name}/lancedb"
+        else:
+            self.db_path = os.path.join(settings.BASE_DIR, 'lancedb')
         self._db = None
         self._client = None
 
@@ -23,7 +27,8 @@ class LoreVectorService:
     def db(self):
         """Lazy loader for LanceDB database connection."""
         if self._db is None:
-            os.makedirs(self.db_path, exist_ok=True)
+            if not self.db_path.startswith("gs://"):
+                os.makedirs(self.db_path, exist_ok=True)
             self._db = lancedb.connect(self.db_path)
         return self._db
 

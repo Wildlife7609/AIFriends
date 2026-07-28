@@ -149,8 +149,30 @@ STATICFILES_DIRS = [
     BASE_DIR / 'static',
 ]
 
-MEDIA_URL = '/media/'      # 使用相对路径，避免生产环境出现 http:// 混合内容错误
-MEDIA_ROOT = BASE_DIR / 'media'
+# ── Google Cloud Storage (GCS) 配置 ──────────────────────────────────────
+USE_GCS = os.getenv('USE_GCS', 'False') == 'True'
+
+if USE_GCS:
+    GS_BUCKET_NAME = os.getenv('GS_BUCKET_NAME', 'aifriends-storage')
+    GS_LOCATION = os.getenv('GS_LOCATION', 'media').strip('/')
+    STORAGES = {
+        "default": {
+            "BACKEND": "storages.backends.gcloud.GoogleCloudStorage",
+            "OPTIONS": {
+                "bucket_name": GS_BUCKET_NAME,
+                "location": GS_LOCATION,
+                "default_acl": None,
+                "file_overwrite": False,
+            },
+        },
+        "staticfiles": {
+            "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+        },
+    }
+    MEDIA_URL = f'https://storage.googleapis.com/{GS_BUCKET_NAME}/{GS_LOCATION}/'
+else:
+    MEDIA_URL = '/media/'      # 使用相对路径，避免生产环境出现 http:// 混合内容错误
+    MEDIA_ROOT = BASE_DIR / 'media'
 
 STATIC_ROOT = BASE_DIR / 'staticfiles'  # collectstatic 输出目录，供 Caddy 直接伺服
 
