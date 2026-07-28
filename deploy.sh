@@ -14,13 +14,19 @@ REMOTE_PATH="/home/${VM_USER}/aifriends"
 IMAGE_TAG="us-west1-docker.pkg.dev/your-gcp-project-id/aifriends-repo/aifriends:latest"
 
 # 从 .env 加载敏感配置（SSH_PORT 等）
-if [ -f .env ]; then
-    export $(grep -E '^SSH_PORT=' .env | xargs)
+if [ -f backend/.env ]; then
+    export $(grep -E '^SSH_PORT=' backend/.env | xargs)
 fi
 SSH_PORT=${SSH_PORT:-22}   # 若未设置则默认 22
 
-# gcloud ssh/scp 公共参数
-GCLOUD_FLAGS="--zone=${VM_ZONE} --quiet"
+# 动态获取 VM 公网 IP（无需硬编码）
+VM_IP=$(gcloud compute instances describe ${VM_NAME} --zone=${VM_ZONE} --format='get(networkInterfaces[0].accessConfigs[0].natIP)')
+SSH_KEY="${HOME}/.ssh/google_compute_engine"
+
+# ssh/scp 公共参数（原生命令，完整支持自定义端口）
+SSH_OPTS="-i ${SSH_KEY} -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -q"
+SCP_OPTS="${SSH_OPTS} -P ${SSH_PORT}"   # scp 端口用大写 -P
+SSH_OPTS="${SSH_OPTS} -p ${SSH_PORT}"   # ssh 端口用小写 -p
 
 echo "=================================================="
 echo "🚀 开始 AIFriends 自动化部署..."
@@ -33,14 +39,14 @@ docker push ${IMAGE_TAG}
 
 # 2. 同步配置文件
 echo "📦 [2/5] 正在同步 Caddyfile、docker-compose.yml 与 .env 到 VM..."
-gcloud compute scp --scp-flag="-P ${SSH_PORT}" Caddyfile ${VM_NAME}:~/Caddyfile ${GCLOUD_FLAGS}
-gcloud compute ssh ${VM_NAME} ${GCLOUD_FLAGS} --ssh-flag="-p ${SSH_PORT}" -- "mkdir -p ${REMOTE_PATH}"
-gcloud compute scp --scp-flag="-P ${SSH_PORT}" docker-compose.yml ${VM_NAME}:${REMOTE_PATH}/docker-compose.yml ${GCLOUD_FLAGS}
-gcloud compute scp --scp-flag="-P ${SSH_PORT}" .env ${VM_NAME}:${REMOTE_PATH}/.env ${GCLOUD_FLAGS}
+scp ${SCP_OPTS} Caddyfile ${VM_USER}@${VM_IP}:~/Caddyfile
+ssh ${SSH_OPTS} ${VM_USER}@${VM_IP} "mkdir -p ${REMOTE_PATH}"
+scp ${SCP_OPTS} docker-compose.yml ${VM_USER}@${VM_IP}:${REMOTE_PATH}/docker-compose.yml
+scp ${SCP_OPTS} backend/.env ${VM_USER}@${VM_IP}:${REMOTE_PATH}/.env
 
 # 3. 在 VM 上平滑重载 Caddy & 重启 Docker
 echo "🔄 [3/5] 在 VM 上拉取最新镜像并重启服务..."
-gcloud compute ssh ${VM_NAME} ${GCLOUD_FLAGS} --ssh-flag="-p ${SSH_PORT}" -- bash << EOF
+ssh ${SSH_OPTS} ${VM_USER}@${VM_IP} bash << EOF
     # 覆盖并加载最新 Caddyfile
     if [ -f ~/Caddyfile ]; then
         sudo mv ~/Caddyfile /etc/caddy/Caddyfile
@@ -56,7 +62,7 @@ EOF
 
 # 4. 自动提取最新的静态文件给 Caddy 伺服
 echo "✨ [4/5] 自动从最新镜像中提取静态资源到 /var/www/aifriends/static/ ..."
-gcloud compute ssh ${VM_NAME} ${GCLOUD_FLAGS} --ssh-flag="-p ${SSH_PORT}" -- bash << EOF
+ssh ${SSH_OPTS} ${VM_USER}@${VM_IP} bash << EOF
     sudo mkdir -p /var/www/aifriends/static
     sudo docker run --rm -v /var/www/aifriends/static:/target ${IMAGE_TAG} cp -r /app/staticfiles/. /target/
     sudo chmod -R 755 /var/www/aifriends
