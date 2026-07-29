@@ -55,7 +55,9 @@ class CharacterGetListView(APIView):
                 'data': data
             })
         except Exception as e:
+            import logging
+            logging.getLogger('django').error("CharacterGetList exception: %s", e, exc_info=True)
             return Response({
                 'result': False,
-                'msg': str(e)
+                'msg': 'An internal server error occurred while retrieving characters. Please try again later.'
             }, status=500)

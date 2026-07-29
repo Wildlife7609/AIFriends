@@ -51,6 +51,8 @@ class UpdateProfileView(APIView):
             },
             })
         except Exception as e:
-            return Response({"result":False,"msg":str(e)})
+            import logging
+            logging.getLogger('django').error("UpdateProfile exception: %s", e, exc_info=True)
+            return Response({"result": False, "msg": "An internal server error occurred. Please try again later."}, status=500)
 
 

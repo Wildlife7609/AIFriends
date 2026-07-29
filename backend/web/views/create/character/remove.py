@@ -37,7 +37,9 @@ class CharacterRemoveView(APIView):
             })
 
         except Exception as e:
+            import logging
+            logging.getLogger('django').error("RemoveCharacter exception: %s", e, exc_info=True)
             return Response({
                 'result': False,
-                'msg': str(e)
+                'msg': 'An internal server error occurred while deleting character. Please try again later.'
             }, status=500)

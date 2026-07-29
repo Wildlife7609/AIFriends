@@ -19,7 +19,9 @@ class CheckImageView(APIView):
                 friend__me__user=request.user
             ).first()
         except Exception as e:
-            return Response({'result': 'error', 'msg': str(e)}, status=500)
+            import logging
+            logging.getLogger('chat').error("CheckImage exception: %s", e, exc_info=True)
+            return Response({'result': 'error', 'msg': 'Failed to check image status. Please try again later.'}, status=500)
 
         if image_msg:
             return Response({

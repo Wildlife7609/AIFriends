@@ -44,4 +44,6 @@ class LoginView(APIView):
                 return response
             return Response({'result': False, 'msg': 'Invalid username or password.'}, status=400)
         except Exception as e:
-            return Response({'result': False, 'msg': str(e)}, status=500)
+            import logging
+            logging.getLogger('django').error("Login exception: %s", e, exc_info=True)
+            return Response({'result': False, 'msg': 'Server internal error. Please try again.'}, status=500)

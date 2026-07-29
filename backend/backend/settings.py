@@ -155,6 +155,8 @@ USE_GCS = os.getenv('USE_GCS', 'False') == 'True'
 if USE_GCS:
     GS_BUCKET_NAME = os.getenv('GS_BUCKET_NAME', 'aifriends-storage')
     GS_LOCATION = os.getenv('GS_LOCATION', 'media').strip('/')
+    # 本地开发默认为 False（无需私钥，不卡顿）；生产环境如需防盗链签名可通过 .env 设为 True
+    GS_QUERYSTRING_AUTH = os.getenv('GS_QUERYSTRING_AUTH', 'False') == 'True'
     STORAGES = {
         "default": {
             "BACKEND": "storages.backends.gcloud.GoogleCloudStorage",
@@ -163,6 +165,7 @@ if USE_GCS:
                 "location": GS_LOCATION,
                 "default_acl": None,
                 "file_overwrite": False,
+                "querystring_auth": GS_QUERYSTRING_AUTH,
             },
         },
         "staticfiles": {

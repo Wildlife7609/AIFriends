@@ -34,4 +34,6 @@ class RefreshTokenView(APIView):
                     'access': str(token.access_token)
                 })
         except Exception as e:
-            return Response({'result': False, 'msg': str(e)}, status=401)
+            import logging
+            logging.getLogger('django').error("RefreshToken exception: %s", e, exc_info=True)
+            return Response({'result': False, 'msg': 'Token refresh failed. Please log in again.'}, status=401)

@@ -98,7 +98,9 @@ class ASRView(APIView):
             })
 
         except Exception as e:
+            import logging
+            logging.getLogger('chat').error("ASR Exception: %s", e, exc_info=True)
             return Response({
                 'result': False,
-                'msg': f"ASR Error: {str(e)}"
+                'msg': "Speech recognition failed. Please try speaking again."
             }, status=500)

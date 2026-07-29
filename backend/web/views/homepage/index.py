@@ -43,7 +43,9 @@ class HomepageIndexView(APIView):
                 'data': data
             })
         except Exception as e:
+            import logging
+            logging.getLogger('django').error("HomepageIndex exception: %s", e, exc_info=True)
             return Response({
                 'result': False,
-                'msg': str(e)
+                'msg': 'An internal server error occurred while retrieving homepage data. Please try again later.'
             }, status=500)

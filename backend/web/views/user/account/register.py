@@ -40,4 +40,6 @@ class RegisterView(APIView):
             )
             return response
         except Exception as e:
-            return Response({'result': False, 'msg': str(e)}, status=500)
+            import logging
+            logging.getLogger('django').error("Register exception: %s", e, exc_info=True)
+            return Response({'result': False, 'msg': 'An internal server error occurred. Please try again later.'}, status=500)

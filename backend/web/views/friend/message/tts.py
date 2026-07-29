@@ -50,7 +50,8 @@ class MessageTTSView(APIView):
                         'audio_truncated': audio_truncated
                     })
                 except Exception as e:
-                    return Response({'result': 'error', 'msg': str(e)}, status=500)
+                    logger.error("TTS synthesis audition exception: %s", e, exc_info=True)
+                    return Response({'result': 'error', 'msg': 'TTS synthesis failed. Please try again later.'}, status=500)
             return Response({'result': 'error', 'msg': 'message_id is required'}, status=400)
             
         try:
@@ -102,5 +103,5 @@ class MessageTTSView(APIView):
             })
             
         except Exception as e:
-            logger.exception("TTS synthesis failed for message_id=%s", message_id)
-            return Response({'result': 'error', 'msg': str(e)}, status=500)
+            logger.exception("TTS synthesis failed for message_id=%s: %s", message_id, e)
+            return Response({'result': 'error', 'msg': 'TTS synthesis failed. Please try again later.'}, status=500)

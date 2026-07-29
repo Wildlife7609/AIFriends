@@ -73,5 +73,5 @@ class CharacterPreviewImageView(APIView):
             logger.error("❌ [Image Preview API] Preview image generation failed: %s", e, exc_info=True)
             return Response({
                 'result': False,
-                'msg': str(e)
+                'msg': 'Failed to generate preview image. Please check your image prompt and try again.'
             }, status=500)

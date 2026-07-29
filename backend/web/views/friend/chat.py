@@ -462,7 +462,8 @@ class FriendChatView(APIView):
             return response
 
         except Exception as e:
+            logger.error("AI Chat Exception: %s", e, exc_info=True)
             return Response({
                 'result': False,
-                'msg': f"AI Chat Error: {str(e)}"
+                'msg': "An error occurred during AI chat processing. Please try again later."
             }, status=500)
