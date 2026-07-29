@@ -1,6 +1,7 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
+from django.core.files.storage import default_storage
 from web.models.friend import Friend, Message
 
 class GetHistoryView(APIView):
@@ -36,7 +37,7 @@ class GetHistoryView(APIView):
             output_val = m.output  # 保留相对路径，前端拼接 HTTP_URL
             audio_url = ""
             if m.audio_file:
-                audio_url = f"/media/{m.audio_file}"
+                audio_url = default_storage.url(m.audio_file)
 
             replies_data = []
             # pyrefly: ignore [missing-attribute]

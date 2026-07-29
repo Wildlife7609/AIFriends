@@ -25,7 +25,7 @@ urlpatterns = [
 ]
 
 # 仅限开发阶段使用。生产阶段需要在nginx里配置。
-if settings.DEBUG:
+if settings.DEBUG and hasattr(settings, 'MEDIA_ROOT'):
     urlpatterns += static(
         '/assets/',
         document_root=settings.BASE_DIR / 'static/frontend/assets'
