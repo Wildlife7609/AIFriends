@@ -2,7 +2,7 @@ import os
 import uuid
 import threading
 import logging
-from typing import Annotated, Sequence, Optional
+from typing import Annotated, Sequence
 from dataclasses import dataclass, field
 from django.utils.timezone import localtime, now
 from django.core.files.base import ContentFile
