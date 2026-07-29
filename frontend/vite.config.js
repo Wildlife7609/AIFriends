@@ -20,7 +20,13 @@ export default defineConfig(({ command }) => {
 
     server: {
       host: '127.0.0.1',
-      port: 5173
+      port: 5173,
+      proxy: {
+        '/media': {
+          target: 'http://127.0.0.1:8000',
+          changeOrigin: true,
+        }
+      }
     },
 
     resolve: {
