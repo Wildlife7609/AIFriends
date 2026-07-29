@@ -134,7 +134,7 @@ const submitCharacter = async () => {
             showToast(data.msg || 'Creation failed', false)
         }
     } catch (error) {
-        showToast(error.message || 'An error occurred', false)
+        showToast(error.response?.data?.msg || error.message || 'An error occurred', false)
     } finally {
         isSubmitting.value = false
     }

@@ -64,7 +64,7 @@ const handlePreview = async () => {
             previewError.value = data.msg || 'Failed to generate preview image.'
         }
     } catch (err) {
-        previewError.value = err.message || 'An error occurred during preview generation.'
+        previewError.value = err.response?.data?.msg || err.message || 'An error occurred during preview generation.'
     } finally {
         isPreviewing.value = false
     }

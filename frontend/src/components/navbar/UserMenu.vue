@@ -28,7 +28,7 @@ async function handleLogout() {
     } catch (error) {
         user.logout()
         router.push({ name: 'homepage' }).catch(() => { })
-        errorMessage.value = error.message
+        errorMessage.value = error.response?.data?.msg || error.message
     }
 }
 

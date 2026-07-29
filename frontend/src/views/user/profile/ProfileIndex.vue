@@ -83,7 +83,7 @@ async function saveChanges() {
             showToast(data.msg || 'Update failed', false)
         }
     } catch (error) {
-        showToast(error.message, false)
+        showToast(error.response?.data?.msg || error.message || 'Update failed', false)
     }
 }
 </script>

@@ -38,7 +38,7 @@ async function handleRegister() {
                 errorMessage.value = data.msg
             }
         } catch (error) {
-            errorMessage.value = error.message
+            errorMessage.value = error.response?.data?.msg || error.message
         }
     }
 }

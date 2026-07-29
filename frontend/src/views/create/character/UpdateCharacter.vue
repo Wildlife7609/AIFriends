@@ -147,7 +147,7 @@ onMounted(async () => {
             safeSetTimeout(() => router.push('/404'), 1500)
         }
     } catch (error) {
-        showToast(error.message || 'An error occurred fetching character', false)
+        showToast(error.response?.data?.msg || error.message || 'An error occurred fetching character', false)
         safeSetTimeout(() => router.push('/404'), 1500)
     } finally {
         isFetching.value = false
@@ -219,7 +219,7 @@ const submitCharacter = async () => {
             showToast(data.msg || 'Update failed', false)
         }
     } catch (error) {
-        showToast(error.message || 'An error occurred', false)
+        showToast(error.response?.data?.msg || error.message || 'An error occurred', false)
     } finally {
         isSubmitting.value = false
     }
