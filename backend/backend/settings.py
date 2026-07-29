@@ -163,7 +163,7 @@ if USE_GCS:
                 "location": GS_LOCATION,
                 "default_acl": None,
                 "file_overwrite": False,
-                "service_account_email": os.getenv('GS_SERVICE_ACCOUNT_EMAIL'),
+                "iam_sign_blob": True,          # 👈 开启 IAM SignBlob API 签名
             },
         },
         "staticfiles": {
