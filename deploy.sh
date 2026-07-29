@@ -39,6 +39,9 @@ docker push ${IMAGE_TAG}
 
 # 2. 同步配置文件
 echo "📦 [2/5] 正在同步 Caddyfile、docker-compose.yml 与 .env 到 VM..."
+# 自动通过 gcloud 刷新与同步 SSH 公钥元数据
+gcloud compute ssh ${VM_NAME} --zone=${VM_ZONE} --ssh-flag="-p ${SSH_PORT}" --command="true" --quiet
+
 scp ${SCP_OPTS} Caddyfile ${VM_USER}@${VM_IP}:~/Caddyfile
 ssh ${SSH_OPTS} ${VM_USER}@${VM_IP} "mkdir -p ${REMOTE_PATH}"
 scp ${SCP_OPTS} docker-compose.yml ${VM_USER}@${VM_IP}:${REMOTE_PATH}/docker-compose.yml
