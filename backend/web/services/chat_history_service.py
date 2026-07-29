@@ -1,8 +1,8 @@
-import os
 import uuid
 import threading
 import logging
-from django.conf import settings
+from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
 from django.utils.timezone import now
 
 logger = logging.getLogger('chat')
@@ -81,15 +81,11 @@ class ChatHistoryService:
                     # MP3 can be concatenated directly
                     final_audio = b"".join(accumulated_audio_bytes)
                     
-                # Save file to media/audio_replies/
+                # Save file to storage (local or GCS)
                 filename = f"msg_{uuid.uuid4().hex}.{audio_format}"
                 relative_path = f"audio_replies/{filename}"
-                full_path = os.path.join(settings.MEDIA_ROOT, "audio_replies", filename)
-                os.makedirs(os.path.dirname(full_path), exist_ok=True)
-                
-                with open(full_path, "wb") as f:
-                    f.write(final_audio)
-                    
+                default_storage.save(relative_path, ContentFile(final_audio))
+
                 audio_relative_path = relative_path
             except Exception as e:
                 logger.error("Error saving persistent audio file in ChatHistoryService: %s", e, exc_info=True)

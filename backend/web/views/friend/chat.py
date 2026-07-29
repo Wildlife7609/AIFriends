@@ -12,6 +12,8 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.renderers import BaseRenderer
 from django.http import StreamingHttpResponse
+from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
 
 from web.models.friend import Friend
 from web.services.agent_service import AgentService
@@ -412,15 +414,10 @@ class FriendChatView(APIView):
                                 final_audio = b"".join(accumulated_audio_bytes)
                                 
                             import uuid
-                            from django.conf import settings
                             filename = f"msg_{uuid.uuid4().hex}.{audio_format}"
                             relative_path = f"audio_replies/{filename}"
-                            full_path = os.path.join(settings.MEDIA_ROOT, "audio_replies", filename)
-                            os.makedirs(os.path.dirname(full_path), exist_ok=True)
-                            
-                            with open(full_path, "wb") as f:
-                                f.write(final_audio)
-                                
+                            default_storage.save(relative_path, ContentFile(final_audio))
+
                             if new_message:
                                 new_message.audio_file = relative_path
                                 new_message.save()
@@ -431,7 +428,7 @@ class FriendChatView(APIView):
                     if new_message:
                         audio_url = ""
                         if new_message.audio_file:
-                            audio_url = f"/media/{new_message.audio_file}"
+                            audio_url = default_storage.url(new_message.audio_file)
 
                         meta_data = {
                             'id': new_message.id,

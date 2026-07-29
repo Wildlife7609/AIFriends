@@ -1,9 +1,10 @@
-import os
 import logging
+import base64
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from django.conf import settings
+from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
 from web.models.friend import Message
 from web.utils.tts import synthesize_audio
 
@@ -61,7 +62,7 @@ class MessageTTSView(APIView):
             
         # If the audio file is already generated, return its URL directly
         if message.audio_file:
-            audio_url = f"/media/{message.audio_file}"
+            audio_url = default_storage.url(message.audio_file)
             return Response({
                 'result': 'success',
                 'audio_url': audio_url
@@ -87,17 +88,13 @@ class MessageTTSView(APIView):
             import uuid
             filename = f"msg_{uuid.uuid4().hex}.{audio_format}"
             relative_path = f"audio_replies/{filename}"
-            full_path = os.path.join(settings.MEDIA_ROOT, "audio_replies", filename)
-            os.makedirs(os.path.dirname(full_path), exist_ok=True)
-            
-            with open(full_path, "wb") as f:
-                f.write(audio_bytes)
-                
+            default_storage.save(relative_path, ContentFile(audio_bytes))
+
             # Save path in DB
             message.audio_file = relative_path
             message.save()
-            
-            audio_url = f"/media/{message.audio_file}"
+
+            audio_url = default_storage.url(message.audio_file)
             return Response({
                 'result': 'success',
                 'audio_url': audio_url,

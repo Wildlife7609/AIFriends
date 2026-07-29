@@ -5,7 +5,8 @@ import logging
 from typing import Annotated, Sequence, Optional
 from dataclasses import dataclass, field
 from django.utils.timezone import localtime, now
-from django.conf import settings
+from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
 
 logger = logging.getLogger('chat')
 
@@ -162,11 +163,9 @@ class AgentService:
 
                     if image_bytes:
                         unique_filename = f"{uuid.uuid4().hex}.jpg"
-                        filepath = os.path.join(settings.MEDIA_ROOT, "selfies", unique_filename)
-                        os.makedirs(os.path.dirname(filepath), exist_ok=True)
-                        with open(filepath, 'wb') as f:
-                            f.write(image_bytes)
-                        db_image_url = f"/media/selfies/{unique_filename}"
+                        storage_name = f"selfies/{unique_filename}"
+                        default_storage.save(storage_name, ContentFile(image_bytes))
+                        db_image_url = default_storage.url(storage_name)
                         self.generated_images.append(db_image_url)  # list.append 是线程安全的
                         logger.info("✅ [照片生成 ASYNC] 完成: %s", db_image_url)
 
