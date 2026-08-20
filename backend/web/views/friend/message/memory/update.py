@@ -49,9 +49,6 @@ def update_memory(friend):
             model="gemini-3.7-flash",
             contents=prompt,
             config=types.GenerateContentConfig(
-                thinking_config=types.ThinkingConfig(
-            thinking_level="low"
-        ),
                 response_mime_type="application/json",
                 response_schema=MemoryUpdateSchema,
             )

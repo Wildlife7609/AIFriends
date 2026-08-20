@@ -247,7 +247,6 @@ class AgentService:
             llm = ChatGoogleGenerativeAI(
                 model="gemini-3.7-flash",
                 google_api_key=api_key,
-                thinking_level="low",
             )
 
             llm_with_tools = llm.bind_tools(tools + [{"google_search": {}}],
