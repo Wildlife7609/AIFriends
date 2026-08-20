@@ -87,7 +87,6 @@ class ASRView(APIView):
                     )
                 ]
             )
-
             transcription = response.text or ""
             # Strip whitespace
             transcription = transcription.strip()
