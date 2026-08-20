@@ -85,12 +85,7 @@ class ASRView(APIView):
                     types.Part.from_text(
                         text=system_instruction
                     )
-                ],
-                config=types.GenerateContentConfig(
-                    thinking_config=types.ThinkingConfig(
-                        thinking_level="low"
-                    )
-                )
+                ]
             )
 
             transcription = response.text or ""
