@@ -36,7 +36,7 @@ class CharacterPreviewImageView(APIView):
             logger.info("📸 [Image Preview API] Starting preview generation for prompt: '%s'", detailed_prompt)
 
             response = client.models.generate_content(
-                model='gemini-3.1-flash-image-preview',
+                model='gemini-3.1-flash-lite-image',
                 contents=detailed_prompt,
                 config=google_types.GenerateContentConfig(
                     response_modalities=["IMAGE"],

@@ -62,7 +62,7 @@ function handlePushBackMessage(msg) {
         if (msg.message_type === 'image' && m.message_type === 'image' && m.content === msg.content) return true
         return false
     })
-    
+
     if (isDuplicate) {
         console.log("📸 [handlePushBackMessage] Suppressed duplicate image/message:", msg)
         return
@@ -79,14 +79,14 @@ function handleAddToLastMessage(delta, meta) {
         console.warn("⚠️ [handleAddToLastMessage] No target assistant text message found in history to append to.")
         return
     }
-    
+
     if (meta) {
         console.log("📝 [handleAddToLastMessage] Applying final meta to message:", last.id || 'placeholder', "meta:", meta)
         last.content = meta.output
         last.time = meta.create_time
         last.id = `ai-${meta.id}`
         last.audio_url = resolveMediaUrl(meta.audio_url)
-        
+
         // Autoplay if enabled, but only if we weren't already playing the chunks in real-time,
         // we haven't already played/queued the streaming chunks for this message,
         // and the user hasn't manually interrupted/interacted with other audio.
@@ -111,10 +111,10 @@ onUnmounted(() => {
 
 function handleImagePending(parentMessageId) {
     console.log("📸 [handleImagePending] Background image generation started for parent text message:", parentMessageId)
-    
+
     let attempts = 0
     const maxAttempts = 40 // Poll every 3s, total 120s (2 minutes) max wait
-    
+
     const pollInterval = setInterval(async () => {
         attempts++
         if (attempts > maxAttempts) {
@@ -123,7 +123,7 @@ function handleImagePending(parentMessageId) {
             activePollIntervals.value = activePollIntervals.value.filter(i => i !== pollInterval)
             return
         }
-        
+
         try {
             const res = await api.get('/api/friend/message/check_image/', {
                 params: { parent_message_id: parentMessageId }
@@ -132,9 +132,9 @@ function handleImagePending(parentMessageId) {
                 console.log("📸 [handleImagePending] Image ready!", res.data.message)
                 clearInterval(pollInterval)
                 activePollIntervals.value = activePollIntervals.value.filter(i => i !== pollInterval)
-                
+
                 const imgUrl = resolveMediaUrl(res.data.message.output)
-                
+
                 // Add the image to the message list
                 handlePushBackMessage({
                     id: `ai-${res.data.message.id}`,
@@ -149,8 +149,8 @@ function handleImagePending(parentMessageId) {
         } catch (e) {
             console.error("📸 [handleImagePending] Error polling image:", e)
         }
-    }, 3000)
-    
+    }, 1000)
+
     activePollIntervals.value.push(pollInterval)
 }
 
@@ -205,11 +205,11 @@ const handleAudioChunk = (base64Data) => {
                 const isWav = props.friend?.character?.voice_id?.startsWith('gemini:') || !props.friend?.character?.voice_id
                 const mimeType = isWav ? 'audio/wav' : 'audio/mpeg'
                 const audioUrl = `data:${mimeType};base64,${base64Data}`
-                
+
                 streamingAudioQueue.push(audioUrl)
                 streamingPlayingMsg.value = last
                 last.hasPlayedStreaming = true // Mark that streaming audio has been played/queued for this message
-                
+
                 if (!isPlayingStreamingQueue) {
                     playNextStreamingChunk()
                 }
@@ -236,7 +236,7 @@ const playNextStreamingChunk = () => {
     isPlayingStreamingQueue = true
     const chunkUrl = streamingAudioQueue.shift()
     currentStreamingAudio = new Audio(chunkUrl)
-    
+
     if (streamingPlayingMsg.value) {
         streamingPlayingMsg.value.playState = 'playing'
     }
@@ -260,7 +260,7 @@ const stopStreamingQueueAudio = () => {
     if (currentStreamingAudio) {
         try {
             currentStreamingAudio.pause()
-        } catch (e) {}
+        } catch (e) { }
         currentStreamingAudio = null
     }
     streamingAudioQueue = []
@@ -317,7 +317,7 @@ const playMessageAudio = async (msg) => {
 
         // Create new Audio element and play
         activeAudio = new Audio(resolveMediaUrl(url))
-        
+
         activeAudio.onplaying = () => {
             if (currentPlayingMsg.value === msg) {
                 msg.playState = 'playing'
@@ -349,7 +349,7 @@ const stopCurrentMessageAudio = () => {
     if (activeAudio) {
         try {
             activeAudio.pause()
-        } catch (e) {}
+        } catch (e) { }
         activeAudio = null
     }
     stopStreamingQueueAudio()
@@ -369,23 +369,17 @@ defineExpose({ showModal })
 <template>
     <Teleport to="body">
         <Transition name="chat-modal">
-            <div
-                v-if="isOpen"
-                class="fixed inset-0 z-[9999] flex items-center justify-center"
-                :class="isFullscreen ? 'p-0' : 'p-4'"
-                @click.self="closeModal">
+            <div v-if="isOpen" class="fixed inset-0 z-[9999] flex items-center justify-center"
+                :class="isFullscreen ? 'p-0' : 'p-4'" @click.self="closeModal">
 
                 <!-- Backdrop -->
                 <div class="absolute inset-0 bg-black/60 backdrop-blur-sm pointer-events-none"></div>
 
                 <!-- Modal panel -->
-                <div
-                    class="relative z-10 flex flex-col border transition-all duration-1000 overflow-hidden"
-                    :class="[
-                        isFullscreen ? 'w-full h-full rounded-none' : 'w-full max-w-lg h-[65vh] rounded-3xl',
-                        'panel-default'
-                    ]"
-                    :style="modalStyle">
+                <div class="relative z-10 flex flex-col border transition-all duration-1000 overflow-hidden" :class="[
+                    isFullscreen ? 'w-full h-full rounded-none' : 'w-full max-w-lg h-[65vh] rounded-3xl',
+                    'panel-default'
+                ]" :style="modalStyle">
 
                     <!-- Background overlay -->
                     <div class="absolute inset-0 bg-black/45 pointer-events-none z-0"></div>
@@ -395,80 +389,70 @@ defineExpose({ showModal })
                     <!-- Controls: top-right, same as original -->
                     <div class="absolute top-4 right-4 z-50 flex items-center gap-2">
                         <!-- Autoplay Voice Toggle -->
-                        <button
-                            @click="toggleAutoplay"
+                        <button @click="toggleAutoplay"
                             class="btn btn-circle btn-sm bg-base-100/80 backdrop-blur-sm border-base-300 hover:bg-base-200 transition-colors shadow-md text-base-content"
                             :title="autoplayVoice ? 'Voice Autoplay Enabled' : 'Voice Autoplay Disabled'">
-                            <svg v-if="autoplayVoice" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 text-primary">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 010 12.728M16.463 8.288a5.25 5.25 0 010 7.424M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z" />
+                            <svg v-if="autoplayVoice" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+                                stroke-width="2" stroke="currentColor" class="w-4 h-4 text-primary">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M19.114 5.636a9 9 0 010 12.728M16.463 8.288a5.25 5.25 0 010 7.424M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z" />
                             </svg>
-                            <svg v-else xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 text-base-content/60">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M17.25 9.75L19.5 12m0 0l2.25 2.25M19.5 12l2.25-2.25M19.5 12l-2.25 2.25m-10.5-6L11.47 3.53a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.009 9.009 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z" />
+                            <svg v-else xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+                                stroke-width="2" stroke="currentColor" class="w-4 h-4 text-base-content/60">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M17.25 9.75L19.5 12m0 0l2.25 2.25M19.5 12l2.25-2.25M19.5 12l-2.25 2.25m-10.5-6L11.47 3.53a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.009 9.009 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z" />
                             </svg>
                         </button>
 
                         <!-- Fullscreen toggle -->
-                        <button
-                            @click="toggleFullscreen"
+                        <button @click="toggleFullscreen"
                             class="btn btn-circle btn-sm bg-base-100/80 backdrop-blur-sm border-base-300 hover:bg-base-200 transition-colors shadow-md text-base-content"
                             :title="isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'">
-                            <svg v-if="!isFullscreen" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" />
+                            <svg v-if="!isFullscreen" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+                                stroke-width="2" stroke="currentColor" class="w-4 h-4">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" />
                             </svg>
-                            <svg v-else xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5M15 15l5.25 5.25" />
+                            <svg v-else xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+                                stroke-width="2" stroke="currentColor" class="w-4 h-4">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5M15 15l5.25 5.25" />
                             </svg>
                         </button>
 
                         <!-- Close button -->
-                        <button
-                            @click="closeModal"
+                        <button @click="closeModal"
                             class="btn btn-circle btn-sm bg-base-100/80 backdrop-blur-sm border-base-300 hover:bg-error hover:text-error-content hover:border-error transition-colors shadow-md">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
+                                stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M6 18L18 6M6 6l12 12" />
                             </svg>
                         </button>
                     </div>
 
                     <!-- Header: character strip -->
-                    <div class="relative z-10 flex items-center gap-3 pl-4 pr-28 py-3 bg-black/50 backdrop-blur-md border-b border-white/10 shadow-sm shrink-0">
-                        <CharacterPhotoField
-                            v-if="friend"
-                            :character="friend.character"
-                            :isTyping="isTyping"
-                        >
+                    <div
+                        class="relative z-10 flex items-center gap-3 pl-4 pr-28 py-3 bg-black/50 backdrop-blur-md border-b border-white/10 shadow-sm shrink-0">
+                        <CharacterPhotoField v-if="friend" :character="friend.character" :isTyping="isTyping">
 
                         </CharacterPhotoField>
                     </div>
 
                     <!-- Chat history -->
                     <div class="relative z-10 flex-1 min-h-0 flex flex-col">
-                        <ChatHistory
-                            ref="chat-history-ref"
-                            v-if="friend"
-                            :history="history"
-                            :friendId="friend.friend_id"
-                            :character="friend.character"
-                            @pushFrontMessage="handlePushFrontMessage"
-                            @playAudio="playMessageAudio"
-                        />
+                        <ChatHistory ref="chat-history-ref" v-if="friend" :history="history"
+                            :friendId="friend.friend_id" :character="friend.character"
+                            @pushFrontMessage="handlePushFrontMessage" @playAudio="playMessageAudio" />
                     </div>
 
                     <!-- Input -->
                     <div class="relative z-10 shrink-0">
-                        <InputField
-                            v-if="friend"
-                            ref="input-ref"
-                            :friendId="friend.friend_id"
-                            :voiceEnabled="autoplayVoice"
-                            @pushBackMessage="handlePushBackMessage"
-                            @addToLastMessage="handleAddToLastMessage"
-                            @typingState="isTyping = $event"
-                            @stopAudio="stopAudio"
-                            @audioChunk="handleAudioChunk"
-                            @initAudioStream="initAudioStream"
-                            @imagePending="handleImagePending"
-                        />
+                        <InputField v-if="friend" ref="input-ref" :friendId="friend.friend_id"
+                            :voiceEnabled="autoplayVoice" @pushBackMessage="handlePushBackMessage"
+                            @addToLastMessage="handleAddToLastMessage" @typingState="isTyping = $event"
+                            @stopAudio="stopAudio" @audioChunk="handleAudioChunk" @initAudioStream="initAudioStream"
+                            @imagePending="handleImagePending" />
                     </div>
                 </div>
             </div>
@@ -481,6 +465,7 @@ defineExpose({ showModal })
 .chat-modal-leave-active {
     transition: opacity 0.25s ease, transform 0.25s ease;
 }
+
 .chat-modal-enter-from,
 .chat-modal-leave-to {
     opacity: 0;

@@ -143,7 +143,7 @@ class AgentService:
                         detailed_prompt = f"{scene_desc}, high quality, detailed."
 
                     response = client.models.generate_content(
-                        model='gemini-3.1-flash-image-preview',
+                        model='gemini-3.1-flash-lite-image',
                         contents=detailed_prompt,
                         config=google_types.GenerateContentConfig(
                             response_modalities=["IMAGE"],
@@ -245,8 +245,9 @@ class AgentService:
                 raise ValueError("GEMINI_API_KEY is not configured in .env file.")
 
             llm = ChatGoogleGenerativeAI(
-                model="gemini-3.6-flash",
+                model="gemini-3.7-flash",
                 google_api_key=api_key,
+                thinking_level="low",
             )
 
             llm_with_tools = llm.bind_tools(tools + [{"google_search": {}}],
