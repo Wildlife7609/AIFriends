@@ -1,4 +1,6 @@
-from django.test import TestCase
+import sys
+sys.path.append("backend")
+from unittest import TestCase
 from web.utils.tts import clean_text_for_tts, StreamingTTSFilter
 
 class TTSUtilsTestCase(TestCase):

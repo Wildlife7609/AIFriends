@@ -314,3 +314,130 @@ def synthesize_audio(
     }
 
     return call_google_tts(clean_text, voice, tts_config=resolved_config), "wav"
+
+
+def call_google_tts_stream(text: str, voice_name: Optional[str] = None, tts_config: Optional[dict] = None):
+    """
+    Call Gemini TTS API using GenAI SDK's generate_content_stream.
+    Yields raw PCM chunks as they are generated.
+    """
+    gemini_voice = "Aoede"
+    if voice_name:
+        valid_voices = {v.lower(): v for v in [
+            "Zephyr", "Puck", "Charon", "Kore", "Fenrir", "Leda", "Orus", "Aoede", "Callirrhoe",
+            "Autonoe", "Enceladus", "Iapetus", "Umbriel", "Algieba", "Despina", "Erinome",
+            "Algenib", "Rasalgethi", "Laomedeia", "Achernar", "Alnilam", "Schedar", "Gacrux",
+            "Pulcherrima", "Achird", "Zubenelgenubi", "Vindemiatrix", "Sadachbia", "Sadaltager", "Sulafat"
+        ]}
+        voice_clean = voice_name.strip().split(":")[-1].lower()
+        if voice_clean in valid_voices:
+            gemini_voice = valid_voices[voice_clean]
+
+    client = _get_gemini_client()
+
+    if tts_config:
+        traits = {
+            "Style": tts_config.get('style'),
+            "Pacing": tts_config.get('pace'),
+            "Accent": tts_config.get('accent'),
+        }
+        active_traits = {
+            k: v for k, v in traits.items()
+            if v and str(v).strip().lower() not in ('none', 'null', 'normal', '')
+        }
+        if active_traits:
+            note = "\n\n".join(f"{k}: {v}" for k, v in active_traits.items())
+            director_note = f"### DIRECTOR'S NOTES\n\n{note}\n\n"
+        else:
+            director_note = ""
+        prompt_content = director_note + text
+    else:
+        prompt_content = text
+
+    tts_logger.info("\n📡 [TTS STREAM API SEND] voice=%s\n    prompt=%r", gemini_voice, prompt_content)
+
+    try:
+        response_stream = client.models.generate_content_stream(
+            model='gemini-3.1-flash-tts-preview',
+            contents=prompt_content,
+            config=types.GenerateContentConfig(
+                response_modalities=["AUDIO"],
+                speech_config=types.SpeechConfig(
+                    voice_config=types.VoiceConfig(
+                        prebuilt_voice_config=types.PrebuiltVoiceConfig(
+                            voice_name=gemini_voice
+                        )
+                    )
+                )
+            )
+        )
+
+        has_audio = False
+        for chunk in response_stream:
+            if chunk.candidates:
+                for candidate in chunk.candidates:
+                    if candidate.content and candidate.content.parts:
+                        for part in candidate.content.parts:
+                            if part.inline_data and part.inline_data.data:
+                                has_audio = True
+                                yield part.inline_data.data
+
+        if not has_audio:
+            tts_logger.warning("No audio data returned in Gemini TTS stream.")
+
+    except Exception as ex:
+        if tts_config:
+            tts_logger.warning(
+                "\n⚠️ [TTS STREAM FALLBACK] Failed/Blocked with traits: %s. Error: %s.\nRetrying without style notes on text: %r",
+                tts_config, ex, text
+            )
+            yield from call_google_tts_stream(text, voice_name=voice_name, tts_config=None)
+        else:
+            tts_logger.error(
+                "\n❌ [TTS STREAM API ERROR] voice=%s  text=%r\n%s",
+                gemini_voice, prompt_content, ex
+            )
+            raise ex
+
+
+def synthesize_audio_stream(
+    text: str,
+    voice_id: Optional[str] = None,
+    gender: Optional[str] = 'female',
+    friend = None,
+    character = None,
+    tts_config: Optional[dict] = None,
+):
+    """
+    Synthesize speech using Gemini TTS streaming API.
+    Yields (pcm_chunk_bytes, format_extension) where format_extension is 'pcm'.
+    """
+    actual_voice = voice_id
+    if voice_id and ":" in voice_id:
+        actual_voice = voice_id.split(":", 1)[1]
+
+    clean_text = clean_text_for_tts(text, provider="gemini")
+    tts_logger.info("\n🔤 [TTS 清理后 - Stream] raw=%r  →  clean=%r", text, clean_text)
+    if not clean_text:
+        tts_logger.warning("\n⚠️ [TTS] 清理后为空，跳过该段文本")
+        return
+
+    voice = actual_voice or ("Charon" if gender == "male" else "Aoede")
+
+    if tts_config is None:
+        raw_config = {}
+        if character and hasattr(character, 'tts_preset') and character.tts_preset:
+            raw_config = character.tts_preset
+        elif friend and hasattr(friend, 'tts_config') and friend.tts_config:
+            raw_config = friend.tts_config
+        tts_config = raw_config
+
+    resolved_config = {
+        "style": tts_config.get("style") or "",
+        "pace": tts_config.get("pace") or "",
+        "accent": tts_config.get("accent") or "",
+    }
+
+    for pcm_chunk in call_google_tts_stream(clean_text, voice, tts_config=resolved_config):
+        yield pcm_chunk, "pcm"
+

@@ -154,17 +154,49 @@ function handleImagePending(parentMessageId) {
     activePollIntervals.value.push(pollInterval)
 }
 
-// ================= Voice Player & Caching =================
+// ================= Voice Player & Web Audio API (PCM Streaming) =================
 const autoplayVoice = ref(true)
 const currentPlayingMsg = ref(null)
 let activeAudio = null
 
-// Streaming Audio Queue (for real-time zero-latency autoplay)
-let streamingAudioQueue = []
-let currentStreamingAudio = null
+// Web Audio API Context & Scheduler for PCM Stream
+let audioCtx = null
+let scheduledEndTime = 0
+let activeSources = []
 let isPlayingStreamingQueue = false
 const streamingPlayingMsg = ref(null)
 const ignoreIncomingChunks = ref(false)
+
+function getAudioContext() {
+    if (!audioCtx || audioCtx.state === 'closed') {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext
+        audioCtx = new AudioContextClass({ sampleRate: 24000 })
+    }
+    if (audioCtx.state === 'suspended') {
+        audioCtx.resume()
+    }
+    return audioCtx
+}
+
+// Convert Base64 raw PCM (16-bit signed, mono, 24000Hz) to AudioBuffer
+function base64PcmToAudioBuffer(base64Data, ctx) {
+    const binaryStr = atob(base64Data)
+    const len = binaryStr.length
+    const bytes = new Uint8Array(len)
+    for (let i = 0; i < len; i++) {
+        bytes[i] = binaryStr.charCodeAt(i)
+    }
+    // 16-bit PCM = 2 bytes per sample
+    const int16Array = new Int16Array(bytes.buffer, bytes.byteOffset, Math.floor(len / 2))
+    const float32Array = new Float32Array(int16Array.length)
+    for (let i = 0; i < int16Array.length; i++) {
+        float32Array[i] = int16Array[i] / 32768.0
+    }
+
+    const audioBuffer = ctx.createBuffer(1, float32Array.length, 24000)
+    audioBuffer.copyToChannel(float32Array, 0)
+    return audioBuffer
+}
 
 // Load individual friend's autoplay preference
 watch(() => props.friend?.friend_id, (newId) => {
@@ -185,6 +217,11 @@ const initAudioStream = () => {
     ignoreIncomingChunks.value = false
     stopCurrentMessageAudio()
     stopStreamingQueueAudio()
+    if (audioCtx && audioCtx.state !== 'closed') {
+        scheduledEndTime = audioCtx.currentTime
+    } else {
+        scheduledEndTime = 0
+    }
 }
 
 const stopAudio = () => {
@@ -193,7 +230,6 @@ const stopAudio = () => {
 
 const handleAudioChunk = (base64Data) => {
     try {
-        // Find the last assistant message that is NOT an image, so audio chunks go to the text message
         const last = [...history.value].reverse().find(msg => msg.role === 'assistant' && msg.message_type !== 'image')
         if (last) {
             if (!last.audioChunks) {
@@ -202,68 +238,55 @@ const handleAudioChunk = (base64Data) => {
             last.audioChunks.push(base64Data)
 
             if (autoplayVoice.value && !ignoreIncomingChunks.value) {
-                const isWav = props.friend?.character?.voice_id?.startsWith('gemini:') || !props.friend?.character?.voice_id
-                const mimeType = isWav ? 'audio/wav' : 'audio/mpeg'
-                const audioUrl = `data:${mimeType};base64,${base64Data}`
+                const ctx = getAudioContext()
+                const audioBuffer = base64PcmToAudioBuffer(base64Data, ctx)
 
-                streamingAudioQueue.push(audioUrl)
+                const source = ctx.createBufferSource()
+                source.buffer = audioBuffer
+                source.connect(ctx.destination)
+
+                const now = ctx.currentTime
+                const startTime = Math.max(now, scheduledEndTime)
+                source.start(startTime)
+                scheduledEndTime = startTime + audioBuffer.duration
+
+                activeSources.push(source)
+                isPlayingStreamingQueue = true
                 streamingPlayingMsg.value = last
-                last.hasPlayedStreaming = true // Mark that streaming audio has been played/queued for this message
+                last.playState = 'playing'
+                last.hasPlayedStreaming = true
 
-                if (!isPlayingStreamingQueue) {
-                    playNextStreamingChunk()
+                source.onended = () => {
+                    const idx = activeSources.indexOf(source)
+                    if (idx !== -1) {
+                        activeSources.splice(idx, 1)
+                    }
+                    if (activeSources.length === 0 && ctx.currentTime >= scheduledEndTime - 0.05) {
+                        isPlayingStreamingQueue = false
+                        if (streamingPlayingMsg.value) {
+                            streamingPlayingMsg.value.playState = 'idle'
+                            streamingPlayingMsg.value = null
+                        }
+                    }
                 }
             }
         } else {
             console.warn("⚠️ [handleAudioChunk] No target assistant text message found to append audio chunk.")
         }
     } catch (e) {
-        console.error("Error collecting audio chunk:", e)
-    }
-}
-
-const playNextStreamingChunk = () => {
-    if (streamingAudioQueue.length === 0) {
-        isPlayingStreamingQueue = false
-        currentStreamingAudio = null
-        if (streamingPlayingMsg.value) {
-            streamingPlayingMsg.value.playState = 'idle'
-            streamingPlayingMsg.value = null
-        }
-        return
-    }
-
-    isPlayingStreamingQueue = true
-    const chunkUrl = streamingAudioQueue.shift()
-    currentStreamingAudio = new Audio(chunkUrl)
-
-    if (streamingPlayingMsg.value) {
-        streamingPlayingMsg.value.playState = 'playing'
-    }
-
-    currentStreamingAudio.play().catch(e => {
-        console.warn("Streaming chunk playback interrupted:", e)
-        playNextStreamingChunk()
-    })
-
-    currentStreamingAudio.onended = () => {
-        playNextStreamingChunk()
-    }
-
-    currentStreamingAudio.onerror = (e) => {
-        console.error("Streaming chunk playback error, skipping:", e)
-        playNextStreamingChunk()
+        console.error("Error scheduling PCM audio chunk:", e)
     }
 }
 
 const stopStreamingQueueAudio = () => {
-    if (currentStreamingAudio) {
+    activeSources.forEach(source => {
         try {
-            currentStreamingAudio.pause()
+            source.stop()
+            source.disconnect()
         } catch (e) { }
-        currentStreamingAudio = null
-    }
-    streamingAudioQueue = []
+    })
+    activeSources = []
+    scheduledEndTime = 0
     isPlayingStreamingQueue = false
     if (streamingPlayingMsg.value) {
         streamingPlayingMsg.value.playState = 'idle'
@@ -361,6 +384,12 @@ const stopCurrentMessageAudio = () => {
 
 onUnmounted(() => {
     stopCurrentMessageAudio()
+    if (audioCtx && audioCtx.state !== 'closed') {
+        try {
+            audioCtx.close()
+        } catch (e) { }
+        audioCtx = null
+    }
 })
 
 defineExpose({ showModal })

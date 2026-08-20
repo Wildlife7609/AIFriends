@@ -88,7 +88,7 @@ class FriendChatView(APIView):
                 ai_response_text = ""
                 _json_brace_depth = 0         # 字符级 { } 深度，屏蔽 JSON tool call 内容
                 
-                # Setup TTS queue if voice is enabled
+                # Setup TTS if voice is enabled
                 voice_id = character.voice_id
                 gender = character.gender or "female"
                 
@@ -105,106 +105,8 @@ class FriendChatView(APIView):
                     has_tts_capability = False
                 
                 use_tts = voice_enabled and has_tts_capability
-                
-                from concurrent.futures import ThreadPoolExecutor
-                executor = ThreadPoolExecutor(max_workers=4)
-
-                sentence_counter = 0
-                next_audio_idx = 0
-                tts_results = {}  # idx -> {'audio': str, 'format': str, 'raw_bytes': bytes}
-                tts_events = {}   # idx -> threading.Event()
-
-                accumulated_sentence = ""
-                from web.utils.tts import StreamingTTSFilter
-                tts_filter = StreamingTTSFilter()
-                
-                accumulated_audio_bytes = []
-                audio_format = "mp3"
+                accumulated_pcm_bytes = bytearray()
                 saved = False
-                audio_truncated = False
-
-                import re
-                punc_pattern = re.compile(
-                    r'(?:[。！？\n]|(?<![Mm]r)(?<![Dd]r)(?<![Mm]s)(?<![Mm]rs)(?<![Jj]r)(?<![Ss]r)(?<!e\.g)(?<!i\.e)(?<!vs)(?<!\d)[.?!;](?=\s|$))'
-                )
-
-                def send_to_tts(sentence: str):
-                    nonlocal sentence_counter
-                    clean_s = sentence.strip()
-                    if not clean_s:
-                        return
-                    
-                    # ── LOG 3: 发给 TTS 的文本 ──────────────────────────────
-                    logger.info("\n🔊 [TTS INPUT] %r", clean_s)
-                    idx = sentence_counter
-                    sentence_counter += 1
-                    tts_events[idx] = threading.Event()
-                    
-                    def worker(text_to_say, current_idx):
-                        from web.utils.tts import synthesize_audio
-                        nonlocal audio_format, t_first_audio
-                        try:
-                            t_tts_start = time.monotonic()
-                            audio_bytes, fmt = synthesize_audio(text_to_say, voice_id, gender, friend=friend, character=character)
-                            t_tts_elapsed = time.monotonic() - t_tts_start
-                            if audio_bytes:
-                                audio_format = fmt
-                                audio_b64 = base64.b64encode(audio_bytes).decode('utf-8')
-                                tts_results[current_idx] = {'audio': audio_b64, 'format': fmt, 'raw_bytes': audio_bytes}
-                                logger.info(
-                                    "\n✅ [TTS OUTPUT] text=%r  format=%s  bytes=%d  耗时=%.2fs",
-                                    text_to_say, fmt, len(audio_bytes), t_tts_elapsed
-                                )
-                                if t_first_audio is None:
-                                    t_first_audio = time.monotonic()
-                                    logger.info(
-                                        "\n🔔 [首音频就绪] 自请求进入=%.2fs  自 LLM 结束=%.2fs",
-                                        t_first_audio - t0,
-                                        (t_first_audio - t_llm_done) if t_llm_done else 0
-                                    )
-                            else:
-                                tts_results[current_idx] = {'audio': None, 'format': 'mp3'}
-                        except Exception as ex:
-                            logger.error("\n❌ [TTS ERROR] text=%r  error=%s", text_to_say, ex)
-                            tts_results[current_idx] = {'audio': None, 'format': 'mp3'}
-                        finally:
-                            tts_events[current_idx].set()
-
-                    executor.submit(worker, clean_s, idx)
-
-                def process_accumulated(is_final=False):
-                    nonlocal accumulated_sentence
-                    while len(accumulated_sentence) > 0:
-                        matches = list(punc_pattern.finditer(accumulated_sentence))
-                        if matches:
-                            first_match = matches[0]
-                            end_idx = first_match.end()
-                            sentence = accumulated_sentence[:end_idx]
-                            accumulated_sentence = accumulated_sentence[end_idx:]
-                            send_to_tts(sentence)
-                            continue
-                            
-                        if len(accumulated_sentence) >= 35:
-                            lvl2_pattern = re.compile(r'[，、：,:]')
-                            lvl2_matches = list(lvl2_pattern.finditer(accumulated_sentence))
-                            if lvl2_matches:
-                                last_match = lvl2_matches[-1]
-                                end_idx = last_match.end()
-                                sentence = accumulated_sentence[:end_idx]
-                                accumulated_sentence = accumulated_sentence[end_idx:]
-                                send_to_tts(sentence)
-                                continue
-                                
-                        if len(accumulated_sentence) >= 50:
-                            sentence = accumulated_sentence[:50]
-                            accumulated_sentence = accumulated_sentence[50:]
-                            send_to_tts(sentence)
-                            continue
-                            
-                        if is_final:
-                            send_to_tts(accumulated_sentence)
-                            accumulated_sentence = ""
-                        break
 
                 def save_to_db():
                     nonlocal saved
@@ -217,15 +119,14 @@ class FriendChatView(APIView):
                         dumped_input=dumped_input,
                         final_usage=final_usage,
                         model_usage=model_usage,
-                        use_tts=use_tts,
-                        accumulated_audio_bytes=accumulated_audio_bytes,
-                        audio_format=audio_format
+                        use_tts=False,
+                        accumulated_audio_bytes=[],
+                        audio_format="wav"
                     )
                     saved = True
                     return new_msg
 
                 try:
-
                     from langchain_core.messages import BaseMessageChunk
                     from langgraph.errors import GraphRecursionError
 
@@ -241,8 +142,6 @@ class FriendChatView(APIView):
                             fallback_reply = f"*{character.name} scratches head and smiles* Oops, I got a bit distracted just now. What were we saying?"
                             yield f"data: {json.dumps({'content': fallback_reply}, ensure_ascii=False)}\n\n"
                             ai_response_text = fallback_reply
-                            if use_tts:
-                                send_to_tts(fallback_reply)
                             break
 
                         # Yield any events triggered during tool execution (e.g. emotion change, images, memory info)
@@ -270,8 +169,6 @@ class FriendChatView(APIView):
                                     logger.info("\n⚡ [TTFT] 首 token 延迟=%.2fs", t_first_token - t0)
 
                                 # ── 字符级剥除 JSON tool call 块 ───────────────
-                                # 追踪 { } 深度，深度 > 0 的字符属于 JSON 块，不输出/送 TTS/存数据库。
-                                # 这个方法正确处理混合 chunk（如 "对白...{"）和嵌套括号。
                                 clean_content_chars = []
                                 for ch in content_str:
                                     if ch == '{':
@@ -282,19 +179,13 @@ class FriendChatView(APIView):
                                         clean_content_chars.append(ch)
                                 clean_content = ''.join(clean_content_chars)
 
-                                # 只有当剥除后还有非空内容时，才输出给前端/存入 DB/送往 TTS
+                                # 只有当剥除后还有非空内容时，才输出给前端/存入 DB
                                 if clean_content:
                                     ai_response_text += clean_content
                                     yield f"data: {json.dumps({'content': clean_content}, ensure_ascii=False)}\n\n"
 
-                                    if use_tts:
-                                        tts_clean_content = tts_filter.filter_chunk(clean_content)
-                                        accumulated_sentence += tts_clean_content
-                                        process_accumulated(is_final=False)
-
                             if hasattr(msg, 'usage_metadata') and msg.usage_metadata:
                                 new_usage = msg.usage_metadata
-                                # 提取模型名（存在于 response_metadata 里）
                                 model_name = 'unknown'
                                 if hasattr(msg, 'response_metadata') and isinstance(msg.response_metadata, dict):
                                     model_name = (
@@ -307,26 +198,16 @@ class FriendChatView(APIView):
                                 new_in  = new_usage.get('input_tokens', 0)  if isinstance(new_usage, dict) else getattr(new_usage, 'input_tokens', 0)
                                 new_out = new_usage.get('output_tokens', 0) if isinstance(new_usage, dict) else getattr(new_usage, 'output_tokens', 0)
                                 if new_in > 0 or new_out > 0:
-                                    # 按模型分组累加
                                     entry = model_usage.setdefault(model_name, {'input': 0, 'output': 0})
                                     entry['input']  += new_in
                                     entry['output'] += new_out
-                                    # 汇总到 final_usage
                                     if not isinstance(final_usage, dict):
                                         final_usage = {'input_tokens': 0, 'output_tokens': 0, 'total_tokens': 0}
                                     final_usage['input_tokens']  = final_usage.get('input_tokens', 0)  + new_in
                                     final_usage['output_tokens'] = final_usage.get('output_tokens', 0) + new_out
                                     final_usage['total_tokens']  = final_usage['input_tokens'] + final_usage['output_tokens']
 
-                        # Yield any pending audio chunks synthesized so far in order
-                        if use_tts:
-                            while next_audio_idx < sentence_counter and tts_events[next_audio_idx].is_set():
-                                res = tts_results.get(next_audio_idx)
-                                if res and res.get('audio'):
-                                    yield f"data: {json.dumps({'audio': res['audio']}, ensure_ascii=False)}\n\n"
-                                next_audio_idx += 1
-
-                    # ── LOG 2: 模型完整输出（在信号前记录，确保一定打印）────
+                    # ── LOG 2: 模型完整输出 ────
                     t_llm_done = time.monotonic()
                     logger.info(
                         "\n" + "─" * 60 +
@@ -338,9 +219,6 @@ class FriendChatView(APIView):
                         (t_first_token - t0) if t_first_token else -1,
                         ai_response_text
                     )
-
-                    if use_tts:
-                        process_accumulated(is_final=True)
 
                     # Check one last time for any events triggered at the end
                     while agent_service.triggered_events:
@@ -356,73 +234,62 @@ class FriendChatView(APIView):
                     if agent_service.image_threads:
                         yield f"data: {json.dumps({'type': 'image_pending', 'parent_message_id': new_message.id}, ensure_ascii=False)}\n\n"
 
-                    # Polling wait loop (only blocks/waits for audio chunks)
-                    saved_images_count = 0
-                    deadline = time.monotonic() + 45.0  # 45-second deadline safety net
+                    # Yield any generated images metadata
+                    for img_meta in agent_service.generated_images_metadata:
+                        img_msg = img_meta['img_msg']
+                        yield_meta = {
+                            'id': img_msg.id,
+                            'user_message': img_msg.user_message,
+                            'output': img_msg.output,
+                            'message_type': img_msg.message_type,
+                            'create_time': img_msg.create_time.isoformat(),
+                            'usage': {}
+                        }
+                        yield f"data: {json.dumps({'meta': yield_meta}, ensure_ascii=False)}\n\n"
 
-                    while (next_audio_idx < sentence_counter) and time.monotonic() < deadline:
-                        
-                        # A. Check for new images and yield them immediately if ready (no blocking wait for them)
-                        while len(agent_service.generated_images_metadata) > saved_images_count:
-                            img_meta = agent_service.generated_images_metadata[saved_images_count]
-                            img_msg = img_meta['img_msg']
-                            yield_meta = {
-                                'id': img_msg.id,
-                                'user_message': img_msg.user_message,
-                                'output': img_msg.output,  # 相对路径，前端拼接 HTTP_URL
-                                'message_type': img_msg.message_type,
-                                'create_time': img_msg.create_time.isoformat(),
-                                'usage': {}
-                            }
-                            yield f"data: {json.dumps({'meta': yield_meta}, ensure_ascii=False)}\n\n"
-                            saved_images_count += 1
+                    # ── 4. 原生流式 TTS 合成（直接基于完整文字进行流式推流）────
+                    if use_tts and ai_response_text:
+                        from web.utils.tts import synthesize_audio_stream, pcm_to_wav
+                        from django.core.files.base import ContentFile
+                        from django.core.files.storage import default_storage
+                        import uuid
 
-                        # B. Yield ready audio chunk in chronological order
-                        if next_audio_idx < sentence_counter:
-                            if tts_events[next_audio_idx].wait(timeout=0.1):
-                                res = tts_results.get(next_audio_idx)
-                                if res and res.get('audio'):
-                                    yield f"data: {json.dumps({'audio': res['audio']}, ensure_ascii=False)}\n\n"
-                                next_audio_idx += 1
-                        else:
-                            time.sleep(0.1)
-
-                    # Build accumulated_audio_bytes in correct chronological order
-                    for idx in range(sentence_counter):
-                        res = tts_results.get(idx)
-                        if res and res.get('raw_bytes'):
-                            accumulated_audio_bytes.append(res['raw_bytes'])
-
-                    # Save the audio file and update the DB record
-                    if use_tts and accumulated_audio_bytes:
                         try:
-                            if audio_format == "wav":
-                                import wave
-                                import io
-                                raw_pcm = bytearray()
-                                for chunk in accumulated_audio_bytes:
-                                    try:
-                                        with wave.open(io.BytesIO(chunk), "rb") as wf:
-                                            raw_pcm.extend(wf.readframes(wf.getnframes()))
-                                    except Exception as wave_err:
-                                        logger.error("Error reading WAV chunk via wave module: %s", wave_err)
-                                        if len(chunk) > 44:
-                                            raw_pcm.extend(chunk[44:])
-                                from web.utils.tts import pcm_to_wav
-                                final_audio = pcm_to_wav(bytes(raw_pcm), sample_rate=24000)
-                            else:
-                                final_audio = b"".join(accumulated_audio_bytes)
-                                
-                            import uuid
-                            filename = f"msg_{uuid.uuid4().hex}.{audio_format}"
-                            relative_path = f"audio_replies/{filename}"
-                            default_storage.save(relative_path, ContentFile(final_audio))
+                            t_tts_start = time.monotonic()
+                            for pcm_chunk, fmt in synthesize_audio_stream(
+                                ai_response_text,
+                                voice_id=voice_id,
+                                gender=gender,
+                                friend=friend,
+                                character=character
+                            ):
+                                if pcm_chunk:
+                                    if t_first_audio is None:
+                                        t_first_audio = time.monotonic()
+                                        logger.info(
+                                            "\n🔔 [首音频Chunk就绪] 自请求进入=%.2fs  自 LLM 结束=%.2fs",
+                                            t_first_audio - t0,
+                                            (t_first_audio - t_llm_done) if t_llm_done else 0
+                                        )
+                                    accumulated_pcm_bytes.extend(pcm_chunk)
+                                    audio_b64 = base64.b64encode(pcm_chunk).decode('utf-8')
+                                    yield f"data: {json.dumps({'audio': audio_b64, 'format': 'pcm'}, ensure_ascii=False)}\n\n"
 
-                            if new_message:
-                                new_message.audio_file = relative_path
-                                new_message.save()
+                            t_tts_elapsed = time.monotonic() - t_tts_start
+                            logger.info("\n✅ [TTS STREAM 结束] bytes=%d  耗时=%.2fs", len(accumulated_pcm_bytes), t_tts_elapsed)
+
+                            # 将累积的 PCM 封装为标准 WAV 文件持久化落盘并更新 DB
+                            if accumulated_pcm_bytes:
+                                final_wav = pcm_to_wav(bytes(accumulated_pcm_bytes), sample_rate=24000)
+                                filename = f"msg_{uuid.uuid4().hex}.wav"
+                                relative_path = f"audio_replies/{filename}"
+                                default_storage.save(relative_path, ContentFile(final_wav))
+
+                                if new_message:
+                                    new_message.audio_file = relative_path
+                                    new_message.save()
                         except Exception as e:
-                            logger.error("Error saving audio file at the end of stream: %s", e)
+                            logger.error("\n❌ [TTS STREAM ERROR] error=%s", e, exc_info=True)
 
                     # Send final text message meta event (containing complete audio_url and usage stats)
                     if new_message:
@@ -438,18 +305,11 @@ class FriendChatView(APIView):
                             'create_time': new_message.create_time.isoformat(),
                             'audio_url': audio_url,
                             'usage': final_usage,
-                            'audio_truncated': audio_truncated
                         }
                         yield f"data: {json.dumps({'meta': meta_data}, ensure_ascii=False)}\n\n"
 
                     yield "data: [DONE]\n\n"
                 finally:
-                    # Clean up ThreadPoolExecutor thread resources safely
-                    try:
-                        executor.shutdown(wait=False)
-                    except Exception as e:
-                        logger.error("Error shutting down executor: %s", e)
-
                     if not saved:
                         try:
                             save_to_db()
