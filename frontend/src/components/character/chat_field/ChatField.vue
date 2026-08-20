@@ -232,11 +232,6 @@ const handleAudioChunk = (base64Data) => {
     try {
         const last = [...history.value].reverse().find(msg => msg.role === 'assistant' && msg.message_type !== 'image')
         if (last) {
-            if (!last.audioChunks) {
-                last.audioChunks = []
-            }
-            last.audioChunks.push(base64Data)
-
             if (autoplayVoice.value && !ignoreIncomingChunks.value) {
                 const ctx = getAudioContext()
                 const audioBuffer = base64PcmToAudioBuffer(base64Data, ctx)
