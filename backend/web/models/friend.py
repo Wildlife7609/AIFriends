@@ -8,7 +8,6 @@ class Friend(models.Model):
     me = models.ForeignKey(UserProfile, on_delete=models.CASCADE)
     character = models.ForeignKey(Character, on_delete=models.CASCADE)
     memory = models.TextField(default="", max_length=5000, blank=True, null=True)
-    tts_config = models.JSONField(default=dict, blank=True)
     last_chat_time = models.DateTimeField(null=True, blank=True)  # Updated on each new message
     create_time = models.DateTimeField(default=now)
     update_time = models.DateTimeField(default=now)

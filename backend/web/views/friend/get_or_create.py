@@ -28,23 +28,10 @@ class FriendGetOrCreateView(APIView):
                     'msg': 'Character not found.'
                 }, status=404)
 
-            preset = character.tts_preset or {}
-            initial_config = {
-                "style": preset.get("style") or "",
-                "pace": preset.get("pace") or "",
-                "accent": preset.get("accent") or "",
-            }
-            
             friend, created = Friend.objects.get_or_create(
                 me=user_profile,
-                character=character,
-                defaults={"tts_config": initial_config}
+                character=character
             )
-            
-            # 老用户兼容性补充初始化（防脏数据与字段缺失）
-            if not created and not friend.tts_config:
-                friend.tts_config = initial_config
-                friend.save(update_fields=['tts_config'])
 
             # History is loaded separately via get_history API, returning empty list to save DB queries
             messages_list = []

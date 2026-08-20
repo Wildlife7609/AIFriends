@@ -240,32 +240,44 @@ def call_google_tts(text: str, voice_name: Optional[str] = None, tts_config: Opt
     except Exception as ex:
         if tts_config:
             tts_logger.warning(
-                "\n⚠️ [TTS FALLBACK] Failed/Blocked with traits: %s. Error: %s.\nRetrying without style notes on text: %r",
+                "\n⚠️ [TTS FALLBACK] Failed with traits: %s. Error: %s.\nRetrying without style notes on text: %r",
                 tts_config, ex, text
             )
             return call_google_tts(text, voice_name=voice_name, tts_config=None)
         
-        candidates = getattr(response, 'candidates', None) or [] if 'response' in locals() else []
-        diag_lines = [f"  candidates count: {len(candidates)}"]
-        for i, c in enumerate(candidates):
-            finish_reason = getattr(c, 'finish_reason', 'N/A')
-            safety = getattr(c, 'safety_ratings', [])
-            content = getattr(c, 'content', None)
-            parts = getattr(content, 'parts', []) or [] if content else []
-            parts_info = []
-            for p in parts:
-                p_text = getattr(p, 'text', None)
-                p_type = type(p.inline_data).__name__ if getattr(p, 'inline_data', None) else None
-                parts_info.append((p_text, p_type))
-            diag_lines.append(f"  candidate[{i}]: finish_reason={finish_reason}  safety={safety}  parts={parts_info}")
-        diag = '\n'.join(diag_lines)
+        # 终极兜底：同时记录异常信息、提示词和可能的候选状态
         tts_logger.error(
-            "\n❌ [TTS API NO AUDIO] voice=%s  text=%r\n%s",
-            gemini_voice, prompt_content, diag
+            "\n❌ [TTS API FATAL ERROR] voice=%s  prompt=%r\n  Error: %s",
+            gemini_voice, prompt_content, ex,
+            exc_info=True
         )
         raise ex
 
     return pcm_to_wav(audio_bytes, sample_rate=24000)
+
+
+def _resolve_tts_config(
+    character = None,
+    friend = None,
+    tts_config: Optional[dict] = None,
+) -> dict:
+    """
+    Resolve TTS style config:
+    1. Explicit override (e.g. from audition request)
+    2. Character preset (character.tts_preset or friend.character.tts_preset)
+    3. Empty defaults
+    """
+    if tts_config is not None:
+        raw_config = tts_config
+    else:
+        target_char = character or getattr(friend, 'character', None)
+        raw_config = getattr(target_char, 'tts_preset', {}) if target_char else {}
+
+    return {
+        "style": raw_config.get("style") or "",
+        "pace": raw_config.get("pace") or "",
+        "accent": raw_config.get("accent") or "",
+    }
 
 
 def synthesize_audio(
@@ -282,7 +294,7 @@ def synthesize_audio(
     format_extension is always "wav".
 
     tts_config: optional override (e.g. from audition request).
-                Falls back to friend.tts_config → character.tts_preset → defaults.
+                Falls back to character.tts_preset → defaults.
     """
     # Strip provider prefix if present (e.g. "gemini:Aoede" → "Aoede")
     actual_voice = voice_id
@@ -297,21 +309,7 @@ def synthesize_audio(
         return b"", "wav"
 
     voice = actual_voice or ("Charon" if gender == "male" else "Aoede")
-
-    # Resolve TTS style config: explicit override > character.tts_preset > friend.tts_config > defaults
-    if tts_config is None:
-        raw_config = {}
-        if character and hasattr(character, 'tts_preset') and character.tts_preset:
-            raw_config = character.tts_preset
-        elif friend and hasattr(friend, 'tts_config') and friend.tts_config:
-            raw_config = friend.tts_config
-        tts_config = raw_config
-
-    resolved_config = {
-        "style": tts_config.get("style") or "",
-        "pace": tts_config.get("pace") or "",
-        "accent": tts_config.get("accent") or "",
-    }
+    resolved_config = _resolve_tts_config(character=character, friend=friend, tts_config=tts_config)
 
     return call_google_tts(clean_text, voice, tts_config=resolved_config), "wav"
 
@@ -423,21 +421,9 @@ def synthesize_audio_stream(
         return
 
     voice = actual_voice or ("Charon" if gender == "male" else "Aoede")
-
-    if tts_config is None:
-        raw_config = {}
-        if character and hasattr(character, 'tts_preset') and character.tts_preset:
-            raw_config = character.tts_preset
-        elif friend and hasattr(friend, 'tts_config') and friend.tts_config:
-            raw_config = friend.tts_config
-        tts_config = raw_config
-
-    resolved_config = {
-        "style": tts_config.get("style") or "",
-        "pace": tts_config.get("pace") or "",
-        "accent": tts_config.get("accent") or "",
-    }
+    resolved_config = _resolve_tts_config(character=character, friend=friend, tts_config=tts_config)
 
     for pcm_chunk in call_google_tts_stream(clean_text, voice, tts_config=resolved_config):
         yield pcm_chunk, "pcm"
+
 

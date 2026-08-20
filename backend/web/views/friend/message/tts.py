@@ -81,7 +81,7 @@ class MessageTTSView(APIView):
             audio_truncated = False
 
             # Generate the audio bytes
-            audio_bytes, audio_format = synthesize_audio(text, voice_id, gender, friend=message.friend)
+            audio_bytes, audio_format = synthesize_audio(text, voice_id, gender, character=character)
             if not audio_bytes:
                 return Response({'result': 'error', 'msg': 'Could not synthesize speech'}, status=500)
                 
