@@ -6,9 +6,8 @@ db.sqlite3
 .DS_Store
 *.py[cod]
 .idea/
-backend/media/*
-!backend/media/character/
-!backend/media/user/
+backend/media/
+media/
 staticfiles/
 static/
 
