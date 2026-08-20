@@ -75,7 +75,7 @@ class ASRView(APIView):
             # Call Gemini to transcribe
             client = genai.Client(api_key=api_key)
             response = client.models.generate_content(
-                model='gemini-3.7-flash',
+                model='gemini-3.6-flash',
                 # pyrefly: ignore [bad-argument-type]
                 contents=[
                     types.Part.from_bytes(
