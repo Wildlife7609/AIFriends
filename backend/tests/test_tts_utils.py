@@ -44,3 +44,24 @@ class TTSUtilsTestCase(TestCase):
         self.assertEqual(clean_text_for_tts("」 [laughs]"), "")
         self.assertEqual(clean_text_for_tts("  !!!  "), "")
 
+    def test_synthesize_audio_empty_text(self):
+        from web.utils.tts import synthesize_audio
+        audio_bytes, fmt = synthesize_audio("   ")
+        self.assertEqual(audio_bytes, b"")
+        self.assertEqual(fmt, "wav")
+
+    def test_synthesize_audio_combines_stream_chunks(self):
+        from unittest.mock import patch
+        from web.utils.tts import synthesize_audio
+
+        # Mock call_google_tts_stream to yield two chunks of dummy PCM bytes
+        fake_pcm_1 = b"\x00\x01" * 100
+        fake_pcm_2 = b"\x02\x03" * 100
+        with patch("web.utils.tts.call_google_tts_stream", return_value=iter([fake_pcm_1, fake_pcm_2])):
+            audio_bytes, fmt = synthesize_audio("你好呀")
+            self.assertEqual(fmt, "wav")
+            # Should have standard 44-byte WAV header + 400 bytes PCM = 444 bytes
+            self.assertEqual(len(audio_bytes), 44 + 400)
+            self.assertTrue(audio_bytes.startswith(b"RIFF"))
+
+
