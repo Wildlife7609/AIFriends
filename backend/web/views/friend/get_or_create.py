@@ -18,7 +18,7 @@ class FriendGetOrCreateView(APIView):
                     'msg': 'character_id is required.'
                 }, status=400)
 
-            user_profile = UserProfile.objects.get(user=request.user)
+            user_profile, _ = UserProfile.objects.get_or_create(user=request.user)
 
             try:
                 character = Character.objects.get(id=character_id)
