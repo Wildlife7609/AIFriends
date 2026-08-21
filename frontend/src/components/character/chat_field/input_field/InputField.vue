@@ -260,9 +260,11 @@ const handleKeydown = (e) => {
 // Global Spacebar shortcut handlers for Push-to-Talk
 const handleGlobalKeydown = (e) => {
     if (inputMode.value !== 'voice') return
-    if (e.code === 'Space' && !e.repeat) {
-        e.preventDefault()
-        startRecordingManual()
+    if (e.code === 'Space') {
+        e.preventDefault() // Always prevent default page scroll down
+        if (!e.repeat) {
+            startRecordingManual()
+        }
     }
 }
 

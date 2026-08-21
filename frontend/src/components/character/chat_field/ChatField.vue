@@ -22,7 +22,14 @@ const isFullscreen = ref(false)
 const history = ref([])
 const isTyping = ref(false)
 
-
+// Lock/unlock body scroll when modal opens/closes to prevent background page scrolling
+watch(isOpen, (open) => {
+    if (open) {
+        document.body.style.overflow = 'hidden'
+    } else {
+        document.body.style.overflow = ''
+    }
+})
 
 async function showModal() {
     isFullscreen.value = false
@@ -401,6 +408,7 @@ const stopCurrentMessageAudio = () => {
 }
 
 onUnmounted(() => {
+    document.body.style.overflow = ''
     stopCurrentMessageAudio()
     if (audioCtx && audioCtx.state !== 'closed') {
         try {
