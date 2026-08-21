@@ -19,11 +19,13 @@ const emit = defineEmits(['crop'])
 const dialog = useTemplateRef('dialog')
 const croppieElement = useTemplateRef('croppieElement')
 let croppieInstance = null
+let initTimer = null
 
 const showModal = (url) => {
     dialog.value.showModal()
 
-    setTimeout(() => {
+    clearTimeout(initTimer)
+    initTimer = setTimeout(() => {
         if (!croppieInstance) {
             croppieInstance = new Croppie(croppieElement.value, {
                 viewport: { width: props.viewportWidth, height: props.viewportHeight, type: props.viewportType },
@@ -37,6 +39,7 @@ const showModal = (url) => {
 }
 
 const closeModal = () => {
+    clearTimeout(initTimer)
     dialog.value.close()
     if (croppieInstance) {
         croppieInstance.destroy()
@@ -72,10 +75,10 @@ defineExpose({ showModal, closeModal })
             <!-- Header -->
             <div class="w-full pb-4 mb-2 border-b border-base-200">
                 <h3
-                    class="font-extrabold text-2xl bg-clip-text text-transparent bg-gradient-to-r from-primary to-secondary text-left">
+                    class="font-extrabold text-2xl bg-clip-text text-transparent bg-gradient-to-r from-primary to-secondary">
                     {{ title }}
                 </h3>
-                <p class="text-sm text-base-content/60 mt-1 text-left">{{ subtitle }}</p>
+                <p class="text-sm text-base-content/60 mt-1">{{ subtitle }}</p>
             </div>
 
             <!-- Cropper Container -->
