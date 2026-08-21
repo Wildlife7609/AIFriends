@@ -34,7 +34,7 @@ class CharacterUpdateView(APIView):
                 character.name = request.data.get('name', '').strip()
 
             if 'profile' in request.data:
-                character.profile = request.data.get('profile', '').strip()[:100000]
+                character.profile = request.data.get('profile', '').strip()[:500]
 
             if 'greeting' in request.data:
                 character.greeting = request.data.get('greeting', '').strip()[:500]
@@ -47,9 +47,6 @@ class CharacterUpdateView(APIView):
 
             if 'gender' in request.data:
                 character.gender = request.data.get('gender', 'female').strip()[:10]
-
-            if 'model_provider' in request.data:
-                character.model_provider = request.data.get('model_provider', 'gemini').strip()[:50]
 
             if 'is_public' in request.data:
                 is_public_raw = request.data.get('is_public')

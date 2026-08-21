@@ -158,7 +158,7 @@ const submitCharacter = async () => {
     try {
         isSubmitting.value = true
 
-        const { name, profile, prompt, image_prompt, greeting, tags, voice_id: voiceId, model_provider: modelProvider, is_public: isPublic, lore_text: loreText, gender, tts_preset: ttsPreset } = character.value
+        const { name, profile, prompt, image_prompt, greeting, tags, voice_id: voiceId, is_public: isPublic, lore_text: loreText, gender, tts_preset: ttsPreset } = character.value
 
         const photoFile = photoRef.value?.getUploadFile()
         const bgFile = bgRef.value?.getUploadFile()
@@ -195,7 +195,6 @@ const submitCharacter = async () => {
         if (tags) formData.append('tags', tags)
         if (voiceId) formData.append('voice_id', voiceId)
         if (gender) formData.append('gender', gender)
-        formData.append('model_provider', modelProvider || 'gemini')
         // Append tts_preset fields individually
         if (ttsPreset) {
             for (const key of ['style', 'pace', 'accent']) {

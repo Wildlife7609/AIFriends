@@ -16,8 +16,8 @@ class CharacterCreateView(APIView):
                     'result': False,
                     'msg': 'User profile not found.'
                 }, status=404)
-            name = request.data.get('name', '').strip()
-            profile = request.data.get('profile', '').strip()[:100000]
+            name = request.data.get('name', '').strip()[:50]
+            profile = request.data.get('profile', '').strip()[:500]
             is_public_raw = request.data.get('is_public')
             is_public = str(is_public_raw).lower() == 'true' if is_public_raw is not None else False
             prompt = request.data.get('prompt', '').strip()
@@ -25,7 +25,6 @@ class CharacterCreateView(APIView):
             tags = request.data.get('tags', '').strip()[:500]
             voice_id = request.data.get('voice_id', '').strip()[:100]
             gender = request.data.get('gender', 'female').strip()[:10]
-            model_provider = request.data.get('model_provider', 'gemini').strip()[:50]
             lore_text = request.data.get('lore_text', '').strip()
             image_prompt = request.data.get('image_prompt', '').strip()
 
@@ -73,7 +72,6 @@ class CharacterCreateView(APIView):
                 tags=tags,
                 voice_id=voice_id,
                 gender=gender,
-                model_provider=model_provider,
                 tts_preset=tts_preset,
             )
 

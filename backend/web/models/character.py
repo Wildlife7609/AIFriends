@@ -1,40 +1,35 @@
-from django.utils.timezone import now, localtime
+from django.utils.timezone import localtime
 from django.db import models
 from web.models.user import UserProfile
 import uuid
 
 
-def photo_upload_path(instance, filename):
+def _generate_upload_path(folder: str, user_id, filename: str) -> str:
     ext = filename.split('.')[-1]
-    filename = f'{uuid.uuid4().hex[:10]}.{ext}'
-    return f'character/photos/{instance.author.user_id}_{filename}'
+    return f'character/{folder}/{user_id}_{uuid.uuid4().hex[:10]}.{ext}'
+
+def photo_upload_path(instance, filename):
+    return _generate_upload_path('photos', instance.author.user_id, filename)
 
 def background_image_upload_path(instance, filename):
-    ext = filename.split('.')[-1]
-    filename = f'{uuid.uuid4().hex[:10]}.{ext}'
-    return f'character/background_image/{instance.author.user_id}_{filename}'
+    return _generate_upload_path('background_image', instance.author.user_id, filename)
 
 class Character(models.Model):
     author = models.ForeignKey(UserProfile, on_delete=models.CASCADE)
     name = models.CharField(max_length=50)
     photo = models.ImageField(upload_to=photo_upload_path)
     background_image = models.ImageField(upload_to=background_image_upload_path)
-    create_time = models.DateTimeField(default=now)
-    update_time = models.DateTimeField(default=now)
+    create_time = models.DateTimeField(auto_now_add=True)
+    update_time = models.DateTimeField(auto_now=True)
     is_public = models.BooleanField(default=False)
     greeting = models.TextField(max_length=500, blank=True, null=True)
-    profile = models.TextField(max_length=100000)
+    profile = models.TextField(max_length=500, blank=True, default='')
     tags = models.CharField(max_length=500, blank=True, null=True)
     voice_id = models.CharField(max_length=100, blank=True, null=True)
     gender = models.CharField(
         max_length=10,
         default='female',
-        choices=[('male', 'Male'), ('female', 'Female'), ('other', 'Other')]
-    )
-    model_provider = models.CharField(
-        max_length=50,
-        default='gemini',
-        choices=[('gemini', 'Gemini')]
+        choices=[('female', 'Female'), ('male', 'Male')]
     )
     tts_preset = models.JSONField(default=dict, blank=True)
     chat_count = models.IntegerField(default=0)
@@ -46,9 +41,7 @@ class Character(models.Model):
 
 
 def preview_image_upload_path(instance, filename):
-    ext = filename.split('.')[-1]
-    filename = f'{uuid.uuid4().hex[:10]}.{ext}'
-    return f'character/preview_image/{instance.character.author.user_id}_{filename}'
+    return _generate_upload_path('preview_image', instance.character.author.user_id, filename)
 
 
 class CharacterDetail(models.Model):
