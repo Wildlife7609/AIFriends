@@ -1,91 +1,74 @@
+import logging
+from django.db import transaction
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from web.models.user import UserProfile
 from web.models.character import Character, CharacterDetail
+from web.utils.vector_db import index_character_lore
+
+logger = logging.getLogger('django')
 
 class CharacterCreateView(APIView):
     permission_classes = [IsAuthenticated]
 
+    @transaction.atomic
     def post(self, request):
         try:
-            try:
-                user_profile = UserProfile.objects.get(user=request.user)
-            except UserProfile.DoesNotExist:
-                return Response({
-                    'result': False,
-                    'msg': 'User profile not found.'
-                }, status=404)
+            # 1. Required fields validation
             name = request.data.get('name', '').strip()[:50]
             profile = request.data.get('profile', '').strip()[:500]
-            is_public_raw = request.data.get('is_public')
-            is_public = str(is_public_raw).lower() == 'true' if is_public_raw is not None else False
-            prompt = request.data.get('prompt', '').strip()
-            greeting = request.data.get('greeting', '').strip()[:500]
-            tags = request.data.get('tags', '').strip()[:500]
-            voice_id = request.data.get('voice_id', '').strip()[:100]
-            gender = request.data.get('gender', 'female').strip()[:10]
-            lore_text = request.data.get('lore_text', '').strip()
-            image_prompt = request.data.get('image_prompt', '').strip()
+            photo = request.FILES.get('photo')
+            background_image = request.FILES.get('background_image')
 
+            required_checks = [
+                (name, 'Name is required.'),
+                (photo, 'Photo is required.'),
+                (background_image, 'Background image is required.'),
+                (profile, 'Profile is required.'),
+            ]
+            for val, msg in required_checks:
+                if not val:
+                    return Response({'result': False, 'msg': msg}, status=400)
 
-            # File inputs
-            photo = request.FILES.get('photo', None)
-            background_image = request.FILES.get('background_image', None)
-            preview_image = request.FILES.get('preview_image', None)
+            # 2. Get UserProfile
+            user_profile = getattr(request.user, 'userprofile', None)
+            if not user_profile:
+                return Response({'result': False, 'msg': 'User profile not found.'}, status=404)
 
-            if not name:
-                return Response({
-                    'result': False,
-                    'msg': 'Name is required.'
-                }, status=400)
-            if not photo:
-                return Response({
-                    'result': False,
-                    'msg': 'Photo is required.'
-                }, status=400)
-            if not background_image:
-                return Response({
-                    'result': False,
-                    'msg': 'Background image is required.'
-                }, status=400)
-            if not profile:
-                return Response({
-                    'result': False,
-                    'msg': 'Profile is required.'
-                }, status=400)
-
+            # 3. Parse optional parameters
+            is_public = str(request.data.get('is_public', '')).lower() == 'true'
             tts_preset = {
                 'style': request.data.get('style', '').strip(),
                 'pace': request.data.get('pace', '').strip(),
                 'accent': request.data.get('accent', '').strip(),
             }
 
+            # 4. Create Character
             character = Character.objects.create(
                 author=user_profile,
                 name=name,
                 photo=photo,
                 background_image=background_image,
                 is_public=is_public,
-                greeting=greeting,
+                greeting=request.data.get('greeting', '').strip()[:500],
                 profile=profile,
-                tags=tags,
-                voice_id=voice_id,
-                gender=gender,
+                tags=request.data.get('tags', '').strip()[:500],
+                voice_id=request.data.get('voice_id', '').strip()[:100],
+                gender=request.data.get('gender', 'female').strip()[:10],
                 tts_preset=tts_preset,
             )
 
-            # Create the detail row with large text fields
+            # 5. Create CharacterDetail
+            lore_text = request.data.get('lore_text', '').strip()
             CharacterDetail.objects.create(
                 character=character,
-                prompt=prompt,
+                prompt=request.data.get('prompt', '').strip(),
                 lore_text=lore_text,
-                image_prompt=image_prompt,
-                preview_image=preview_image,
+                image_prompt=request.data.get('image_prompt', '').strip(),
+                preview_image=request.FILES.get('preview_image'),
             )
 
-            # Trigger vector indexing asynchronously
-            from web.utils.vector_db import index_character_lore
+            # 6. Trigger vector indexing
             index_character_lore(character.id, lore_text)
 
             return Response({
@@ -95,9 +78,9 @@ class CharacterCreateView(APIView):
                     'id': character.id
                 }
             })
+
         except Exception as e:
-            import logging
-            logging.getLogger('django').error("CreateCharacter exception: %s", e, exc_info=True)
+            logger.error("CreateCharacter exception: %s", e, exc_info=True)
             return Response({
                 'result': False,
                 'msg': 'An internal server error occurred while creating character. Please try again later.'
