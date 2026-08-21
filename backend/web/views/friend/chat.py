@@ -210,6 +210,7 @@ class FriendChatView(APIView):
 
                     # If image thread was started, notify the frontend that an image is pending
                     if agent_service.image_threads:
+                        # pyrefly: ignore [missing-attribute]
                         yield f"data: {json.dumps({'type': 'image_pending', 'parent_message_id': new_message.id}, ensure_ascii=False)}\n\n"
 
                     # Yield any generated images metadata
