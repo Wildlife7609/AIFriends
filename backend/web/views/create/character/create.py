@@ -37,11 +37,11 @@ class CharacterCreateView(APIView):
 
             # 3. Parse optional parameters
             is_public = str(request.data.get('is_public', '')).lower() == 'true'
-            tts_preset = {
-                'style': request.data.get('style', '').strip(),
-                'pace': request.data.get('pace', '').strip(),
-                'accent': request.data.get('accent', '').strip(),
-            }
+            tts_preset = {}
+            for field in ['style', 'pace', 'accent']:
+                val = request.data.get(field, '').strip()
+                if val:
+                    tts_preset[field] = val
 
             # 4. Create Character
             character = Character.objects.create(
@@ -69,7 +69,8 @@ class CharacterCreateView(APIView):
             )
 
             # 6. Trigger vector indexing
-            index_character_lore(character.id, lore_text)
+            if lore_text:
+                transaction.on_commit(lambda: index_character_lore(character.id, lore_text))
 
             return Response({
                 'result': True,

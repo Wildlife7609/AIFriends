@@ -229,11 +229,10 @@ class FriendChatView(APIView):
                     if use_tts and ai_response_text:
                         try:
                             t_tts_start = time.monotonic()
-                            for pcm_chunk, fmt in synthesize_audio_stream(
+                            for pcm_chunk, _ in synthesize_audio_stream(
                                 ai_response_text,
                                 voice_id=voice_id,
                                 gender=gender,
-                                friend=friend,
                                 character=character
                             ):
                                 if pcm_chunk:
@@ -242,14 +241,13 @@ class FriendChatView(APIView):
                                         logger.info(
                                             "\n🔔 [首音频Chunk就绪] 自请求进入=%.2fs  自 LLM 结束=%.2fs",
                                             t_first_audio - t0,
-                                            (t_first_audio - t_llm_done) if t_llm_done else 0
+                                            t_first_audio - t_llm_done
                                         )
                                     accumulated_pcm_bytes.extend(pcm_chunk)
                                     audio_b64 = base64.b64encode(pcm_chunk).decode('utf-8')
                                     yield f"data: {json.dumps({'audio': audio_b64, 'format': 'pcm'}, ensure_ascii=False)}\n\n"
 
-                            t_tts_elapsed = time.monotonic() - t_tts_start
-                            logger.info("\n✅ [TTS STREAM 结束] bytes=%d  耗时=%.2fs", len(accumulated_pcm_bytes), t_tts_elapsed)
+                            logger.info("\n✅ [TTS STREAM 结束] bytes=%d  耗时=%.2fs", len(accumulated_pcm_bytes), time.monotonic() - t_tts_start)
 
                             # 将累积的 PCM 封装为标准 WAV 文件持久化落盘并更新 DB
                             if accumulated_pcm_bytes and new_message:

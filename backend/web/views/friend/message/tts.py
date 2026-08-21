@@ -15,50 +15,36 @@ class MessageTTSView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
-        message_id = request.data.get('message_id')
-        text = request.data.get('text')
-        voice_id = request.data.get('voice_id')
-        gender = request.data.get('gender', 'female')
-
-        # 清洗 message_id
-        if message_id and str(message_id).strip() in ('', 'None', 'undefined'):
-            message_id = None
-
-        # 模式一：试听（Audition）模式（无 message_id）
-        if not message_id:
-            if text and voice_id:
-                try:
-                    tts_config = {
-                        'style': request.data.get('style', ''),
-                        'pace': request.data.get('pace', ''),
-                        'accent': request.data.get('accent', ''),
-                    }
-                    has_config = any(tts_config.values())
-
-                    audio_bytes, audio_format = synthesize_audio(
-                        text, voice_id, gender, tts_config=tts_config if has_config else None
-                    )
-                    if not audio_bytes:
-                        return Response({'result': 'error', 'msg': 'Could not synthesize speech'}, status=500)
-
-                    return Response({
-                        'result': 'success',
-                        'audio': base64.b64encode(audio_bytes).decode('utf-8'),
-                        'format': audio_format,
-                        'audio_truncated': False
-                    })
-                except Exception as e:
-                    logger.error("TTS synthesis audition exception: %s", e, exc_info=True)
-                    return Response({'result': 'error', 'msg': 'TTS synthesis failed. Please try again later.'}, status=500)
-
-            return Response({'result': 'error', 'msg': 'message_id is required'}, status=400)
-
-        # 模式二：已有消息语音合成模式
         try:
-            clean_id = str(message_id).replace('ai-', '')
-            # 使用 select_related 一次性连表查出 friend 和 character
+            # 1. 规范化清洗 message_id
+            raw_msg_id = str(request.data.get('message_id', '')).replace('ai-', '').strip()
+            message_id = raw_msg_id if raw_msg_id and raw_msg_id not in ('None', 'undefined') else None
+
+            # 模式一：试听（Audition）模式（无 message_id）
+            if not message_id:
+                text = request.data.get('text')
+                voice_id = request.data.get('voice_id')
+                if not (text and voice_id):
+                    return Response({'result': 'error', 'msg': 'text and voice_id are required for audition'}, status=400)
+
+                gender = request.data.get('gender', 'female')
+                tts_config = {k: request.data.get(k, '').strip() for k in ('style', 'pace', 'accent') if request.data.get(k, '').strip()}
+
+                audio_bytes, audio_format = synthesize_audio(
+                    text, voice_id, gender, tts_config=tts_config or None
+                )
+                if not audio_bytes:
+                    return Response({'result': 'error', 'msg': 'Could not synthesize speech'}, status=500)
+
+                return Response({
+                    'result': 'success',
+                    'audio': base64.b64encode(audio_bytes).decode('utf-8'),
+                    'format': audio_format
+                })
+
+            # 模式二：已有消息语音合成模式
             message = Message.objects.select_related('friend__character').filter(
-                id=clean_id, 
+                id=message_id, 
                 friend__me__user=request.user
             ).first()
 
@@ -72,13 +58,12 @@ class MessageTTSView(APIView):
                     'audio_url': default_storage.url(message.audio_file)
                 })
 
-            text = message.output
-            if not text:
+            if not message.output:
                 return Response({'result': 'error', 'msg': 'Message content is empty'}, status=400)
 
             character = message.friend.character
             audio_bytes, audio_format = synthesize_audio(
-                text, 
+                message.output, 
                 character.voice_id, 
                 character.gender or 'female', 
                 character=character
@@ -86,20 +71,18 @@ class MessageTTSView(APIView):
             if not audio_bytes:
                 return Response({'result': 'error', 'msg': 'Could not synthesize speech'}, status=500)
 
-            # 保存音频文件到存储
+            # 保存音频文件到存储并更新 message
             relative_path = f"audio_replies/msg_{uuid.uuid4().hex}.{audio_format}"
             default_storage.save(relative_path, ContentFile(audio_bytes))
 
-            # 仅更新 audio_file 字段
             message.audio_file = relative_path
             message.save(update_fields=['audio_file'])
 
             return Response({
                 'result': 'success',
-                'audio_url': default_storage.url(message.audio_file),
-                'audio_truncated': False
+                'audio_url': default_storage.url(message.audio_file)
             })
 
         except Exception as e:
-            logger.exception("TTS synthesis failed for message_id=%s: %s", message_id, e)
+            logger.exception("TTS synthesis failed: %s", e)
             return Response({'result': 'error', 'msg': 'TTS synthesis failed. Please try again later.'}, status=500)
