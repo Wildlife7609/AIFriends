@@ -1,31 +1,50 @@
 import logging
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework_simplejwt.tokens import RefreshToken
 from django.contrib.auth.models import User
 
 logger = logging.getLogger('django')
 
+# 注册功能总开关：以后想开放注册，直接改为 True 即可
+ALLOW_REGISTRATION = False
+
 
 class RegisterView(APIView):
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'login'
+
     def post(self, request):
-        return Response({'result': False, 'msg': 'Registration is currently unavailable.'}, status=400)
+        if not ALLOW_REGISTRATION:
+            return Response({
+                'result': False,
+                'msg': 'Registration is currently unavailable.'
+            }, status=400)
+
         try:
             username = request.data.get('username', '').strip()
             password = request.data.get('password', '').strip()
+
             if not username or not password:
-                return Response({'result': False, 'msg': 'username or password is null.'}, status=400)
+                return Response({'result': False, 'msg': 'Username and password cannot be empty.'}, status=400)
+
+            if len(password) < 6:
+                return Response({'result': False, 'msg': 'The password must be at least 6 characters long.'}, status=400)
+
             if User.objects.filter(username=username).exists():
-                return Response({'result': False, 'msg': 'username is already exists.'}, status=400)
+                return Response({'result': False, 'msg': 'Username already exists.'}, status=400)
 
             # 创建用户
             user = User.objects.create_user(username=username, password=password)
-            refresh_token = RefreshToken.for_user(user) 
+            refresh_token = RefreshToken.for_user(user)
+
             response = Response({
                 'result': True,
                 'msg': 'Register success.',
                 'data': {
                     'access_token': str(refresh_token.access_token),
+                    # pyrefly: ignore [missing-attribute]
                     **user.userprofile.to_dict()
                 }
             })
@@ -38,6 +57,7 @@ class RegisterView(APIView):
                 max_age=86400 * 7
             )
             return response
+
         except Exception as e:
             logger.error("Register exception: %s", e, exc_info=True)
             return Response({'result': False, 'msg': 'An internal server error occurred. Please try again later.'}, status=500)

@@ -51,7 +51,7 @@ def cleanup_message_files(sender, instance, **kwargs):
             # 本地: /media/selfies/xxx.jpg  → selfies/xxx.jpg
             # GCS:  https://.../media/selfies/xxx.jpg → selfies/xxx.jpg
             image_name = instance.output[len(media_url):].split('?')[0]
-        logger.info("[DEBUG] instance.output=%r → image_name=%r", instance.output, image_name)
+        logger.debug("Message post_delete: instance.output=%r → image_name=%r", instance.output, image_name)
 
     def do_cleanup():
         if audio_name:
@@ -61,11 +61,12 @@ def cleanup_message_files(sender, instance, **kwargs):
 
     transaction.on_commit(do_cleanup)
 
+
 @receiver(post_delete, sender=Character)
 def cleanup_character_assets(sender, instance, **kwargs):
     """当 Character 角色卡被彻底删除时，在事务提交后自动清理头像、背景图和 LanceDB 向量背景索引"""
-    photo_name = instance.photo.name if instance.photo and instance.photo.name else None
-    bg_name = instance.background_image.name if instance.background_image and instance.background_image.name else None
+    photo_name = instance.photo.name if instance.photo else None
+    bg_name = instance.background_image.name if instance.background_image else None
     char_id = instance.id
 
     def delete_lore(character_id):
@@ -84,13 +85,11 @@ def cleanup_character_assets(sender, instance, **kwargs):
 
     transaction.on_commit(do_cleanup)
 
+
 @receiver(post_delete, sender=UserProfile)
 def cleanup_user_assets(sender, instance, **kwargs):
     """当 UserProfile 个人资料被删除时，在事务提交后自动异步清理其头像"""
-    photo_name = None
-    if instance.photo and hasattr(instance.photo, 'name'):
-        photo_name = instance.photo.name
-        
+    photo_name = instance.photo.name if instance.photo else None
     username = instance.user.username if instance.user else "unknown"
 
     def do_cleanup():
