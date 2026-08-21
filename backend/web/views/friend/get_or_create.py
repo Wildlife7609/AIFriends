@@ -1,9 +1,12 @@
+import logging
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from web.models.friend import Friend
 from web.models.character import Character
 from web.models.user import UserProfile
+
+logger = logging.getLogger('django')
 
 
 class FriendGetOrCreateView(APIView):
@@ -18,23 +21,18 @@ class FriendGetOrCreateView(APIView):
                     'msg': 'character_id is required.'
                 }, status=400)
 
-            user_profile, _ = UserProfile.objects.get_or_create(user=request.user)
-
-            try:
-                character = Character.objects.get(id=character_id)
-            except Character.DoesNotExist:
+            character = Character.objects.select_related('author__user').filter(id=character_id).first()
+            if not character:
                 return Response({
                     'result': False,
                     'msg': 'Character not found.'
                 }, status=404)
 
+            user_profile, _ = UserProfile.objects.get_or_create(user=request.user)
             friend, created = Friend.objects.get_or_create(
                 me=user_profile,
                 character=character
             )
-
-            # History is loaded separately via get_history API, returning empty list to save DB queries
-            messages_list = []
 
             return Response({
                 'result': True,
@@ -42,30 +40,14 @@ class FriendGetOrCreateView(APIView):
                 'msg': 'Friend added!' if created else 'Already friends.',
                 'data': {
                     'friend_id': friend.id,
-                    'memory': friend.memory,
-                    'last_chat_time': friend.last_chat_time,
-                    'create_time': friend.create_time,
-                    'messages': messages_list,
-                    'character': {
-                        'id': character.id,
-                        'name': character.name,
-                        'photo': character.photo.url if character.photo else '',
-                        'background_image': character.background_image.url if character.background_image else '',
-                        'profile': character.profile,
-                        'greeting': character.greeting,
-                        'tags': character.tags,
-                        'chat_count': character.chat_count,
-                        'is_public': character.is_public,
-                        'voice_id': character.voice_id,
-                        'gender': character.gender,
-                    }
+                    'character': character.to_card_dict()
                 }
             })
 
         except Exception as e:
-            import logging
-            logging.getLogger('django').error("FriendGetOrCreate exception: %s", e, exc_info=True)
+            logger.error("FriendGetOrCreate exception: %s", e, exc_info=True)
             return Response({
                 'result': False,
                 'msg': 'An internal server error occurred while connecting with friend. Please try again later.'
             }, status=500)
+

@@ -48,9 +48,12 @@ class Character(models.Model):
             'photo': self.photo.url if self.photo else '',
             'background_image': self.background_image.url if self.background_image else '',
             'profile': self.profile,
+            'greeting': self.greeting,
             'tags': self.tags,
             'chat_count': self.chat_count,
             'is_public': self.is_public,
+            'voice_id': self.voice_id,
+            'gender': self.gender,
             'create_time': self.create_time,
             'author': {
                 'id': author_user.id if author_user else None,
