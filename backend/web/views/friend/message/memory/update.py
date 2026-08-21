@@ -1,8 +1,7 @@
-from django.db import close_old_connections
-import os
 import logging
-from pydantic import BaseModel, Field
 from typing import Optional
+from pydantic import BaseModel, Field
+from django.db import close_old_connections
 from google import genai
 from google.genai import types
 from web.models.friend import Message
@@ -14,37 +13,36 @@ class MemoryUpdateSchema(BaseModel):
 
 def update_memory(friend):
     close_old_connections()
-    # Get the last few messages using Message model directly to avoid IDE relationship warnings
-    messages = Message.objects.filter(friend=friend, reply_to__isnull=True).order_by('-id')[:15]
-    if not messages:
-        return
-    
-    # Format user messages and key AI question contexts for memory analysis
-    conversation_text = ""
-    for msg in reversed(messages):
-        conversation_text += f"User: {msg.user_message}\n"
-        # Only include AI's message if it is a question (contains a question mark), and keep it under 50 characters
-        if msg.output and ('?' in msg.output or '？' in msg.output):
-            ai_reply = msg.output.strip()
-            if len(ai_reply) > 50:
-                ai_reply = "..." + ai_reply[-50:]  # Frequently the question is at the end
-            conversation_text += f"AI: {ai_reply}\n"
-        
-    api_key = os.environ.get("GEMINI_API_KEY")
-    if not api_key:
-        return
-
     try:
-        client = genai.Client(api_key=api_key)
-        
+        # 1. 获取最近消息
+        messages = Message.objects.filter(friend=friend, reply_to__isnull=True).order_by('-id')[:15]
+        if not messages:
+            return
+
+        # 2. 格式化对话历史（列表收集，提高效率）
+        lines = []
+        for msg in reversed(messages):
+            lines.append(f"User: {msg.user_message}")
+            # 如果 AI 回复包含问句，截取最后 50 字符作为提问语境
+            if msg.output and ('?' in msg.output or '？' in msg.output):
+                ai_reply = msg.output.strip()
+                if len(ai_reply) > 50:
+                    ai_reply = "..." + ai_reply[-50:]
+                lines.append(f"AI: {ai_reply}")
+
+        conversation_text = "\n".join(lines)
+
+        # 3. 构造 Prompt
         prompt = (
             f"You are an assistant responsible for updating the long-term memory of a character named {friend.character.name}.\n"
             f"Current Long-term Memory:\n{friend.memory or 'None'}\n\n"
             f"Recent user messages:\n{conversation_text}\n"
-            "Based on the conversation, extract any updated or new facts about the user for the long-term memory."
+            "Based on the conversation, extract any updated or new facts about the user for the long-term memory.\n"
             "IMPORTANT: Retain all existing valid facts from Current Long-term Memory unless they are contradicted or updated by recent messages."
         )
-        
+
+        # 4. 调用 Gemini 进行结构化事实提取
+        client = genai.Client()
         response = client.models.generate_content(
             model="gemini-3.6-flash",
             contents=prompt,
@@ -53,18 +51,17 @@ def update_memory(friend):
                 response_schema=MemoryUpdateSchema,
             )
         )
+
         # pyrefly: ignore [bad-assignment]
         res: Optional[MemoryUpdateSchema] = response.parsed
-        if not res:
+        if not res or not res.user_facts:
             return
-        
-        # Memory updates: format to markdown bullets
-        if res.user_facts:
-            new_facts_text = "\n".join(f"- {fact}" for fact in res.user_facts)
-            friend.memory = new_facts_text
-            friend.save(update_fields=['memory'])
+
+        # 5. 更新记忆到数据库（Markdown 列表格式）
+        friend.memory = "\n".join(f"- {fact}" for fact in res.user_facts)
+        friend.save(update_fields=['memory'])
+
     except Exception as e:
-        # Global Exception protection: log errors and safely exit without database edits
-        logger.error(f"Error updating memory or tts config: {e}", exc_info=True)
+        logger.error(f"Error updating memory for friend {getattr(friend, 'id', None)}: {e}", exc_info=True)
     finally:
         close_old_connections()
