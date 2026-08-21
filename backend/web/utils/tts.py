@@ -9,7 +9,22 @@ from google.genai import types
 
 tts_logger = logging.getLogger('chat')
 
-# 模块级单例客户端，避免每次请求重新建立连接
+# 模块级常量与单例
+VALID_EMOTION_TAGS = frozenset({
+    'sighs', 'laughs', 'whispers', 'screams', 'cries', 'groans', 'amazed',
+    'crying', 'curious', 'excited', 'gasp', 'giggles', 'mischievously', 'panicked', 
+    'sarcastic', 'serious', 'shouting', 'tired', 'trembling'
+})
+
+VALID_GEMINI_VOICES = {
+    v.lower(): v for v in [
+        "Zephyr", "Puck", "Charon", "Kore", "Fenrir", "Leda", "Orus", "Aoede", "Callirrhoe",
+        "Autonoe", "Enceladus", "Iapetus", "Umbriel", "Algieba", "Despina", "Erinome",
+        "Algenib", "Rasalgethi", "Laomedeia", "Achernar", "Alnilam", "Schedar", "Gacrux",
+        "Pulcherrima", "Achird", "Zubenelgenubi", "Vindemiatrix", "Sadachbia", "Sadaltager", "Sulafat"
+    ]
+}
+
 _gemini_client: Optional[genai.Client] = None
 
 def _get_gemini_client() -> genai.Client:
@@ -50,10 +65,7 @@ def clean_text_for_tts(text: str, provider: str = "gemini") -> str:
     if provider == "gemini":
         def keep_valid_tags(match):
             tag_content = match.group(1).lower().strip()
-            valid_tags = {'sighs', 'laughs', 'whispers', 'screams', 'cries', 'groans', 'amazed',
-             'crying', 'curious', 'excited', 'gasp', 'giggles', 'mischievously', 'panicked', 
-             'sarcastic', 'serious', 'shouting', 'tired', 'trembling'}
-            if tag_content in valid_tags:
+            if tag_content in VALID_EMOTION_TAGS:
                 return match.group(0)
             return ""
         text = re.sub(r'\[([^\]]+)\]', keep_valid_tags, text)
@@ -72,7 +84,8 @@ def clean_text_for_tts(text: str, provider: str = "gemini") -> str:
     text = re.sub(r'，([。！？!?])', r'\1', text)
     text = re.sub(r'([。！？!?])[。！？!?]+', r'\1', text)
 
-    # 3. 清理首尾不自然的标点
+    # 3. 清理首尾不自然的标点与多余空格
+    text = re.sub(r'[ \t]+', ' ', text)
     text = re.sub(r'^[，,、\s]+', '', text)
     text = re.sub(r'[，,、\s]+$', '。', text)
     
@@ -92,15 +105,9 @@ def call_google_tts_stream(text: str, voice_name: Optional[str] = None, tts_conf
     """
     gemini_voice = "Aoede"
     if voice_name:
-        valid_voices = {v.lower(): v for v in [
-            "Zephyr", "Puck", "Charon", "Kore", "Fenrir", "Leda", "Orus", "Aoede", "Callirrhoe",
-            "Autonoe", "Enceladus", "Iapetus", "Umbriel", "Algieba", "Despina", "Erinome",
-            "Algenib", "Rasalgethi", "Laomedeia", "Achernar", "Alnilam", "Schedar", "Gacrux",
-            "Pulcherrima", "Achird", "Zubenelgenubi", "Vindemiatrix", "Sadachbia", "Sadaltager", "Sulafat"
-        ]}
         voice_clean = voice_name.strip().split(":")[-1].lower()
-        if voice_clean in valid_voices:
-            gemini_voice = valid_voices[voice_clean]
+        if voice_clean in VALID_GEMINI_VOICES:
+            gemini_voice = VALID_GEMINI_VOICES[voice_clean]
 
     client = _get_gemini_client()
 
@@ -206,17 +213,13 @@ def synthesize_audio_stream(
     Synthesize speech using Gemini TTS streaming API.
     Yields (pcm_chunk_bytes, format_extension) where format_extension is 'pcm'.
     """
-    actual_voice = voice_id
-    if voice_id and ":" in voice_id:
-        actual_voice = voice_id.split(":", 1)[1]
-
     clean_text = clean_text_for_tts(text, provider="gemini")
     tts_logger.info("\n🔤 [TTS 清理后 - Stream] raw=%r  →  clean=%r", text, clean_text)
     if not clean_text:
         tts_logger.warning("\n⚠️ [TTS] 清理后为空，跳过该段文本")
         return
 
-    voice = actual_voice or ("Charon" if gender == "male" else "Aoede")
+    voice = voice_id or ("Charon" if gender == "male" else "Aoede")
     resolved_config = _resolve_tts_config(character=character, friend=friend, tts_config=tts_config)
 
     for pcm_chunk in call_google_tts_stream(clean_text, voice, tts_config=resolved_config):
