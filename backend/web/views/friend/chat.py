@@ -1,12 +1,9 @@
 import os
 import json
+import uuid
 import base64
-import threading
 import logging
 import time
-
-logger = logging.getLogger('chat')
-
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
@@ -14,10 +11,15 @@ from rest_framework.renderers import BaseRenderer
 from django.http import StreamingHttpResponse
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
+from langchain_core.messages import BaseMessageChunk
+from langgraph.errors import GraphRecursionError
 
 from web.models.friend import Friend
 from web.services.agent_service import AgentService
 from web.services.chat_history_service import ChatHistoryService
+from web.utils.tts import synthesize_audio_stream, pcm_to_wav
+
+logger = logging.getLogger('chat')
 
 # Define a pseudo-renderer to prevent DRF errors
 class SSERenderer(BaseRenderer):
@@ -46,9 +48,10 @@ class FriendChatView(APIView):
                 return Response({'result': False, 'msg': 'message is required.'}, status=400)
 
             # 2. Get Friend relationship
-            try:
-                friend = Friend.objects.select_related('character__detail').get(id=friend_id, me__user=request.user)
-            except Friend.DoesNotExist:
+            friend = Friend.objects.select_related('character__detail').filter(
+                id=friend_id, me__user=request.user
+            ).first()
+            if not friend:
                 return Response({'result': False, 'msg': 'Friend relationship not found.'}, status=404)
 
             character = friend.character
@@ -91,20 +94,9 @@ class FriendChatView(APIView):
                 # Setup TTS if voice is enabled
                 voice_id = character.voice_id
                 gender = character.gender or "female"
-                
-                # Check provider
-                provider = None
-                if voice_id and ":" in voice_id:
-                    provider = voice_id.split(":", 1)[0].lower()
-                if not provider:
-                    provider = os.environ.get("TTS_PROVIDER", "gemini").lower()
-                
-                has_gemini_key = bool(os.environ.get("GEMINI_API_KEY"))
-                has_tts_capability = True
-                if provider == "gemini" and not has_gemini_key:
-                    has_tts_capability = False
-                
-                use_tts = voice_enabled and has_tts_capability
+                provider = (voice_id.split(":", 1)[0] if voice_id and ":" in voice_id else os.environ.get("TTS_PROVIDER", "gemini")).lower()
+                use_tts = voice_enabled and (provider != "gemini" or bool(os.environ.get("GEMINI_API_KEY")))
+
                 accumulated_pcm_bytes = bytearray()
                 saved = False
 
@@ -124,9 +116,6 @@ class FriendChatView(APIView):
                     return new_msg
 
                 try:
-                    from langchain_core.messages import BaseMessageChunk
-                    from langgraph.errors import GraphRecursionError
-
                     config = {"recursion_limit": 8}
                     stream_generator = app.stream(inputs, stream_mode="messages", config=config)
                     while True:
@@ -238,11 +227,6 @@ class FriendChatView(APIView):
 
                     # ── 4. 原生流式 TTS 合成（直接基于完整文字进行流式推流）────
                     if use_tts and ai_response_text:
-                        from web.utils.tts import synthesize_audio_stream, pcm_to_wav
-                        from django.core.files.base import ContentFile
-                        from django.core.files.storage import default_storage
-                        import uuid
-
                         try:
                             t_tts_start = time.monotonic()
                             for pcm_chunk, fmt in synthesize_audio_stream(
@@ -268,24 +252,20 @@ class FriendChatView(APIView):
                             logger.info("\n✅ [TTS STREAM 结束] bytes=%d  耗时=%.2fs", len(accumulated_pcm_bytes), t_tts_elapsed)
 
                             # 将累积的 PCM 封装为标准 WAV 文件持久化落盘并更新 DB
-                            if accumulated_pcm_bytes:
+                            if accumulated_pcm_bytes and new_message:
                                 final_wav = pcm_to_wav(bytes(accumulated_pcm_bytes), sample_rate=24000)
                                 filename = f"msg_{uuid.uuid4().hex}.wav"
                                 relative_path = f"audio_replies/{filename}"
                                 default_storage.save(relative_path, ContentFile(final_wav))
 
-                                if new_message:
-                                    new_message.audio_file = relative_path
-                                    new_message.save()
+                                new_message.audio_file = relative_path
+                                new_message.save(update_fields=['audio_file'])
                         except Exception as e:
                             logger.error("\n❌ [TTS STREAM ERROR] error=%s", e, exc_info=True)
 
                     # Send final text message meta event (containing complete audio_url and usage stats)
                     if new_message:
-                        audio_url = ""
-                        if new_message.audio_file:
-                            audio_url = default_storage.url(new_message.audio_file)
-
+                        audio_url = default_storage.url(new_message.audio_file) if new_message.audio_file else ""
                         meta_data = {
                             'id': new_message.id,
                             'user_message': new_message.user_message,
