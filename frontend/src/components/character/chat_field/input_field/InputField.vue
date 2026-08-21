@@ -175,7 +175,7 @@ const handleSend = async () => {
     emit('pushBackMessage', {
         role: 'assistant',
         content: '',
-        time: null
+        time: new Date().toISOString()
     })
 
     // Init the audio player stream (in parent ChatField)

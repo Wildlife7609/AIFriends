@@ -205,8 +205,7 @@ const formatTime = (dateStr) => {
     const d = new Date(dateStr)
     return d.toLocaleTimeString([], {
         hour: '2-digit',
-        minute: '2-digit',
-        timeZone: 'America/Los_Angeles'
+        minute: '2-digit'
     })
 }
 
