@@ -1,5 +1,5 @@
 <script setup>
-import { ref, useTemplateRef } from 'vue'
+import { useTemplateRef } from 'vue'
 import Croppie from 'croppie'
 import 'croppie/croppie.css'
 
@@ -42,39 +42,29 @@ const closeModal = () => {
     }
 }
 
-const handleCrop = () => {
+const handleCrop = async () => {
     if (croppieInstance) {
-        const isCircle = props.viewportType === 'circle'
-        
         let outputSize = props.outputSize
         const vWidth = Number(props.viewportWidth)
         const vHeight = Number(props.viewportHeight)
-        
-        console.log("[Modal.vue] vWidth:", vWidth, "vHeight:", vHeight, "props.outputSize:", props.outputSize)
-        
+
         if (outputSize === 'original') {
-            // Scale up viewport dimensions to guarantee high resolution
-            // Background (180x320) -> 6x = 1080x1920 (Standard HD vertical resolution)
-            // Avatar (250x250) -> 4x = 1000x1000 (Sharp avatar resolution)
             const scaleFactor = vWidth === 180 ? 6 : 4
             outputSize = {
                 width: vWidth * scaleFactor,
                 height: vHeight * scaleFactor
             }
         }
-        
-        console.log("[Modal.vue] Requesting crop with size:", outputSize)
 
-        croppieInstance.result({ type: 'base64', size: outputSize, format: 'png', circle: isCircle }).then((result) => {
-            const testImg = new Image()
-            testImg.onload = () => {
-                console.log("[Modal.vue] Result Base64 dimensions:", testImg.width, "x", testImg.height)
-            }
-            testImg.src = result
-            
-            emit('crop', result)
-            closeModal()
+        const result = await croppieInstance.result({
+            type: 'base64',
+            size: outputSize,
+            format: 'png',
+            circle: props.viewportType === 'circle'
         })
+
+        emit('crop', result)
+        closeModal()
     }
 }
 

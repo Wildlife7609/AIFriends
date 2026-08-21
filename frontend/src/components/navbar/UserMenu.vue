@@ -1,14 +1,13 @@
 <script setup>
-import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import UserSpaceIcon from './icons/UserSpace.vue'
 import UserProfileIcon from './icons/UserProfile.vue'
 import UserLogoutIcon from './icons/UserLogout.vue'
 import api from "@/js/http/api.js"
+
 const user = useUserStore()
 const router = useRouter()
-const errorMessage = ref('')
 
 const closeMenu = () => {
     const element = document.activeElement
@@ -17,24 +16,15 @@ const closeMenu = () => {
 
 async function handleLogout() {
     try {
-        const res = await api.post('/api/user/account/logout/')
-        const data = res.data
-        if (data.result === true) {
-            user.logout()
-            await router.push({ name: 'homepage' })
-        } else {
-            errorMessage.value = data.msg
-        }
+        await api.post('/api/user/account/logout/')
     } catch (error) {
+        console.error('Logout error:', error)
+    } finally {
         user.logout()
-        router.push({ name: 'homepage' }).catch(() => { })
-        errorMessage.value = error.response?.data?.msg || error.message
+        router.push({ name: 'homepage' })
     }
 }
-
 </script>
-
-
 
 <template>
     <div class="dropdown dropdown-end">
@@ -78,7 +68,7 @@ async function handleLogout() {
             </li>
             <div class="divider my-1 px-2 opacity-50"></div>
             <li class="mb-1">
-                <a @click="handleLogout()"
+                <a @click="handleLogout"
                     class="group text-base font-medium py-3 px-3 flex items-center gap-4 text-error hover:bg-error/10 hover:text-error rounded-xl transition-colors">
                     <UserLogoutIcon class="w-[22px] h-[22px] opacity-80 group-hover:opacity-100 transition-opacity" />
                     Logout

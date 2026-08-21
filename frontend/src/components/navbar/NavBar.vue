@@ -20,8 +20,9 @@ watch(() => route.query.q, (newQ) => {
 }, { immediate: true })
 
 const handleSearch = () => {
-    if (searchQuery.value.trim() !== '') {
-        router.push({ name: 'homepage', query: { q: searchQuery.value } })
+    const query = searchQuery.value.trim()
+    if (query) {
+        router.push({ name: 'homepage', query: { q: query } })
     } else {
         router.push({ name: 'homepage' })
     }
@@ -131,8 +132,7 @@ onMounted(() => {
                             <span class="font-semibold">Create</span>
                         </RouterLink>
 
-
-                        <UserMenu></UserMenu>
+                        <UserMenu />
                     </template>
                 </div>
             </nav>
@@ -143,7 +143,7 @@ onMounted(() => {
         </div>
 
         <div class="drawer-side is-drawer-close:overflow-visible z-50">
-            <label for="sidebar-toggle     " aria-label="close sidebar" class="drawer-overlay"></label>
+            <label for="sidebar-toggle" aria-label="close sidebar" class="drawer-overlay"></label>
             <div
                 class="flex min-h-full flex-col items-start bg-base-200 border-r border-base-300 is-drawer-close:w-14 is-drawer-open:w-64 transition-all duration-300">
                 <!-- Sidebar content here -->
