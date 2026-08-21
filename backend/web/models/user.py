@@ -22,6 +22,10 @@ class UserProfile(models.Model):
     create_time = models.DateTimeField(auto_now_add=True)
     update_time = models.DateTimeField(auto_now=True)
 
+    @property
+    def photo_url(self):
+        return self.photo.url if self.photo else ''
+
     def __str__(self):
         return f'{self.user.username} - {localtime(self.create_time).strftime("%Y-%m-%d %H:%M:%S")}'
 

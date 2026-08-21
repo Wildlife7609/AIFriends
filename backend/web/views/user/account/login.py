@@ -29,7 +29,7 @@ class LoginView(APIView):
                         'user_id': user.id,
                         # pyrefly: ignore [missing-attribute]
                         'username': user.username,
-                        'photo': user_profile.photo.url,
+                        'photo': user_profile.photo_url,
                         'profile': user_profile.profile,
                     }
                 })

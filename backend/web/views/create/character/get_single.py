@@ -45,8 +45,8 @@ class CharacterGetSingleView(APIView):
             data = {
                 'id': character.id,
                 'name': character.name,
-                'photo': character.photo.url if character.photo else '',
-                'background_image': character.background_image.url if character.background_image else '',
+                'photo': character.photo_url,
+                'background_image': character.background_image_url,
                 'is_public': character.is_public,
                 'greeting': character.greeting,
                 'profile': character.profile,
@@ -59,7 +59,7 @@ class CharacterGetSingleView(APIView):
                 'prompt': detail.prompt if detail else '',
                 'lore_text': detail.lore_text if detail else '',
                 'image_prompt': detail.image_prompt if detail else '',
-                'preview_image': detail.preview_image.url if (detail and detail.preview_image) else '',
+                'preview_image': detail.preview_image_url if detail else '',
             }
 
             return Response({

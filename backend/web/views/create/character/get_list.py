@@ -29,37 +29,15 @@ class CharacterGetListView(APIView):
                 items_count = 0
 
             # 4. Fetch characters with limit and offset (10 items per page)
-            character_raw = Character.objects.filter(
-                author=user_profile
-            ).order_by('-id')[items_count : items_count + PAGE_SIZE]
+            character_raw = (
+                Character.objects
+                .filter(author=user_profile)
+                .select_related('author__user')
+                .order_by('-id')[items_count : items_count + PAGE_SIZE]
+            )
 
-            # 5. Pre-construct author info to avoid redundant access in loop
-            author_photo_url = user_profile.photo.url if user_profile.photo else ''
-            author_info = {
-                'id': user.id,
-                'username': user.username,
-                'photo': author_photo_url,
-            }
-
-            # 6. Serialize data
-            data = [
-                {
-                    'id': character.id,
-                    'name': character.name,
-                    'photo': character.photo.url if character.photo else '',
-                    'background_image': character.background_image.url if character.background_image else '',
-                    'profile': character.profile,
-                    'greeting': character.greeting,
-                    'tags': character.tags,
-                    'chat_count': character.chat_count,
-                    'is_public': character.is_public,
-                    'voice_id': character.voice_id,
-                    'gender': character.gender,
-                    'create_time': character.create_time,
-                    'author': author_info,
-                }
-                for character in character_raw
-            ]
+            # 5. Serialize data
+            data = [character.to_card_dict() for character in character_raw]
 
             return Response({
                 'result': True,
@@ -67,7 +45,7 @@ class CharacterGetListView(APIView):
                 'user_profile': {
                     'user_id': user.id,
                     'username': user.username,
-                    'photo': author_photo_url,
+                    'photo': user_profile.photo_url,
                     'profile': user_profile.profile,
                 },
                 'data': data

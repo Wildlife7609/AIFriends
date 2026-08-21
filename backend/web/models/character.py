@@ -36,17 +36,24 @@ class Character(models.Model):
     lore_status = models.CharField(max_length=20, default='pending')  # 'pending', 'indexing', 'success', 'failed'
     lore_error = models.TextField(blank=True, default='')
 
+    @property
+    def photo_url(self):
+        return self.photo.url if self.photo else ''
+
+    @property
+    def background_image_url(self):
+        return self.background_image.url if self.background_image else ''
+
     def __str__(self):
         return f"{self.author.user.username} - {self.name} - {localtime(self.create_time).strftime('%Y-%m-%d %H:%M:%S')}"
 
     def to_card_dict(self):
         author = self.author
-        author_user = author.user if author else None
         return {
             'id': self.id,
             'name': self.name,
-            'photo': self.photo.url if self.photo else '',
-            'background_image': self.background_image.url if self.background_image else '',
+            'photo': self.photo_url,
+            'background_image': self.background_image_url,
             'profile': self.profile,
             'greeting': self.greeting,
             'tags': self.tags,
@@ -56,9 +63,9 @@ class Character(models.Model):
             'gender': self.gender,
             'create_time': self.create_time,
             'author': {
-                'id': author_user.id if author_user else None,
-                'username': author_user.username if author_user else '',
-                'photo': author.photo.url if (author and author.photo) else '',
+                'id': author.user.id,
+                'username': author.user.username,
+                'photo': author.photo_url,
             } if author else {}
         }
 
@@ -78,6 +85,10 @@ class CharacterDetail(models.Model):
     lore_text = models.TextField(blank=True, default='')
     image_prompt = models.TextField(blank=True, default='')
     preview_image = models.ImageField(upload_to=preview_image_upload_path, blank=True, null=True)
+
+    @property
+    def preview_image_url(self):
+        return self.preview_image.url if self.preview_image else ''
 
     def __str__(self):
         return f"Detail for {self.character.name}"

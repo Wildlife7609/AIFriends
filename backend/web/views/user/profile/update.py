@@ -1,11 +1,15 @@
+import logging
 from django.utils.timezone import now
-from web.models import UserProfile
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from web.views.utils.photo import remove_old_photo
-from web.models.user import User
 from django.db import transaction
+from web.models.user import User, UserProfile
+from web.views.utils.photo import remove_old_photo
+
+logger = logging.getLogger('django')
+
+
 class UpdateProfileView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -41,18 +45,17 @@ class UpdateProfileView(APIView):
             if old_photo:
                 remove_old_photo(old_photo)
             return Response({
-            "result":True,
-            "msg":"Profile updated successfully",
-            "data":{
-                "user_id":user.id,
-                "username":user.username,
-                "photo":user_profile.photo.url,
-                "profile":user_profile.profile,
-            },
+                "result": True,
+                "msg": "Profile updated successfully",
+                "data": {
+                    "user_id": user.id,
+                    "username": user.username,
+                    "photo": user_profile.photo_url,
+                    "profile": user_profile.profile,
+                },
             })
         except Exception as e:
-            import logging
-            logging.getLogger('django').error("UpdateProfile exception: %s", e, exc_info=True)
+            logger.error("UpdateProfile exception: %s", e, exc_info=True)
             return Response({"result": False, "msg": "An internal server error occurred. Please try again later."}, status=500)
 
 
