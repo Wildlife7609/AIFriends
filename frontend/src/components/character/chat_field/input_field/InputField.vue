@@ -38,10 +38,7 @@ function focus() {
     nextTick(() => inputRef.value?.focus())
 }
 
-function close() {
-    inputText.value = ''
-    inputMode.value = 'text'
-    stopRecordingManual()
+const handleStop = () => {
     if (currentAbortController) {
         currentAbortController.abort()
         currentAbortController = null
@@ -49,15 +46,16 @@ function close() {
     emit('stopAudio')
 }
 
+function close() {
+    inputText.value = ''
+    inputMode.value = 'text'
+    stopRecordingManual()
+    handleStop()
+}
 
 const startRecordingManual = async () => {
     if (isSpeaking.value) return
-    
-    // Interrupt AI voice
-    emit('stopAudio')
-    if (currentAbortController) {
-        handleStop()
-    }
+    handleStop()
 
     try {
         let audioChunks = []
@@ -154,10 +152,7 @@ const handleSend = async () => {
     const text = inputText.value.trim()
     if (!text) return
 
-    if (currentAbortController) {
-        currentAbortController.abort()
-    }
-    emit('stopAudio')
+    handleStop()
 
     currentAbortController = new AbortController()
     const signal = currentAbortController.signal
@@ -241,14 +236,6 @@ const handleSend = async () => {
     }
 }
 
-const handleStop = () => {
-    if (currentAbortController) {
-        currentAbortController.abort()
-        currentAbortController = null
-    }
-    emit('stopAudio')
-}
-
 const handleKeydown = (e) => {
     if (e.isComposing) return
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -285,9 +272,7 @@ onBeforeUnmount(() => {
     window.removeEventListener('keydown', handleGlobalKeydown)
     window.removeEventListener('keyup', handleGlobalKeyup)
     stopRecordingManual()
-    if (currentAbortController) {
-        currentAbortController.abort()
-    }
+    handleStop()
 })
 
 defineExpose({ focus, close })
@@ -323,8 +308,6 @@ defineExpose({ focus, close })
             </div>
         </button>
 
-
-
         <!-- Microphone Toggle Button -->
         <button @click="toggleInputMode" type="button"
             class="w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200 shrink-0 border"
@@ -340,8 +323,7 @@ defineExpose({ focus, close })
         <!-- Send Button -->
         <button @click="handleSend"
             :disabled="!inputText.trim() || inputMode === 'voice'"
-            class="w-10 h-10 rounded-full flex items-center justify-center bg-primary hover:bg-primary/80 border-0 text-primary-content hover:scale-105 active:scale-95 transition-all duration-200 shrink-0 shadow-lg shadow-primary/40"
-            :class="{ 'opacity-40 cursor-not-allowed': !inputText.trim() || inputMode === 'voice' }"
+            class="w-10 h-10 rounded-full flex items-center justify-center bg-primary hover:bg-primary/80 border-0 text-primary-content hover:scale-105 active:scale-95 transition-all duration-200 shrink-0 shadow-lg shadow-primary/40 disabled:opacity-40 disabled:cursor-not-allowed"
             title="Send (Enter)">
             <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
                 <path

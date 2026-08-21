@@ -44,27 +44,26 @@ watch(activeZoomUrl, (newVal) => {
     }
 })
 
+function triggerDownload(url, filename) {
+    const link = document.createElement('a')
+    link.href = url
+    link.download = filename
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+}
+
 const downloadChatImage = async () => {
     if (!activeZoomUrl.value) return
+    const filename = `chat_image_${Date.now()}.png`
     try {
         const response = await fetch(activeZoomUrl.value)
         const blob = await response.blob()
-        const url = window.URL.createObjectURL(blob)
-        const link = document.createElement('a')
-        link.href = url
-        link.download = `chat_image_${Date.now()}.png`
-        document.body.appendChild(link)
-        link.click()
-        document.body.removeChild(link)
-        window.URL.revokeObjectURL(url)
-    } catch (err) {
-        const link = document.createElement('a')
-        link.href = activeZoomUrl.value
-        link.target = '_blank'
-        link.download = `chat_image_${Date.now()}.png`
-        document.body.appendChild(link)
-        link.click()
-        document.body.removeChild(link)
+        const blobUrl = window.URL.createObjectURL(blob)
+        triggerDownload(blobUrl, filename)
+        window.URL.revokeObjectURL(blobUrl)
+    } catch {
+        triggerDownload(activeZoomUrl.value, filename)
     }
 }
 
@@ -279,7 +278,7 @@ defineExpose({ scrollToBottom })
                     </div>
                     <div v-else>
                         <!-- Voice Play Button (shows as disabled placeholder during generation, active when completed) -->
-                        <div v-if="msg.content && msg.message_type !== 'image'" class="flex justify-start mb-1.5">
+                        <div v-if="msg.content" class="flex justify-start mb-1.5">
                             <button @click="msg.id ? $emit('playAudio', msg) : null"
                                 class="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold backdrop-blur-md transition-all duration-300 shadow-sm border"
                                 :class="[
