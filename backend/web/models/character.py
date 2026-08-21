@@ -39,6 +39,26 @@ class Character(models.Model):
     def __str__(self):
         return f"{self.author.user.username} - {self.name} - {localtime(self.create_time).strftime('%Y-%m-%d %H:%M:%S')}"
 
+    def to_card_dict(self):
+        author = self.author
+        author_user = author.user if author else None
+        return {
+            'id': self.id,
+            'name': self.name,
+            'photo': self.photo.url if self.photo else '',
+            'background_image': self.background_image.url if self.background_image else '',
+            'profile': self.profile,
+            'tags': self.tags,
+            'chat_count': self.chat_count,
+            'is_public': self.is_public,
+            'create_time': self.create_time,
+            'author': {
+                'id': author_user.id if author_user else None,
+                'username': author_user.username if author_user else '',
+                'photo': author.photo.url if (author and author.photo) else '',
+            } if author else {}
+        }
+
 
 def preview_image_upload_path(instance, filename):
     return _generate_upload_path('preview_image', instance.character.author.user_id, filename)
