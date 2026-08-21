@@ -1,7 +1,11 @@
+import logging
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from web.models.friend import Friend
+
+logger = logging.getLogger('django')
+
 
 class FriendRemoveView(APIView):
     permission_classes = [IsAuthenticated]
@@ -15,10 +19,9 @@ class FriendRemoveView(APIView):
                     'msg': 'friend_id is required.'
                 }, status=400)
 
-            try:
-                # Only allow user to delete their own friend
-                friend = Friend.objects.get(id=friend_id, me__user=request.user)
-            except Friend.DoesNotExist:
+            # Only allow user to delete their own friend
+            friend = Friend.objects.filter(id=friend_id, me__user=request.user).first()
+            if not friend:
                 return Response({
                     'result': False,
                     'msg': 'Friend not found or you do not have permission to remove it.'
@@ -34,8 +37,7 @@ class FriendRemoveView(APIView):
             })
 
         except Exception as e:
-            import logging
-            logging.getLogger('django').error("FriendRemove exception: %s", e, exc_info=True)
+            logger.error("FriendRemove exception: %s", e, exc_info=True)
             return Response({
                 'result': False,
                 'msg': 'An internal server error occurred while removing friend. Please try again later.'
