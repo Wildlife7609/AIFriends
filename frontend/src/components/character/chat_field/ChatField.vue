@@ -166,6 +166,7 @@ let activeSources = []
 let isPlayingStreamingQueue = false
 const streamingPlayingMsg = ref(null)
 const ignoreIncomingChunks = ref(false)
+let pcmRemainder = null
 
 function getAudioContext() {
     if (!audioCtx || audioCtx.state === 'closed') {
@@ -178,16 +179,35 @@ function getAudioContext() {
     return audioCtx
 }
 
-// Convert Base64 raw PCM (16-bit signed, mono, 24000Hz) to AudioBuffer
+// Convert Base64 raw PCM (16-bit signed, mono, 24000Hz) to AudioBuffer with remainder buffering
 function base64PcmToAudioBuffer(base64Data, ctx) {
     const binaryStr = atob(base64Data)
-    const len = binaryStr.length
-    const bytes = new Uint8Array(len)
-    for (let i = 0; i < len; i++) {
-        bytes[i] = binaryStr.charCodeAt(i)
+    const incomingBytes = new Uint8Array(binaryStr.length)
+    for (let i = 0; i < binaryStr.length; i++) {
+        incomingBytes[i] = binaryStr.charCodeAt(i)
     }
+
+    // 1. 拼接上一次遗留的单字节
+    let bytes = incomingBytes
+    if (pcmRemainder !== null) {
+        bytes = new Uint8Array(incomingBytes.length + 1)
+        bytes[0] = pcmRemainder
+        bytes.set(incomingBytes, 1)
+        pcmRemainder = null
+    }
+
+    // 2. 如果拼完后总字节数为奇数，暂存最后一个字节供下次拼接，本次只处理偶数部分
+    if (bytes.length % 2 !== 0) {
+        pcmRemainder = bytes[bytes.length - 1]
+        bytes = bytes.subarray(0, bytes.length - 1)
+    }
+
+    if (bytes.length === 0) {
+        return null
+    }
+
     // 16-bit PCM = 2 bytes per sample
-    const int16Array = new Int16Array(bytes.buffer, bytes.byteOffset, Math.floor(len / 2))
+    const int16Array = new Int16Array(bytes.buffer, bytes.byteOffset, bytes.length / 2)
     const float32Array = new Float32Array(int16Array.length)
     for (let i = 0; i < int16Array.length; i++) {
         float32Array[i] = int16Array[i] / 32768.0
@@ -214,6 +234,7 @@ function toggleAutoplay() {
 }
 
 const initAudioStream = () => {
+    pcmRemainder = null
     ignoreIncomingChunks.value = false
     stopCurrentMessageAudio()
     stopStreamingQueueAudio()
@@ -235,6 +256,7 @@ const handleAudioChunk = (base64Data) => {
             if (autoplayVoice.value && !ignoreIncomingChunks.value) {
                 const ctx = getAudioContext()
                 const audioBuffer = base64PcmToAudioBuffer(base64Data, ctx)
+                if (!audioBuffer) return
 
                 const source = ctx.createBufferSource()
                 source.buffer = audioBuffer
@@ -274,6 +296,7 @@ const handleAudioChunk = (base64Data) => {
 }
 
 const stopStreamingQueueAudio = () => {
+    pcmRemainder = null
     activeSources.forEach(source => {
         try {
             source.stop()
