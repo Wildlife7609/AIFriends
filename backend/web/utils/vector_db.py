@@ -54,7 +54,8 @@ class LoreVectorService:
         ])
         return self.db.create_table(self.table_name, schema=schema)
 
-    def chunk_text(self, text):
+    @staticmethod
+    def chunk_text(text: str, chunk_size: int = 400) -> list[str]:
         """Segment raw text semantically into small pieces fitting within chunk_size."""
         if not text or not text.strip():
             return []
@@ -67,19 +68,19 @@ class LoreVectorService:
             p = p.strip()
             if not p:
                 continue
-            if len(current_chunk) + len(p) <= self.chunk_size:
+            if len(current_chunk) + len(p) <= chunk_size:
                 current_chunk = f"{current_chunk}\n{p}" if current_chunk else p
             else:
                 if current_chunk:
                     chunks.append(current_chunk)
-                if len(p) > self.chunk_size:
+                if len(p) > chunk_size:
                     sentences = re.split(r'(?<=[。！？\n])', p)
                     curr_sub = ""
                     for s in sentences:
                         s = s.strip()
                         if not s:
                             continue
-                        if len(curr_sub) + len(s) <= self.chunk_size:
+                        if len(curr_sub) + len(s) <= chunk_size:
                             curr_sub += s
                         else:
                             if curr_sub:
@@ -155,38 +156,30 @@ class LoreVectorService:
 
             character.lore_status = 'indexing'
             character.lore_error = ''
-            character.save()
+            character.save(update_fields=['lore_status', 'lore_error'])
             
             table = self._get_or_create_table()
             table.delete(f"character_id = {character_id}")
             
-            if not raw_text.strip():
-                detail.refresh_from_db()
-                if detail.lore_text == raw_text:
-                    character.lore_status = 'success'
-                    character.save()
-                return
-                
-            chunks = self.chunk_text(raw_text)
+            chunks = self.chunk_text(raw_text, chunk_size=self.chunk_size)
             if not chunks:
                 detail.refresh_from_db()
                 if detail.lore_text == raw_text:
                     character.lore_status = 'success'
-                    character.save()
+                    character.lore_error = ''
+                    character.save(update_fields=['lore_status', 'lore_error'])
                 return
                 
             batch_size = 15
             data_to_insert = []
             
             for i in range(0, len(chunks), batch_size):
-                try:
-                    db_char = Character.objects.get(id=character_id)
-                    db_detail = CharacterDetail.objects.get(character_id=character_id)
-                except (Character.DoesNotExist, CharacterDetail.DoesNotExist):
+                current_lore = CharacterDetail.objects.filter(character_id=character_id).values_list('lore_text', flat=True).first()
+                if current_lore is None:
                     logger.warning(f"Character {character_id} was deleted during indexing. Aborting background thread.")
                     return
 
-                if db_detail.lore_text != raw_text:
+                if current_lore != raw_text:
                     logger.warning(f"Character {character_id} lore text was modified/cleared in DB during indexing. Aborting background thread.")
                     return
 
@@ -200,33 +193,27 @@ class LoreVectorService:
                         "vector": emb_values
                     })
                     
-            try:
-                db_char = Character.objects.get(id=character_id)
-                db_detail = CharacterDetail.objects.get(character_id=character_id)
-            except (Character.DoesNotExist, CharacterDetail.DoesNotExist):
-                logger.warning(f"Character {character_id} was deleted during indexing. Aborting.")
-                return
-
-            if db_detail.lore_text != raw_text:
-                logger.warning(f"Character {character_id} lore text was modified/cleared in DB before final commit. Aborting.")
+            current_lore = CharacterDetail.objects.filter(character_id=character_id).values_list('lore_text', flat=True).first()
+            if current_lore is None or current_lore != raw_text:
+                logger.warning(f"Character {character_id} lore text was modified or character deleted before commit. Aborting.")
                 return
                 
             table.add(data_to_insert)
             
-            db_char.lore_status = 'success'
-            db_char.lore_error = ''
-            db_char.save()
+            character.lore_status = 'success'
+            character.lore_error = ''
+            character.save(update_fields=['lore_status', 'lore_error'])
             
         except Exception as e:
             error_details = traceback.format_exc()
             logger.error(f"Error in bg_index_character_lore for character {character_id}:\n{error_details}")
             try:
                 character = Character.objects.get(id=character_id)
-                db_detail = CharacterDetail.objects.filter(character_id=character_id).first()
-                if db_detail and db_detail.lore_text == raw_text:
+                current_lore = CharacterDetail.objects.filter(character_id=character_id).values_list('lore_text', flat=True).first()
+                if current_lore == raw_text:
                     character.lore_status = 'failed'
                     character.lore_error = f"{type(e).__name__}: {str(e)}"
-                    character.save()
+                    character.save(update_fields=['lore_status', 'lore_error'])
             except Exception as db_err:
                 logger.error(f"Failed to update Character error status: {db_err}", exc_info=True)
         finally:
@@ -238,7 +225,7 @@ class LoreVectorService:
             character = Character.objects.get(id=character_id)
             character.lore_status = 'pending'
             character.lore_error = ''
-            character.save()
+            character.save(update_fields=['lore_status', 'lore_error'])
             
             t = threading.Thread(
                 target=self._bg_index_character_lore, 
@@ -253,8 +240,7 @@ class LoreVectorService:
 _default_service = LoreVectorService()
 
 def chunk_text(text, chunk_size=400):
-    service = LoreVectorService(chunk_size=chunk_size)
-    return service.chunk_text(text)
+    return LoreVectorService.chunk_text(text, chunk_size=chunk_size)
 
 def index_character_lore(character_id, raw_text):
     return _default_service.index_character_lore(character_id, raw_text)
