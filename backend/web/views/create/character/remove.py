@@ -1,7 +1,10 @@
+import logging
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from web.models.character import Character
+
+logger = logging.getLogger('django')
 
 class CharacterRemoveView(APIView):
     permission_classes = [IsAuthenticated]
@@ -15,10 +18,9 @@ class CharacterRemoveView(APIView):
                     'msg': 'Character ID is required.'
                 }, status=400)
 
-            try:
-                # Ensure only the author can delete their own character
-                character = Character.objects.get(id=character_id, author__user=request.user)
-            except Character.DoesNotExist:
+            # Ensure only the author can delete their own character
+            character = Character.objects.filter(id=character_id, author__user=request.user).first()
+            if not character:
                 return Response({
                     'result': False,
                     'msg': 'Character not found or you do not have permission to delete it.'
@@ -37,8 +39,7 @@ class CharacterRemoveView(APIView):
             })
 
         except Exception as e:
-            import logging
-            logging.getLogger('django').error("RemoveCharacter exception: %s", e, exc_info=True)
+            logger.error("RemoveCharacter exception: %s", e, exc_info=True)
             return Response({
                 'result': False,
                 'msg': 'An internal server error occurred while deleting character. Please try again later.'

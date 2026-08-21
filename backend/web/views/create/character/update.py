@@ -1,12 +1,17 @@
+import logging
+from django.db import transaction
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from web.models.character import Character, CharacterDetail
-from django.utils.timezone import now
+from web.utils.vector_db import index_character_lore
+
+logger = logging.getLogger('django')
 
 class CharacterUpdateView(APIView):
     permission_classes = [IsAuthenticated]
 
+    @transaction.atomic
     def post(self, request):
         try:
             # 1. Get Character ID
@@ -18,20 +23,25 @@ class CharacterUpdateView(APIView):
                 }, status=400)
 
             # 2. Find Character and Verify Ownership
-            try:
-                character = Character.objects.get(id=character_id, author__user=request.user)
-            except Character.DoesNotExist:
+            character = Character.objects.select_related('detail').filter(
+                id=character_id,
+                author__user=request.user
+            ).first()
+
+            if not character:
                 return Response({
                     'result': False,
                     'msg': 'Character not found or you do not have permission to edit it.'
                 }, status=404)
 
             # 3. Get-or-create the detail row (safe for older characters without a detail record)
-            detail, _ = CharacterDetail.objects.get_or_create(character=character)
+            detail = getattr(character, 'detail', None)
+            if not detail:
+                detail, _ = CharacterDetail.objects.get_or_create(character=character)
 
             # 4. Update Character Text Fields (only if provided in request)
             if 'name' in request.data:
-                character.name = request.data.get('name', '').strip()
+                character.name = request.data.get('name', '').strip()[:50]
 
             if 'profile' in request.data:
                 character.profile = request.data.get('profile', '').strip()[:500]
@@ -59,41 +69,45 @@ class CharacterUpdateView(APIView):
                 if field in request.data:
                     character.tts_preset[field] = request.data.get(field, '').strip()
 
-            # 5. Update CharacterDetail fields (large text fields)
-            if 'prompt' in request.data:
-                detail.prompt = request.data.get('prompt', '').strip()
-                detail.save(update_fields=['prompt'])
-
-            if 'image_prompt' in request.data:
-                detail.image_prompt = request.data.get('image_prompt', '').strip()
-                detail.save(update_fields=['image_prompt'])
-
-            lore_changed = False
-            if 'lore_text' in request.data:
-                new_lore = request.data.get('lore_text', '').strip()
-                if detail.lore_text != new_lore or character.lore_status == 'failed':
-                    detail.lore_text = new_lore
-                    detail.save(update_fields=['lore_text'])
-                    character.lore_status = 'pending'
-                    lore_changed = True
-
-            # 6. Update File Fields (only if new files are uploaded)
+            # Update File Fields (only if new files are uploaded)
             if 'photo' in request.FILES:
                 character.photo = request.FILES.get('photo')
 
             if 'background_image' in request.FILES:
                 character.background_image = request.FILES.get('background_image')
 
+            # 5. Update CharacterDetail fields (batched into a single save)
+            detail_fields_to_update = []
+
+            if 'prompt' in request.data:
+                detail.prompt = request.data.get('prompt', '').strip()
+                detail_fields_to_update.append('prompt')
+
+            if 'image_prompt' in request.data:
+                detail.image_prompt = request.data.get('image_prompt', '').strip()
+                detail_fields_to_update.append('image_prompt')
+
             if 'preview_image' in request.FILES:
                 detail.preview_image = request.FILES.get('preview_image')
-                detail.save(update_fields=['preview_image'])
+                detail_fields_to_update.append('preview_image')
 
-            # 7. Update timestamp and save Character
-            character.update_time = now()
+            lore_changed = False
+            if 'lore_text' in request.data:
+                new_lore = request.data.get('lore_text', '').strip()
+                if detail.lore_text != new_lore or character.lore_status == 'failed':
+                    detail.lore_text = new_lore
+                    detail_fields_to_update.append('lore_text')
+                    character.lore_status = 'pending'
+                    lore_changed = True
+
+            if detail_fields_to_update:
+                detail.save(update_fields=detail_fields_to_update)
+
+            # 6. Save Character (auto_now=True automatically updates update_time)
             character.save()
 
+            # 7. Trigger vector indexing asynchronously if lore changed
             if lore_changed:
-                from web.utils.vector_db import index_character_lore
                 index_character_lore(character.id, detail.lore_text)
 
             return Response({
@@ -105,8 +119,7 @@ class CharacterUpdateView(APIView):
             })
 
         except Exception as e:
-            import logging
-            logging.getLogger('django').error("UpdateCharacter exception: %s", e, exc_info=True)
+            logger.error("UpdateCharacter exception: %s", e, exc_info=True)
             return Response({
                 'result': False,
                 'msg': 'An internal server error occurred while updating character. Please try again later.'
