@@ -112,10 +112,6 @@ function handlePushFrontMessage(msg) {
 
 const activePollIntervals = ref([])
 
-onUnmounted(() => {
-    activePollIntervals.value.forEach(interval => clearInterval(interval))
-})
-
 function handleImagePending(parentMessageId) {
     console.log("📸 [handleImagePending] Background image generation started for parent text message:", parentMessageId)
 
@@ -250,10 +246,6 @@ const initAudioStream = () => {
     } else {
         scheduledEndTime = 0
     }
-}
-
-const stopAudio = () => {
-    stopCurrentMessageAudio()
 }
 
 const handleAudioChunk = (base64Data) => {
@@ -409,6 +401,7 @@ const stopCurrentMessageAudio = () => {
 
 onUnmounted(() => {
     document.body.style.overflow = ''
+    activePollIntervals.value.forEach(interval => clearInterval(interval))
     stopCurrentMessageAudio()
     if (audioCtx && audioCtx.state !== 'closed') {
         try {
@@ -438,8 +431,6 @@ defineExpose({ showModal })
 
                     <!-- Background overlay -->
                     <div class="absolute inset-0 bg-black/45 pointer-events-none z-0"></div>
-
-
 
                     <!-- Controls: top-right, same as original -->
                     <div class="absolute top-4 right-4 z-50 flex items-center gap-2">
@@ -489,9 +480,7 @@ defineExpose({ showModal })
                     <!-- Header: character strip -->
                     <div
                         class="relative z-10 flex items-center gap-3 pl-4 pr-28 py-3 bg-black/50 backdrop-blur-md border-b border-white/10 shadow-sm shrink-0">
-                        <CharacterPhotoField v-if="friend" :character="friend.character" :isTyping="isTyping">
-
-                        </CharacterPhotoField>
+                        <CharacterPhotoField v-if="friend" :character="friend.character" :isTyping="isTyping" />
                     </div>
 
                     <!-- Chat history -->
@@ -505,8 +494,8 @@ defineExpose({ showModal })
                     <div class="relative z-10 shrink-0">
                         <InputField v-if="friend" ref="input-ref" :friendId="friend.friend_id"
                             :voiceEnabled="autoplayVoice" @pushBackMessage="handlePushBackMessage"
-                            @addToLastMessage="handleAddToLastMessage" @typingState="isTyping = $event"
-                            @stopAudio="stopAudio" @audioChunk="handleAudioChunk" @initAudioStream="initAudioStream"
+                            @addToLastMessage="handleAddToLastMessage"
+                            @stopAudio="stopCurrentMessageAudio" @audioChunk="handleAudioChunk" @initAudioStream="initAudioStream"
                             @imagePending="handleImagePending" />
                     </div>
                 </div>
