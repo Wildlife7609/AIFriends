@@ -60,11 +60,21 @@ def clean_text_for_tts(text: str, provider: str = "gemini") -> str:
     else:
         text = re.sub(r'\[[^\]]*\]', '', text)
         
-    text = re.sub(r'\s+', ' ', text).strip()
-    
-    # 净化尾部省略号，防止 TTS API 报错
-    text = re.sub(r'\.{2,}$', '。', text)
-    text = re.sub(r'…+$', '。', text)
+    # ── 标点与省略号净化（彻底解决 Gemini TTS 遇到省略号直接截断停止朗读的问题）────
+    # 1. 统一将所有形式的省略号（…… 或 ... 或 。。。 或 --）转为自然停顿逗号
+    text = re.sub(r'…+', '，', text)
+    text = re.sub(r'\.{2,}', '，', text)
+    text = re.sub(r'。{2,}', '。', text)
+    text = re.sub(r'[—–-]{2,}', '，', text)
+
+    # 2. 清理连续重复的标点（如 "，，" -> "，", "，。" -> "。", "，！" -> "！"）
+    text = re.sub(r'[，,]+', '，', text)
+    text = re.sub(r'，([。！？!?])', r'\1', text)
+    text = re.sub(r'([。！？!?])[。！？!?]+', r'\1', text)
+
+    # 3. 清理首尾不自然的标点
+    text = re.sub(r'^[，,、\s]+', '', text)
+    text = re.sub(r'[，,、\s]+$', '。', text)
     
     # Check if there is at least one letter, number, or CJK character (verbal content)
     # excluding the Gemini emotion tags

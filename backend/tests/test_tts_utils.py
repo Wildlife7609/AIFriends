@@ -44,6 +44,13 @@ class TTSUtilsTestCase(TestCase):
         self.assertEqual(clean_text_for_tts("」 [laughs]"), "")
         self.assertEqual(clean_text_for_tts("  !!!  "), "")
 
+    def test_clean_text_for_tts_ellipses(self):
+        # Middle ellipses become gentle pauses (commas), trailing ellipses become periods
+        self.assertEqual(clean_text_for_tts("我知道了……其实我一直都在。"), "我知道了，其实我一直都在。")
+        self.assertEqual(clean_text_for_tts("好吧... [laughs] 听你的..."), "好吧， [laughs] 听你的。")
+        self.assertEqual(clean_text_for_tts("这个嘛。。。 怎么说呢？"), "这个嘛。 怎么说呢？")
+        self.assertEqual(clean_text_for_tts("……好的！"), "好的！")
+
     def test_synthesize_audio_empty_text(self):
         from web.utils.tts import synthesize_audio
         audio_bytes, fmt = synthesize_audio("   ")
