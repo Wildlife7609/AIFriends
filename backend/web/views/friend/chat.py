@@ -119,9 +119,6 @@ class FriendChatView(APIView):
                         dumped_input=dumped_input,
                         final_usage=final_usage,
                         model_usage=model_usage,
-                        use_tts=False,
-                        accumulated_audio_bytes=[],
-                        audio_format="wav"
                     )
                     saved = True
                     return new_msg
