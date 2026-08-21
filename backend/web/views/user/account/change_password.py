@@ -1,6 +1,10 @@
+import logging
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
+
+logger = logging.getLogger('django')
+
 
 class ChangePasswordView(APIView):
     permission_classes = [IsAuthenticated]
@@ -25,6 +29,5 @@ class ChangePasswordView(APIView):
 
             return Response({'result': True, 'msg': 'Password changed successfully!'})
         except Exception as e:
-            import logging
-            logging.getLogger('django').error("ChangePassword exception: %s", e, exc_info=True)
+            logger.error("ChangePassword exception: %s", e, exc_info=True)
             return Response({'result': False, 'msg': 'An internal server error occurred. Please try again later.'}, status=500)

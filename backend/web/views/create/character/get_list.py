@@ -42,12 +42,7 @@ class CharacterGetListView(APIView):
             return Response({
                 'result': True,
                 'msg': 'Success',
-                'user_profile': {
-                    'user_id': user.id,
-                    'username': user.username,
-                    'photo': user_profile.photo_url,
-                    'profile': user_profile.profile,
-                },
+                'user_profile': user_profile.to_dict(),
                 'data': data
             })
         except Exception as e:

@@ -8,22 +8,14 @@ logger = logging.getLogger('django')
 
 
 class GetUserInfoView(APIView):
-    # Allow guests to fetch public profiles
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
         try:
-            user = request.user
-            user_profile = UserProfile.objects.get(user=user)
             return Response({
                 'result': True,
                 'msg': 'Success',
-                'data': {
-                    'user_id': user.id,
-                    'username': user.username,
-                    'photo': user_profile.photo_url,
-                    'profile': user_profile.profile,
-                }
+                'data': request.user.userprofile.to_dict()
             })
         except Exception as e:
             logger.error("GetUserInfo exception: %s", e, exc_info=True)

@@ -47,12 +47,7 @@ class UpdateProfileView(APIView):
             return Response({
                 "result": True,
                 "msg": "Profile updated successfully",
-                "data": {
-                    "user_id": user.id,
-                    "username": user.username,
-                    "photo": user_profile.photo_url,
-                    "profile": user_profile.profile,
-                },
+                "data": user_profile.to_dict(),
             })
         except Exception as e:
             logger.error("UpdateProfile exception: %s", e, exc_info=True)

@@ -26,6 +26,14 @@ class UserProfile(models.Model):
     def photo_url(self):
         return self.photo.url if self.photo else ''
 
+    def to_dict(self):
+        return {
+            'user_id': self.user.id,
+            'username': self.user.username,
+            'photo': self.photo_url,
+            'profile': self.profile,
+        }
+
     def __str__(self):
         return f'{self.user.username} - {localtime(self.create_time).strftime("%Y-%m-%d %H:%M:%S")}'
 

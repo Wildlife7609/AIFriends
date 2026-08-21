@@ -1,8 +1,11 @@
+import logging
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
-from web.models.user import UserProfile
 from django.contrib.auth.models import User
+
+logger = logging.getLogger('django')
+
 
 class RegisterView(APIView):
     def post(self, request):
@@ -17,17 +20,13 @@ class RegisterView(APIView):
 
             # 创建用户
             user = User.objects.create_user(username=username, password=password)
-            user_profile = UserProfile.objects.get(user=user)
             refresh_token = RefreshToken.for_user(user) 
             response = Response({
                 'result': True,
                 'msg': 'Register success.',
                 'data': {
                     'access_token': str(refresh_token.access_token),
-                    'user_id': user.id,
-                    'username': user.username,
-                    'photo': user_profile.photo_url,
-                    'profile': user_profile.profile,
+                    **user.userprofile.to_dict()
                 }
             })
             response.set_cookie(
@@ -40,6 +39,5 @@ class RegisterView(APIView):
             )
             return response
         except Exception as e:
-            import logging
-            logging.getLogger('django').error("Register exception: %s", e, exc_info=True)
+            logger.error("Register exception: %s", e, exc_info=True)
             return Response({'result': False, 'msg': 'An internal server error occurred. Please try again later.'}, status=500)
