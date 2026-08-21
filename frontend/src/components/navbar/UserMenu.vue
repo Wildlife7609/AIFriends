@@ -1,7 +1,6 @@
 <script setup>
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
-import UserSpaceIcon from './icons/UserSpace.vue'
 import UserProfileIcon from './icons/UserProfile.vue'
 import UserLogoutIcon from './icons/UserLogout.vue'
 import api from "@/js/http/api.js"
@@ -38,28 +37,27 @@ async function handleLogout() {
             class="dropdown-content menu bg-base-100/95 backdrop-blur-xl rounded-2xl z-1 w-60 p-2 shadow-2xl mt-4 border border-base-200/50">
             <li class="mb-2">
                 <RouterLink @click="closeMenu" :to="{ name: 'user-space', params: { user_id: user.id } }"
-                    class="flex items-center gap-3 py-3 px-3 hover:bg-base-200/50 rounded-xl transition-all">
-                    <div class="avatar">
-                        <div class="w-12 h-12 rounded-full ring-2 ring-primary/40 ring-offset-base-100 ring-offset-2">
-                            <img :src="user.photo" alt="" />
+                    class="group flex items-center justify-between py-2.5 px-3 hover:bg-base-200/60 rounded-xl transition-all">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="avatar shrink-0">
+                            <div class="w-11 h-11 rounded-full ring-2 ring-primary/40 ring-offset-base-100 ring-offset-2">
+                                <img :src="user.photo" alt="avatar" />
+                            </div>
+                        </div>
+                        <div class="flex flex-col justify-center min-w-0">
+                            <span class="text-base font-bold line-clamp-1 break-all leading-tight">{{ user.username }}</span>
+                            <span class="text-xs text-primary font-medium mt-0.5">User Space</span>
                         </div>
                     </div>
-                    <div class="flex flex-col justify-center">
-                        <span class="text-lg font-bold line-clamp-1 break-all leading-tight">{{
-                            user.username }}</span>
-                        <span class="text-xs text-primary font-medium mt-1">{{ user.id }}</span>
-                    </div>
+                    <svg xmlns="http://www.w3.org/2000/svg"
+                        class="size-4 text-base-content/40 group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0 ml-1"
+                        fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
+                    </svg>
                 </RouterLink>
             </li>
             <div class="divider my-0 px-2 opacity-50"></div>
             <li class="mt-1">
-                <RouterLink @click="closeMenu" :to="{ name: 'user-space', params: { user_id: user.id } }"
-                    class="group text-base font-medium py-3 px-3 flex items-center gap-4 hover:bg-primary/10 hover:text-primary rounded-xl transition-colors">
-                    <UserSpaceIcon class="w-[22px] h-[22px] opacity-70 group-hover:opacity-100 transition-opacity" />
-                    User Space
-                </RouterLink>
-            </li>
-            <li>
                 <RouterLink @click="closeMenu" :to="{ name: 'profile' }"
                     class="group text-base font-medium py-3 px-3 flex items-center gap-4 hover:bg-primary/10 hover:text-primary rounded-xl transition-colors">
                     <UserProfileIcon class="w-[22px] h-[22px] opacity-70 group-hover:opacity-100 transition-opacity" />
