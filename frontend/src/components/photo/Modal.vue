@@ -4,12 +4,14 @@ import Croppie from 'croppie'
 import 'croppie/croppie.css'
 
 const props = defineProps({
+    title: { type: String, default: 'Adjust Photo' },
+    subtitle: { type: String, default: 'Drag and zoom to frame your image' },
     viewportType: { type: String, default: 'circle' },
     viewportWidth: { type: Number, default: 250 },
     viewportHeight: { type: Number, default: 250 },
     boundaryWidth: { type: Number, default: 300 },
     boundaryHeight: { type: Number, default: 300 },
-    outputSize: { type: String, default: 'original' },
+    scaleFactor: { type: Number, default: 4 },
 })
 
 const emit = defineEmits(['crop'])
@@ -43,29 +45,20 @@ const closeModal = () => {
 }
 
 const handleCrop = async () => {
-    if (croppieInstance) {
-        let outputSize = props.outputSize
-        const vWidth = Number(props.viewportWidth)
-        const vHeight = Number(props.viewportHeight)
+    if (!croppieInstance) return
 
-        if (outputSize === 'original') {
-            const scaleFactor = vWidth === 180 ? 6 : 4
-            outputSize = {
-                width: vWidth * scaleFactor,
-                height: vHeight * scaleFactor
-            }
-        }
+    const result = await croppieInstance.result({
+        type: 'base64',
+        size: {
+            width: props.viewportWidth * props.scaleFactor,
+            height: props.viewportHeight * props.scaleFactor
+        },
+        format: 'png',
+        circle: props.viewportType === 'circle'
+    })
 
-        const result = await croppieInstance.result({
-            type: 'base64',
-            size: outputSize,
-            format: 'png',
-            circle: props.viewportType === 'circle'
-        })
-
-        emit('crop', result)
-        closeModal()
-    }
+    emit('crop', result)
+    closeModal()
 }
 
 defineExpose({ showModal, closeModal })
@@ -80,9 +73,9 @@ defineExpose({ showModal, closeModal })
             <div class="w-full pb-4 mb-2 border-b border-base-200">
                 <h3
                     class="font-extrabold text-2xl bg-clip-text text-transparent bg-gradient-to-r from-primary to-secondary text-left">
-                    Adjust Photo
+                    {{ title }}
                 </h3>
-                <p class="text-sm text-base-content/60 mt-1 text-left">Drag and zoom to frame your perfect avatar</p>
+                <p class="text-sm text-base-content/60 mt-1 text-left">{{ subtitle }}</p>
             </div>
 
             <!-- Cropper Container -->

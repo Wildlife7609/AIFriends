@@ -89,7 +89,8 @@ defineExpose({
         </div>
 
         <Modal ref="cropModal" :viewportWidth="180" :viewportHeight="320" viewportType="square" :boundaryWidth="260"
-            :boundaryHeight="400" @crop="onCrop" />
+            :boundaryHeight="400" :scaleFactor="6" title="Adjust Background"
+            subtitle="Drag and zoom to frame your background image" @crop="onCrop" />
     </div>
 </template>
 
