@@ -1,7 +1,9 @@
+import uuid
 from django.contrib.auth.models import User
 from django.db import models
-from django.utils.timezone import now, localtime
-import uuid
+from django.db.models.signals import post_save
+from django.dispatch import receiver
+from django.utils.timezone import localtime
 
 
 def photo_upload_path(instance, filename):
@@ -16,19 +18,18 @@ class UserProfile(models.Model):
 
     # Extra profile fields not in User
     photo = models.ImageField(default='user/photos/default.png', upload_to=photo_upload_path)
-    profile = models.TextField(default='Thanks for interesting in my profile!', max_length=500)
-    create_time = models.DateTimeField(default=now)
-    update_time = models.DateTimeField(default=now)
+    profile = models.TextField(default='Welcome to my profile!', max_length=500)
+    create_time = models.DateTimeField(auto_now_add=True)
+    update_time = models.DateTimeField(auto_now=True)
 
     def __str__(self):
         return f'{self.user.username} - {localtime(self.create_time).strftime("%Y-%m-%d %H:%M:%S")}'
 
-from django.db.models.signals import post_save
-from django.dispatch import receiver
 
 @receiver(post_save, sender=User)
 def create_user_profile(sender, instance, created, **kwargs):
     if created:
-        UserProfile.objects.create(user=instance)
+        UserProfile.objects.get_or_create(user=instance)
+
 
 

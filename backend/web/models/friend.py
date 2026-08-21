@@ -1,16 +1,16 @@
 from django.db import models
 from web.models.user import UserProfile
-from django.utils.timezone import now, localtime
+from django.utils.timezone import localtime
 from web.models.character import Character
 
 
 class Friend(models.Model):
     me = models.ForeignKey(UserProfile, on_delete=models.CASCADE)
     character = models.ForeignKey(Character, on_delete=models.CASCADE)
-    memory = models.TextField(default="", max_length=5000, blank=True, null=True)
+    memory = models.TextField(default="", max_length=5000, blank=True)
     last_chat_time = models.DateTimeField(null=True, blank=True)  # Updated on each new message
-    create_time = models.DateTimeField(default=now)
-    update_time = models.DateTimeField(default=now)
+    create_time = models.DateTimeField(auto_now_add=True)
+    update_time = models.DateTimeField(auto_now=True)
 
     class Meta:
         unique_together = ('me', 'character')
@@ -23,14 +23,14 @@ class Message(models.Model):
     friend = models.ForeignKey(Friend, on_delete=models.CASCADE, related_name='messages')
     reply_to = models.ForeignKey('self', on_delete=models.CASCADE, null=True, blank=True, related_name='replies')
     user_message = models.TextField(max_length=500, blank=True)
-    output = models.TextField(max_length=500)
+    output = models.TextField(max_length=5000)
     message_type = models.CharField(
         max_length=10,
         default='text',
         choices=[('text', 'Text'), ('image', 'Image')]
     )
     audio_file = models.CharField(max_length=255, blank=True, null=True)
-    create_time = models.DateTimeField(default=now)
+    create_time = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
         return f"{self.friend.character.name} - {self.friend.me.user.username} - {self.user_message[:50]} - {localtime(self.create_time).strftime('%Y-%m-%d %H:%M:%S')}"
