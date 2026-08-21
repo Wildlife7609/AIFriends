@@ -144,11 +144,6 @@ class FriendChatView(APIView):
                             ai_response_text = fallback_reply
                             break
 
-                        # Yield any events triggered during tool execution (e.g. emotion change, images, memory info)
-                        while agent_service.triggered_events:
-                            ev = agent_service.triggered_events.pop(0)
-                            yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
-
                         if isinstance(msg, BaseMessageChunk):
                             if msg.content:
                                 if isinstance(msg.content, list):
@@ -220,14 +215,11 @@ class FriendChatView(APIView):
                         ai_response_text
                     )
 
-                    # Check one last time for any events triggered at the end
-                    while agent_service.triggered_events:
-                        ev = agent_service.triggered_events.pop(0)
-                        yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
-
                     # Save main text message to DB early (so we have its ID for reply_to)
                     new_message = save_to_db()
+                    # pyrefly: ignore [missing-attribute]
                     agent_service.parent_message = new_message
+                    # pyrefly: ignore [missing-attribute]
                     agent_service.dumped_input = dumped_input
 
                     # If image thread was started, notify the frontend that an image is pending
