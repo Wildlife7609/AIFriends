@@ -2,10 +2,10 @@
 import { ref, useTemplateRef } from 'vue'
 import Modal from '@/components/photo/Modal.vue'
 
-const fileInputRef = ref(null)
+const fileInputRef = useTemplateRef('fileInputRef')
+const cropModal = useTemplateRef('cropModal')
 const previewUrl = ref(null)
 const selectedFile = ref(null)
-const cropModal = useTemplateRef('cropModal')
 
 const handleFileChange = (event) => {
     const file = event.target.files[0]
@@ -13,7 +13,7 @@ const handleFileChange = (event) => {
     if (!file) return
     const reader = new FileReader()
     reader.onload = (e) => {
-        cropModal.value.showModal(e.target.result)
+        cropModal.value?.showModal(e.target.result)
     }
     reader.readAsDataURL(file)
 }
@@ -23,8 +23,7 @@ const onCrop = (croppedBase64) => {
     fetch(croppedBase64)
         .then(res => res.blob())
         .then(blob => {
-            const file = new File([blob], 'background.png', { type: 'image/png' })
-            selectedFile.value = file
+            selectedFile.value = new File([blob], 'background.png', { type: 'image/png' })
         })
 }
 
@@ -32,19 +31,10 @@ const triggerFileInput = () => {
     fileInputRef.value?.click()
 }
 
-// Expose the method to get the actual file object for the FormData
-const getUploadFile = () => {
-    return selectedFile.value
-}
-
-const setBackgroundFromBase64 = (base64) => {
-    cropModal.value?.showModal(base64)
-}
-
 defineExpose({
-    getUploadFile,
+    getUploadFile: () => selectedFile.value,
     previewUrl,
-    setBackgroundFromBase64
+    setBackgroundFromBase64: (base64) => cropModal.value?.showModal(base64)
 })
 </script>
 
