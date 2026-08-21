@@ -55,11 +55,8 @@ const handlePreview = async () => {
         if (data.result === true && data.image_base64) {
             previewImageUrl.value = data.image_base64
             // Convert to a File object
-            fetch(data.image_base64)
-                .then(res => res.blob())
-                .then(blob => {
-                    previewFile.value = new File([blob], 'preview_portrait.png', { type: 'image/png' })
-                })
+            const blob = await (await fetch(data.image_base64)).blob()
+            previewFile.value = new File([blob], 'preview_portrait.png', { type: 'image/png' })
         } else {
             previewError.value = data.msg || 'Failed to generate preview image.'
         }
@@ -82,7 +79,7 @@ defineExpose({
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4.5 w-4.5 text-secondary" viewBox="0 0 20 20" fill="currentColor">
                     <path fill-rule="evenodd" d="M4 5a2 2 0 00-2 2v8a2 2 0 002 2h12a2 2 0 002-2V7a2 2 0 00-2-2H4zm1.5 10a1.5 1.5 0 100-3 1.5 1.5 0 000 3zm11-1a1 1 0 11-2 0 1 1 0 012 0zM17 11H3V7h14v4z" clip-rule="evenodd" />
                 </svg>
-                Image Prompt Settings (生图描述设定)
+                Image Prompt Settings
             </span>
             <span class="label-text-alt text-base-content/50">Optional</span>
         </label>
@@ -102,7 +99,7 @@ defineExpose({
                         :disabled="isPreviewing || !modelValue" 
                         class="btn btn-secondary btn-sm rounded-xl px-5 shadow-md shadow-secondary/15 hover:scale-[1.02] active:scale-95 transition-all duration-200">
                         <span v-if="isPreviewing" class="loading loading-spinner loading-xs mr-1"></span>
-                        预览角色形象 (Preview Portrait)
+                        Preview Portrait
                     </button>
                     <span v-if="previewError" class="text-xs text-error font-medium flex items-center gap-1">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -126,7 +123,7 @@ defineExpose({
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v6m3-3H7" />
                         </svg>
-                        <span class="text-white text-[11px] font-medium tracking-wide">点击放大 (Click to zoom)</span>
+                        <span class="text-white text-[11px] font-medium tracking-wide">Click to zoom</span>
                     </div>
                 </div>
                 
@@ -156,19 +153,19 @@ defineExpose({
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
                     </svg>
-                    下载图片
+                    Download
                 </button>
                 <button type="button" @click="emit('useAsAvatar', previewImageUrl); isModalOpen = false" class="btn btn-primary btn-sm rounded-xl px-4 gap-1.5">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
                         <path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd" />
                     </svg>
-                    设为头像
+                    Set as Avatar
                 </button>
                 <button type="button" @click="emit('useAsBackground', previewImageUrl); isModalOpen = false" class="btn btn-secondary btn-sm rounded-xl px-4 gap-1.5">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
                         <path fill-rule="evenodd" d="M4 3a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V5a2 2 0 00-2-2H4zm12 12H4l4-8 3 6 2-4 3 6z" clip-rule="evenodd" />
                     </svg>
-                    设为背景
+                    Set as Background
                 </button>
             </div>
         </div>
