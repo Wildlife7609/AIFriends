@@ -1,7 +1,10 @@
+import logging
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from web.models.friend import Message
+
+logger = logging.getLogger('chat')
 
 class CheckImageView(APIView):
     permission_classes = [IsAuthenticated]
@@ -18,12 +21,13 @@ class CheckImageView(APIView):
                 message_type='image',
                 friend__me__user=request.user
             ).first()
-        except Exception as e:
-            import logging
-            logging.getLogger('chat').error("CheckImage exception: %s", e, exc_info=True)
-            return Response({'result': 'error', 'msg': 'Failed to check image status. Please try again later.'}, status=500)
 
-        if image_msg:
+            if not image_msg:
+                return Response({
+                    'result': 'success',
+                    'status': 'pending'
+                })
+
             return Response({
                 'result': 'success',
                 'status': 'ready',
@@ -35,8 +39,7 @@ class CheckImageView(APIView):
                     'create_time': image_msg.create_time.isoformat()
                 }
             })
-        else:
-            return Response({
-                'result': 'success',
-                'status': 'pending'
-            })
+
+        except Exception as e:
+            logger.error("CheckImage exception: %s", e, exc_info=True)
+            return Response({'result': 'error', 'msg': 'Failed to check image status. Please try again later.'}, status=500)
