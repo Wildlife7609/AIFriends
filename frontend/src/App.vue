@@ -1,9 +1,9 @@
 <script setup>
-import { onMounted } from 'vue';
+import { onMounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useUserStore } from '@/stores/user'
+import api from '@/js/http/api'
 import NavBar from './components/navbar/NavBar.vue'
-import { useUserStore } from '@/stores/user';
-import api from "@/js/http/api.js"
-import { useRoute, useRouter } from 'vue-router';
 
 const user = useUserStore()
 const route = useRoute()
@@ -13,12 +13,11 @@ onMounted(async () => {
     try {
         const res = await api.get('/api/user/account/get_user_info/')
         const data = res.data
-        if (data.result === true) {
+        if (data.result) {
             user.setUserInfo(data.data)
         }
-    } catch (error) {
-        // 如果获取用户信息失败（比如未登录/Token过期），在此忽略报错，
-        // 统一在 finally 里面处理拦截和跳转逻辑。
+    } catch {
+        // 未登录或 Token 失效在此忽略，由 finally 统一拦截
     } finally {
         user.setHasPulledUserInfo(true)
         if (route.meta.requiresAuth && !user.isLogin()) {
@@ -26,7 +25,6 @@ onMounted(async () => {
         }
     }
 })
-
 </script>
 
 <template>
@@ -34,5 +32,3 @@ onMounted(async () => {
         <router-view />
     </NavBar>
 </template>
-
-<style scoped></style>

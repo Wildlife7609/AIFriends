@@ -33,22 +33,21 @@ echo "🚀 开始 AIFriends 自动化部署..."
 echo "=================================================="
 
 # 1. 本地构建并推送镜像
-echo "🔨 [1/5] 本地构建 Vue 前端与 Django 后端镜像，并推送到 GCP..."
+echo "🔨 [1/4] 本地构建 Vue 前端与 Django 后端镜像，并推送到 GCP..."
 docker build -t ${IMAGE_TAG} .
 docker push ${IMAGE_TAG}
 
 # 2. 同步配置文件
-echo "📦 [2/5] 正在同步 Caddyfile、docker-compose.yml 与 .env 到 VM..."
+echo "📦 [2/4] 正在同步 Caddyfile、docker-compose.yml 与 .env 到 VM..."
 # 自动通过 gcloud 刷新与同步 SSH 公钥元数据
 gcloud compute ssh ${VM_NAME} --zone=${VM_ZONE} --ssh-flag="-p ${SSH_PORT}" --command="true" --quiet
 
 scp ${SCP_OPTS} Caddyfile ${VM_USER}@${VM_IP}:~/Caddyfile
 ssh ${SSH_OPTS} ${VM_USER}@${VM_IP} "mkdir -p ${REMOTE_PATH}"
-scp ${SCP_OPTS} docker-compose.yml ${VM_USER}@${VM_IP}:${REMOTE_PATH}/docker-compose.yml
-scp ${SCP_OPTS} backend/.env ${VM_USER}@${VM_IP}:${REMOTE_PATH}/.env
+scp ${SCP_OPTS} docker-compose.yml backend/.env ${VM_USER}@${VM_IP}:${REMOTE_PATH}/
 
-# 3. 在 VM 上平滑重载 Caddy & 重启 Docker
-echo "🔄 [3/5] 在 VM 上拉取最新镜像并重启服务..."
+# 3. 远端执行：更新 Caddy、提取静态资源并平滑重启容器（单次 SSH 会话完成）
+echo "🔄 [3/4] 在 VM 上拉取最新镜像、更新静态资源并重启服务..."
 ssh ${SSH_OPTS} ${VM_USER}@${VM_IP} bash << EOF
     # 覆盖并加载最新 Caddyfile
     if [ -f ~/Caddyfile ]; then
@@ -57,21 +56,20 @@ ssh ${SSH_OPTS} ${VM_USER}@${VM_IP} bash << EOF
         sudo systemctl reload caddy
     fi
 
-    # 启动/更新容器
+    # 拉取最新镜像
     cd ${REMOTE_PATH}
     docker compose pull
-    docker compose up -d
-EOF
 
-# 4. 自动提取最新的静态文件给 Caddy 伺服
-echo "✨ [4/5] 自动从最新镜像中提取静态资源到 /var/www/aifriends/static/ ..."
-ssh ${SSH_OPTS} ${VM_USER}@${VM_IP} bash << EOF
+    # 提取最新的静态文件给 Caddy 伺服
     sudo mkdir -p /var/www/aifriends/static
     sudo docker run --rm -v /var/www/aifriends/static:/target ${IMAGE_TAG} cp -r /app/staticfiles/. /target/
     sudo chmod -R 755 /var/www/aifriends
+
+    # 启动/更新容器
+    docker compose up -d
 EOF
 
 echo "=================================================="
-echo "🎉 [5/5] 全自动化部署完成！"
+echo "🎉 [4/4] 全自动化部署完成！"
 echo "👉 请访问你的站点: https://aifriends.de5.net"
 echo "=================================================="

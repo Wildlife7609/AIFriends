@@ -1,42 +1,56 @@
-.venv
+# -------------------- 依赖包 --------------------
+node_modules/
+.venv/
 venv/
-__pycache__/
-*.pyc
-db.sqlite3
-.DS_Store
-*.py[cod]
-.idea/
-backend/media/
-media/
+
+# -------------------- 敏感与环境配置 --------------------
+.env*
+*.env*
+
+# -------------------- 生产构建与静态产物 --------------------
+dist/
+dist-ssr/
 staticfiles/
+backend/staticfiles/
 static/
+backend/static/frontend/
 
-# Sensitive Environment variables
-.env
-*.env
-backend/.env
-
-# 向量数据库本地文件
+# -------------------- 运行时数据 & 数据库 --------------------
+db.sqlite3
+media/
+backend/media/
 lancedb/
 backend/lancedb/
-
-# 语音人声检测模型静态资源
 frontend/public/vad/
 
-# IDE configurations
-/.vscode/
+# -------------------- Python 缓存 --------------------
+__pycache__/
+*.py[cod]
 
-# Audio outputs / Test files
+# -------------------- 日志与临时文件 --------------------
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+*.local
 *.wav
 backend/tests/*.wav
+*.timestamp-*-*.mjs
 
-# Agent System files
+# -------------------- 编辑器与系统 --------------------
+.vscode/
+frontend/.vscode/
+!.vscode/extensions.json
+!frontend/.vscode/extensions.json
+.idea/
+.DS_Store
+*.sw?
+
+# -------------------- Agent 系统文件 --------------------
 skills-lock.json
-
-# Antigravity archive
 antigravity_archive/
-
-# Antigravity agent
 .agents/*
 !.agents/skills/
 .gemini/
+

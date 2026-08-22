@@ -1,10 +1,10 @@
 <script setup>
-import UserInfoField from './components/UserInfoField.vue';
-import { nextTick, onBeforeMount, onMounted, ref, useTemplateRef, watch, computed } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useUserStore } from '@/stores/user';
 import api from '@/js/http/api';
 import Character from '@/components/character/Character.vue';
+import UserInfoField from './components/UserInfoField.vue';
 
 const userProfile = ref(null)
 const characters = ref([])
@@ -16,13 +16,12 @@ const router = useRouter()
 const userStore = useUserStore()
 
 const isSpaceOwner = computed(() => {
-    return userStore.id && userStore.id.toString() === route.params.user_id;
+    return userStore.id && String(userStore.id) === String(route.params.user_id);
 });
 
 function reset() {
     userProfile.value = null
     characters.value = []
-    isLoading.value = false
     hasCharacters.value = true
     loadMore()
 }
@@ -31,13 +30,11 @@ watch(() => route.params.user_id, () => {
     reset()
 })
 
-function checkSentinelVisible() {  // 判断哨兵是否能被看到
+function checkSentinelVisible() {
     if (!sentinelRef.value) return false
-
     const rect = sentinelRef.value.getBoundingClientRect()
     return rect.top < window.innerHeight && rect.bottom > 0
 }
-
 
 async function loadMore() {
     if (isLoading.value || !hasCharacters.value) return;
@@ -58,7 +55,7 @@ async function loadMore() {
             newCharacters = data.data || []
         }
     } catch (err) {
-
+        console.error('Failed to load characters:', err)
     } finally {
         isLoading.value = false;
         if (newCharacters.length < 1) {
@@ -88,7 +85,12 @@ onMounted(async () => {
         },
         { root: null, rootMargin: '2px', threshold: 0 }
     )
-    observer.observe(sentinelRef.value)
+    if (sentinelRef.value) observer.observe(sentinelRef.value)
+})
+
+onBeforeUnmount(() => {
+    observer?.disconnect()
+    observer = null
 })
 
 function removeCharacter(characterId) {
@@ -118,22 +120,17 @@ const handleDelete = async (id) => {
 }
 
 const handleAuthorClick = (authorId) => {
-    if (authorId) {
+    if (authorId && String(authorId) !== String(route.params.user_id)) {
         router.push(`/space/${authorId}`);
     }
 }
-
-onBeforeMount(() => {
-    observer?.disconnect()
-})
-
 </script>
 
 <template>
     <div class="min-h-screen py-8 px-4 sm:px-6 lg:px-8 w-full">
         <div class="max-w-7xl mx-auto space-y-8">
             <UserInfoField :userInfo="userProfile" class="w-full" />
-            <div class="flex flex-wrap justify-start gap-8 mt-8">
+            <div class="flex flex-wrap justify-start gap-8">
                 <Character v-for="character in characters" :key="character.id" :character="character"
                     @author-click="handleAuthorClick"
                     class="w-72 shrink-0">
@@ -151,12 +148,10 @@ onBeforeMount(() => {
                     </template>
                 </Character>
             </div>
-            <div ref="sentinel-ref" class="h-2 mt-8"></div>
+            <div ref="sentinel-ref" class="h-2"></div>
             <div v-if="isLoading" class="text-center text-base-content/60 mt-4 font-medium">Loading...</div>
             <div v-else-if="!hasCharacters" class="text-center text-base-content/60 mt-4 font-medium">No more characters
             </div>
         </div>
     </div>
 </template>
-
-<style scoped></style>

@@ -1,10 +1,5 @@
 # AIFriends Caddyfile
-# 用途：此文件是参考副本，部署时需上传到服务器 /etc/caddy/Caddyfile
-# 将 yourdomain.com 替换为你实际的域名
-#
-# 上传命令：scp Caddyfile user@your-server:/etc/caddy/Caddyfile
-# 验证语法：sudo caddy validate --config /etc/caddy/Caddyfile
-# 重载配置：sudo systemctl reload caddy
+# 部署方式：由 ./deploy.sh 自动同步至服务器 /etc/caddy/Caddyfile
 
 *.aifriends.de5.net, aifriends.de5.net {
     # 配置 Cloudflare Origin 自定义证书（一张证书支持 aifriends.de5.net 和 *.aifriends.de5.net）
@@ -13,11 +8,13 @@
     # 直接伺服 Vue 编译产物 + Django admin/drf 静态文件
     # handle_path 会自动剥离 /static 前缀，映射到 /var/www/aifriends/static 目录下
     handle_path /static/* {
+        # 启用 Gzip 和 Zstandard 压缩，大幅缩减前端静态资源传输体积
+        encode gzip zstd
         root * /var/www/aifriends/static
         file_server
     }
 
-    # 其余所有请求（API、SPA 页面）代理到 Gunicorn
+    # 其余所有请求（API、SSE 流式对话、SPA 页面）代理到 Gunicorn
     handle {
         reverse_proxy localhost:8000
     }
