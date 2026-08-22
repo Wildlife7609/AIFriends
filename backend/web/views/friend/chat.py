@@ -94,8 +94,7 @@ class FriendChatView(APIView):
                 # Setup TTS if voice is enabled
                 voice_id = character.voice_id
                 gender = character.gender or "female"
-                provider = (voice_id.split(":", 1)[0] if voice_id and ":" in voice_id else os.environ.get("TTS_PROVIDER", "gemini")).lower()
-                use_tts = voice_enabled and (provider != "gemini" or bool(os.environ.get("GEMINI_API_KEY")))
+                use_tts = voice_enabled and bool(os.environ.get("GEMINI_API_KEY"))
 
                 accumulated_pcm_bytes = bytearray()
                 saved = False

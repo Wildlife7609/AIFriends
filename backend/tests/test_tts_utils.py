@@ -25,17 +25,11 @@ class TTSUtilsTestCase(TestCase):
         res = _resolve_tts_config()
         self.assertEqual(res, {"style": "", "pace": "", "accent": ""})
 
-    def test_clean_text_for_tts_gemini(self):
-        # Gemini retains [...] but cleans other action brackets
+    def test_clean_text_for_tts(self):
+        # Retains valid emotion tags [...] but cleans other action brackets
         raw_text = "（整了整衣襟）你好啊 [laughs] *微笑* (叹气) 今天天气真好。"
-        cleaned = clean_text_for_tts(raw_text, provider="gemini")
+        cleaned = clean_text_for_tts(raw_text)
         self.assertEqual(cleaned, "你好啊 [laughs] 今天天气真好。")
-
-    def test_clean_text_for_tts_edge(self):
-        # Edge cleans everything including [...]
-        raw_text = "（整了整衣襟）你好啊 [laughs] *微笑* (叹气) 今天天气真好。"
-        cleaned = clean_text_for_tts(raw_text, provider="edge")
-        self.assertEqual(cleaned, "你好啊 今天天气真好。")
 
     def test_clean_text_for_tts_pure_punctuation(self):
         # Check that sentences with only punctuation or only emotion tags are skipped (returns empty string)

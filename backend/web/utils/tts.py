@@ -49,28 +49,25 @@ def pcm_to_wav(pcm_bytes: bytes, sample_rate: int = 24000) -> bytes:
     return wav_buf.getvalue()
 
 
-def clean_text_for_tts(text: str, provider: str = "gemini") -> str:
+def clean_text_for_tts(text: str) -> str:
     """
     Filter out action descriptions in brackets/parentheses and asterisks.
-    Keep brackets for gemini if provider is "gemini", otherwise filter them.
+    Keep valid Gemini emotion tags in brackets.
     """
     if not text:
         return ""
-    # 无论何种音色，均清除 (动作描述) 和 *动作描述*
+    # 清除 (动作描述)、（全角动作描述）和 *动作描述*
     text = re.sub(r'（[^）]*）', '', text)
     text = re.sub(r'\([^)]*\)', '', text)
     text = re.sub(r'\*[^*]*\*', '', text)
     
     # 仅保留 gemini 官方支持的情绪标签
-    if provider == "gemini":
-        def keep_valid_tags(match):
-            tag_content = match.group(1).lower().strip()
-            if tag_content in VALID_EMOTION_TAGS:
-                return match.group(0)
-            return ""
-        text = re.sub(r'\[([^\]]+)\]', keep_valid_tags, text)
-    else:
-        text = re.sub(r'\[[^\]]*\]', '', text)
+    def keep_valid_tags(match):
+        tag_content = match.group(1).lower().strip()
+        if tag_content in VALID_EMOTION_TAGS:
+            return match.group(0)
+        return ""
+    text = re.sub(r'\[([^\]]+)\]', keep_valid_tags, text)
         
     # ── 标点与省略号净化（彻底解决 Gemini TTS 遇到省略号直接截断停止朗读的问题）────
     # 1. 统一将所有形式的省略号（…… 或 ... 或 。。。 或 --）转为自然停顿逗号
@@ -213,7 +210,7 @@ def synthesize_audio_stream(
     Synthesize speech using Gemini TTS streaming API.
     Yields (pcm_chunk_bytes, format_extension) where format_extension is 'pcm'.
     """
-    clean_text = clean_text_for_tts(text, provider="gemini")
+    clean_text = clean_text_for_tts(text)
     tts_logger.info("\n🔤 [TTS 清理后 - Stream] raw=%r  →  clean=%r", text, clean_text)
     if not clean_text:
         tts_logger.warning("\n⚠️ [TTS] 清理后为空，跳过该段文本")
