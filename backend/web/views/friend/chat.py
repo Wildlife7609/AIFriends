@@ -59,10 +59,10 @@ class FriendChatView(APIView):
             # 3. Initialize AgentService to build prompt and graph
             agent_service = AgentService(
                 friend=friend,
-                user_message_text=user_message_text
+                user_message_text=user_message_text,
+                voice_enabled=voice_enabled
             )
-            prompt_text = agent_service.build_prompt()
-            initial_messages = agent_service.get_initial_messages(prompt_text)
+            initial_messages = agent_service.get_initial_messages()
             
             # Extract only essential fields to clean up logs and save database space
             clean_input_list = [{"type": m.type, "content": m.content} for m in initial_messages]
@@ -202,28 +202,12 @@ class FriendChatView(APIView):
 
                     # Save main text message to DB early (so we have its ID for reply_to)
                     new_message = save_to_db()
-                    # pyrefly: ignore [missing-attribute]
-                    agent_service.parent_message = new_message
-                    # pyrefly: ignore [missing-attribute]
-                    agent_service.dumped_input = dumped_input
+                    agent_service.notify_parent_saved(new_message, dumped_input)
 
                     # If image thread was started, notify the frontend that an image is pending
-                    if agent_service.image_threads:
+                    if agent_service.has_pending_images and new_message:
                         # pyrefly: ignore [missing-attribute]
                         yield f"data: {json.dumps({'type': 'image_pending', 'parent_message_id': new_message.id}, ensure_ascii=False)}\n\n"
-
-                    # Yield any generated images metadata
-                    for img_meta in agent_service.generated_images_metadata:
-                        img_msg = img_meta['img_msg']
-                        yield_meta = {
-                            'id': img_msg.id,
-                            'user_message': img_msg.user_message,
-                            'output': img_msg.output,
-                            'message_type': img_msg.message_type,
-                            'create_time': img_msg.create_time.isoformat(),
-                            'usage': {}
-                        }
-                        yield f"data: {json.dumps({'meta': yield_meta}, ensure_ascii=False)}\n\n"
 
                     # ── 4. 原生流式 TTS 合成（直接基于完整文字进行流式推流）────
                     if use_tts and ai_response_text:
@@ -279,9 +263,11 @@ class FriendChatView(APIView):
                 finally:
                     if not saved:
                         try:
-                            save_to_db()
+                            fallback_msg = save_to_db()
+                            agent_service.notify_parent_saved(fallback_msg, dumped_input)
                         except Exception as e:
                             logger.error("Error saving chat history in finally block: %s", e, exc_info=True)
+                            agent_service.notify_parent_saved(None, dumped_input)
 
             response = StreamingHttpResponse(event_stream(), content_type="text/event-stream")
             response['Cache-Control'] = 'no-cache'

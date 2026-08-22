@@ -24,8 +24,50 @@ from langgraph.prebuilt import ToolNode, tools_condition
 from web.models.friend import Friend, Message
 from web.services.chat_history_service import ChatHistoryService
 from web.utils.vector_db import query_character_lore
+from web.utils.tts import VALID_EMOTION_TAGS
 
 logger = logging.getLogger('chat')
+
+
+_gemini_client: genai.Client | None = None
+_base_llm: ChatGoogleGenerativeAI | None = None
+
+
+def _get_gemini_client() -> genai.Client:
+    global _gemini_client
+    if _gemini_client is None:
+        api_key = os.environ.get("GEMINI_API_KEY")
+        if not api_key:
+            raise ValueError("GEMINI_API_KEY is not configured in .env file.")
+        _gemini_client = genai.Client(api_key=api_key)
+    return _gemini_client
+
+
+def _get_base_llm() -> ChatGoogleGenerativeAI:
+    global _base_llm
+    if _base_llm is None:
+        api_key = os.environ.get("GEMINI_API_KEY")
+        if not api_key:
+            raise ValueError("GEMINI_API_KEY is not configured in .env file.")
+        _base_llm = ChatGoogleGenerativeAI(
+            model="gemini-3.6-flash",
+            google_api_key=api_key,
+        )
+    return _base_llm
+
+
+@tool
+def get_current_time() -> str:
+    """Get the current local date, time, and day of the week.
+    Call this tool when the user asks about the time, date, weekday, or what day it is today.
+    """
+    try:
+        local_dt = localtime(now())
+        weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+        weekday_str = weekdays[local_dt.weekday()]
+        return f"Current Date and Time: {local_dt.strftime('%Y-%m-%d %H:%M:%S')}, Day of the week: {weekday_str}."
+    except Exception as e:
+        return "System Notification: Failed to get current time. Do NOT call this tool again. Please tell the user you cannot check the time right now."
 
 
 @dataclass
@@ -34,14 +76,31 @@ class AgentState:
 
 
 class AgentService:
-    def __init__(self, friend: Friend, user_message_text: str):
+    def __init__(self, friend: Friend, user_message_text: str, voice_enabled: bool = False):
         self.friend = friend
         self.character = friend.character
         self.user_message_text = user_message_text
-        self.generated_images_metadata = []
+        self.voice_enabled = voice_enabled
         self.image_threads: list[threading.Thread] = []  # 后台图片生成线程
+        self.parent_msg_ready = threading.Event()
+        self.parent_message: Message | None = None
+        self.dumped_input: str = ''
 
-    def get_initial_messages(self, prompt_text: str) -> list[BaseMessage]:
+    @property
+    def has_pending_images(self) -> bool:
+        """本次对话是否触发了后台生图任务"""
+        return len(self.image_threads) > 0
+
+    def notify_parent_saved(self, parent_message: Message | None, dumped_input: str = ''):
+        """通知后台生图线程：主文本消息已存入数据库"""
+        self.parent_message = parent_message
+        self.dumped_input = dumped_input
+        self.parent_msg_ready.set()
+
+    def get_initial_messages(self, prompt_text: str | None = None) -> list[BaseMessage]:
+        if prompt_text is None:
+            prompt_text = self.build_prompt()
+
         initial_messages: list[BaseMessage] = []
         initial_messages.append(SystemMessage(content=prompt_text))
         
@@ -66,36 +125,35 @@ class AgentService:
         return initial_messages
 
     def build_prompt(self) -> str:
-        # Load prompt from CharacterDetail (large text, separate table)
+        parts = []
+
+        # 1. 角色人设 (Load prompt from CharacterDetail)
         character_detail = getattr(self.character, 'detail', None)
-        prompt_text = character_detail.prompt if character_detail else ''
-        
-        # Audio tag guidance
-        prompt_text += (
-            "\n[Audio Emotion Tag Guidance]\n"
-            "In the conversation, you can naturally insert appropriate audio emotion tags (such as [whispers], [laughs], [sighs], [screams], [cries], [groans], etc.) in your replied text based on the current tone and emotion. "
-            "Note that these bracketed tags should only be used under appropriate emotions and should not be overused.\n"
-        )
+        if character_detail and character_detail.prompt:
+            parts.append(character_detail.prompt.strip())
 
-        prompt_text += f'\n[Long-term Memory]\n{self.friend.memory or ""}\n'
+        # 2. 音频情绪标签指引（仅在启用语音时注入，并严格限定在 TTS 支持的白名单内）
+        if self.voice_enabled:
+            supported_tags_str = ", ".join(f"[{tag}]" for tag in sorted(VALID_EMOTION_TAGS))
+            parts.append(
+                "[Audio Emotion Tag Guidance]\n"
+                "You can naturally insert appropriate audio emotion tags in your replied text based on current emotion.\n"
+                f"ALLOWED TAGS ONLY: {supported_tags_str}\n"
+                "Rules:\n"
+                "- You MUST ONLY use tags from the allowed list above. Do NOT invent other tags (e.g., do NOT use [smiles], [chuckles], [blushes]).\n"
+                "- Use them sparingly and only when appropriate to convey authentic emotion."
+            )
 
-        tool_instructions = (
-            "\n\n[TOOL CALLING INSTRUCTIONS]\n"
-            "You have access to tools for checking precise time, generating selfies/photos, and looking up your background lore. "
-            "Always use native tool calls when relevant. Do not output raw JSON strings or simulate tool execution in plain text.\n"
-        )
-        prompt_text += tool_instructions
-        return prompt_text
+        # 3. 长期记忆（仅在有记忆内容时拼接）
+        if self.friend.memory and self.friend.memory.strip():
+            parts.append(f"[Long-term Memory]\n{self.friend.memory.strip()}")
+
+        return "\n\n".join(parts)
 
     def _async_generate_and_save_image(self, scene_desc: str):
         """后台线程方法：执行实际图片生成，并在主消息保存后存入数据库。"""
         try:
-            api_key = os.environ.get("GEMINI_API_KEY")
-            if not api_key:
-                logger.warning("[照片生成 ASYNC] 缺少 GEMINI_API_KEY，跳过")
-                return
-
-            client = genai.Client(api_key=api_key)
+            client = _get_gemini_client()
             # Load the character's pre-configured stable image prompt
             character_detail = getattr(self.character, 'detail', None)
             stable_visual_prompt = character_detail.image_prompt.strip() if character_detail else ""
@@ -135,25 +193,17 @@ class AgentService:
                 # Save to database in the background thread to ensure it's not lost on SSE timeout
                 close_old_connections()
                 try:
-                    # Wait up to 5 seconds for the parent text message to be saved by the main thread
-                    parent_msg = None
-                    for _ in range(50):
-                        parent_msg = getattr(self, 'parent_message', None)
-                        if parent_msg:
-                            break
-                        time.sleep(0.1)
+                    # 使用 threading.Event 同步等待主消息保存，超时 5 秒（0ms 唤醒延迟）
+                    if not self.parent_msg_ready.wait(timeout=5.0):
+                        logger.warning("⚠️ [照片生成 ASYNC DB] 等待主消息保存超时")
 
                     img_msg = ChatHistoryService.save_image_message(
                         friend=self.friend,
                         # pyrefly: ignore [bad-argument-type]
-                        parent_message=parent_msg,
+                        parent_message=self.parent_message,
                         img_url=db_image_url,
-                        dumped_input=getattr(self, 'dumped_input', '')
+                        dumped_input=self.dumped_input
                     )
-                    self.generated_images_metadata.append({
-                        'url': db_image_url,
-                        'img_msg': img_msg
-                    })
                     # pyrefly: ignore [missing-attribute]
                     logger.info("✅ [照片生成 ASYNC DB] 已成功保存到数据库, ID: %s, URL: %s", img_msg.id, db_image_url)
                 except Exception as db_ex:
@@ -167,20 +217,6 @@ class AgentService:
             logger.error("❌ [照片生成 ASYNC] 生图失败: %s", e, exc_info=True)
 
     def compile_graph(self):
-        # Define tools within the service context to easily access instance arrays
-        @tool
-        def get_current_time() -> str:
-            """Get the current local date, time, and day of the week.
-            Call this tool when the user asks about the time, date, weekday, or what day it is today.
-            """
-            try:
-                local_dt = localtime(now())
-                weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
-                weekday_str = weekdays[local_dt.weekday()]
-                return f"Current Date and Time: {local_dt.strftime('%Y-%m-%d %H:%M:%S')}, Day of the week: {weekday_str}."
-            except Exception as e:
-                return "System Notification: Failed to get current time. Do NOT call this tool again. Please tell the user you cannot check the time right now."
-
         @tool
         def generate_selfie(scene_description: str) -> str:
             """Generate and send a visual photo, portrait, illustration, or selfie of the character to the user.
@@ -221,28 +257,18 @@ class AgentService:
         tools = [get_current_time, generate_selfie, query_my_lore]
         tool_node = ToolNode(tools)
 
-        workflow = StateGraph(AgentState)
+        # 复用全局 Base LLM 单例，仅针对当前请求工具进行 bind_tools（零重复实例化开销）
+        base_llm = _get_base_llm()
+        llm_with_tools = base_llm.bind_tools(
+            tools + [{"google_search": {}}],
+            tool_config={"include_server_side_tool_invocations": True}
+        )
 
-        # Node: Call LLM
         def call_model(state: AgentState):
-            messages = state.messages
-            api_key = os.environ.get("GEMINI_API_KEY")
-            if not api_key:
-                raise ValueError("GEMINI_API_KEY is not configured in .env file.")
-
-            llm = ChatGoogleGenerativeAI(
-                model="gemini-3.6-flash",
-                google_api_key=api_key,
-            )
-
-            llm_with_tools = llm.bind_tools(
-                tools + [{"google_search": {}}],
-                tool_config={"include_server_side_tool_invocations": True}
-            )
-
-            response = llm_with_tools.invoke(messages)
+            response = llm_with_tools.invoke(state.messages)
             return {"messages": [response]}
 
+        workflow = StateGraph(AgentState)
         workflow.add_node("agent", call_model)
         workflow.add_node("tools", tool_node)
         workflow.add_edge(START, "agent")

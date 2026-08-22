@@ -2,7 +2,6 @@
 import { ref, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import streamApi from '@/js/http/streamApi.js'
 import api from '@/js/http/api.js'
-import CONFIG_API from '@/js/config/config.js'
 
 const props = defineProps({
     friendId: {
@@ -192,23 +191,8 @@ const handleSend = async () => {
                 } else if (json.audio) {
                     emit('audioChunk', json.audio)
                 } else if (json.meta) {
-                    console.log("📥 [SSE onmessage] Received meta:", json.meta)
-                    if (json.meta.message_type === 'image') {
-                        // 拼接绝对 URL，避免相对路径被 Vite dev server 解析错误
-                        const imgUrl = json.meta.output?.startsWith('/')
-                            ? CONFIG_API.HTTP_URL + json.meta.output
-                            : json.meta.output
-                        console.log("📸 [SSE onmessage] Rendering Image Message:", imgUrl)
-                        emit('pushBackMessage', {
-                            role: 'assistant',
-                            content: imgUrl,
-                            message_type: 'image',
-                            time: json.meta.create_time
-                        })
-                    } else {
-                        console.log("📝 [SSE onmessage] Routing standard text meta to addToLastMessage")
-                        emit('addToLastMessage', null, json.meta)
-                    }
+                    console.log("📝 [SSE onmessage] Received text meta:", json.meta)
+                    emit('addToLastMessage', null, json.meta)
                 } else if (json.type === 'image_pending') {
                     emit('imagePending', json.parent_message_id)
                 }
