@@ -22,7 +22,6 @@ const isReadingFile = ref(false)
 const currentFile = ref(null)
 const uploadedFileName = ref('')
 const localError = ref('')
-const localSuccess = ref('')
 const encoding = ref('utf-8')
 const encodings = ['utf-8', 'gbk', 'big5', 'shift-jis']
 
@@ -76,7 +75,6 @@ const handleDrop = (e) => {
 
 const processFile = (file) => {
     localError.value = ''
-    localSuccess.value = ''
     uploadedFileName.value = ''
     if (!file.name.endsWith('.txt')) {
         localError.value = 'Only .txt files are supported for Lore upload.'
@@ -97,10 +95,6 @@ const processFile = (file) => {
                 const decoder = new TextDecoder(encoding.value)
                 modelValue.value = decoder.decode(buffer)
                 uploadedFileName.value = file.name
-                localSuccess.value = `Successfully imported "${file.name}"!`
-                setTimeout(() => {
-                    localSuccess.value = ''
-                }, 15000)
             }
         } catch (err) {
             localError.value = 'Error decoding file: ' + err.message
@@ -174,7 +168,7 @@ const showTipsModal = ref(false)
             @drop.prevent="handleDrop" :class="[
                 'border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-all duration-300 flex flex-col items-center justify-center gap-3',
                 isDragging ? 'border-primary bg-primary/10' : '',
-                !isDragging && (uploadedFileName || modelValue) ? 'border-success/40 bg-success/5 hover:bg-success/10' : 'border-base-300 bg-base-200/20 hover:bg-base-200/50'
+                !isDragging && uploadedFileName ? 'border-success/40 bg-success/5 hover:bg-success/10' : 'border-base-300 bg-base-200/20 hover:bg-base-200/50'
             ]">
             <input type="file" ref="fileInput" accept=".txt" class="hidden" @change="handleFileChange" />
 
@@ -186,7 +180,7 @@ const showTipsModal = ref(false)
                 </div>
             </template>
 
-            <!-- State 2: Freshly uploaded file in current session -->
+            <!-- State 2: Freshly uploaded file loaded -->
             <template v-else-if="uploadedFileName">
                 <div class="p-3 bg-success/20 text-success rounded-full">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24"
@@ -195,6 +189,7 @@ const showTipsModal = ref(false)
                             d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
                 </div>
+
                 <div>
                     <p class="font-bold text-sm text-success">Local file loaded: "{{ uploadedFileName }}"</p>
                     <p class="text-xs text-base-content/60 mt-1">Total: {{ charCount.toLocaleString() }} chars.</p>
@@ -202,6 +197,7 @@ const showTipsModal = ref(false)
                         👉 <strong>Next Step</strong>: Please click <strong class="text-primary">"Save Changes"</strong> (or
                         "Create Character") at the bottom of the page to save. The system will start background indexing after saving.
                     </p>
+
                     <div class="flex items-center justify-center gap-3 mt-2">
                         <span class="text-[11px] text-primary/80 hover:underline">Click or drag new file to replace</span>
                         <span class="text-base-content/20">|</span>
@@ -222,52 +218,13 @@ const showTipsModal = ref(false)
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                     d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                             </svg>
-                            Clear and cancel upload
+                            Clear lore
                         </button>
                     </div>
                 </div>
             </template>
 
-            <!-- State 3: Already has existing text from backend/database -->
-            <template v-else-if="modelValue">
-                <div class="p-3 bg-primary/10 text-primary rounded-full">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24"
-                        stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2" />
-                    </svg>
-                </div>
-                <div>
-                    <p class="font-bold text-sm">Lore content loaded</p>
-                    <p class="text-xs text-base-content/60 mt-1">Current lore contains {{ charCount.toLocaleString() }}
-                        chars. Drag or click to upload a new file to replace it.</p>
-                    <div class="flex items-center justify-center gap-3 mt-2">
-                        <span class="text-[11px] text-primary/80 hover:underline">Click or drag new file to replace</span>
-                        <span class="text-base-content/20">|</span>
-                        <button @click.stop="downloadLore" type="button"
-                            class="text-[11px] text-success hover:underline flex items-center gap-1 font-semibold">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 inline mr-0.5" fill="none"
-                                viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                            </svg>
-                            Download/Backup Lore
-                        </button>
-                        <span class="text-base-content/20">|</span>
-                        <button @click.stop="clearLore" type="button"
-                            class="text-[11px] text-error hover:underline flex items-center gap-1 font-semibold">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24"
-                                stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                            </svg>
-                            Clear current lore
-                        </button>
-                    </div>
-                </div>
-            </template>
-
-            <!-- State 4: Empty / No file yet -->
+            <!-- State 3: Empty / Dropzone ready -->
             <template v-else>
                 <div class="p-3 bg-primary/10 text-primary rounded-full">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24"
@@ -295,8 +252,6 @@ const showTipsModal = ref(false)
             </svg>
             <span>{{ localError }}</span>
         </div>
-
-
 
         <!-- Large text warning notices -->
         <div v-if="isLargeText"
