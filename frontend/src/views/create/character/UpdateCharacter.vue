@@ -17,7 +17,6 @@ import Lore from './components/Lore.vue'
 import Gender from './components/Gender.vue'
 import ImagePrompt from './components/ImagePrompt.vue'
 
-
 const router = useRouter()
 const route = useRoute()
 
@@ -92,26 +91,14 @@ const stopPollingLoreStatus = () => {
 // Loading & Toast State
 const isFetching = ref(true)
 const isSubmitting = ref(false)
-const showSuccessToast = ref(false)
-const showErrorToast = ref(false)
-const toastMessage = ref('')
+const toast = ref({ show: false, msg: '', type: 'success' })
 
 const characterId = ref(route.params.character_id)
-
-// Initial Photo/Bg state for binding
 const initialPhoto = ref(null)
 
 const showToast = (msg, isSuccess = true) => {
-    toastMessage.value = msg
-    if (isSuccess) {
-        showSuccessToast.value = true
-        showErrorToast.value = false
-        safeSetTimeout(() => showSuccessToast.value = false, 2000)
-    } else {
-        showErrorToast.value = true
-        showSuccessToast.value = false
-        safeSetTimeout(() => showErrorToast.value = false, 3000)
-    }
+    toast.value = { show: true, msg, type: isSuccess ? 'success' : 'error' }
+    safeSetTimeout(() => { toast.value.show = false }, isSuccess ? 2000 : 3000)
 }
 
 onMounted(async () => {
@@ -130,13 +117,10 @@ onMounted(async () => {
 
         if (data.result === true) {
             const charData = data.data
-            // Pre-fill all fields beautifully using data-driven approach
             character.value = charData
             originalLoreText.value = charData.lore_text || ''
-
-            // Photos
             initialPhoto.value = charData.photo
-            // Background image needs special handling since it doesn't use props currently
+
             if (bgRef.value) bgRef.value.previewUrl = charData.background_image
 
             if ((charData.lore_status === 'indexing' || charData.lore_status === 'pending') && charData.lore_text) {
@@ -157,60 +141,39 @@ onMounted(async () => {
 const submitCharacter = async () => {
     try {
         isSubmitting.value = true
-
-        const { name, profile, prompt, image_prompt, greeting, tags, voice_id: voiceId, is_public: isPublic, lore_text: loreText, gender, tts_preset: ttsPreset } = character.value
-
+        const { tts_preset, is_public, preview_image, photo, background_image, lore_status, lore_error, ...fields } = character.value
         const photoFile = photoRef.value?.getUploadFile()
         const bgFile = bgRef.value?.getUploadFile()
         const previewFile = imagePromptRef.value?.getPreviewFile()
 
         // Validation
-        if (!name) {
-            showToast('Character Name is required', false)
-            return
-        }
-        if (!profile) {
-            showToast('Profile Description is required', false)
-            return
-        }
-        if (!photoFile && !initialPhoto.value) {
-            showToast('Photo is required', false)
-            return
-        }
+        if (!fields.name) return showToast('Character Name is required', false)
+        if (!fields.profile) return showToast('Profile Description is required', false)
+        if (!photoFile && !initialPhoto.value) return showToast('Photo is required', false)
 
+        // 统一组装 Payload 并注入 FormData
         const formData = new FormData()
-        formData.append('character_id', characterId.value)
-        formData.append('name', name)
-        formData.append('profile', profile)
+        const payload = {
+            character_id: characterId.value,
+            photo: photoFile,
+            background_image: bgFile,
+            preview_image: previewFile,
+            ...fields,
+            ...tts_preset,
+            is_public: is_public ? 'true' : 'false'
+        }
 
-        // Only append files if they selected new ones
-        if (photoFile) formData.append('photo', photoFile)
-        if (bgFile) formData.append('background_image', bgFile)
-        if (previewFile) formData.append('preview_image', previewFile)
-
-        if (prompt) formData.append('prompt', prompt)
-        if (image_prompt) formData.append('image_prompt', image_prompt)
-        if (greeting) formData.append('greeting', greeting)
-        if (loreText !== undefined) formData.append('lore_text', loreText)
-        if (tags) formData.append('tags', tags)
-        if (voiceId) formData.append('voice_id', voiceId)
-        if (gender) formData.append('gender', gender)
-        // Append tts_preset fields individually
-        if (ttsPreset) {
-            for (const key of ['style', 'pace', 'accent']) {
-                formData.append(key, ttsPreset[key] || '')
+        for (const [key, val] of Object.entries(payload)) {
+            if (val !== undefined && val !== null && val !== '') {
+                formData.append(key, val)
             }
         }
-
-        formData.append('is_public', isPublic ? 'true' : 'false')
 
         const res = await api.post('/api/create/character/update/', formData)
         const data = res.data
 
         if (data.result === true) {
             showToast('Character updated successfully!', true)
-            // If the lore was updated, we could start polling if they stay on page,
-            // but since we are redirecting, we just let it redirect.
             safeSetTimeout(() => {
                 router.push('/')
             }, 1000)
@@ -338,9 +301,9 @@ const submitCharacter = async () => {
 
                     <!-- Actions -->
                     <div class="card-actions justify-end mt-6 pt-6 border-t border-base-200">
-                        <button @click="$router.push('/')"
+                        <button type="button" @click="router.push('/')"
                             class="btn btn-ghost hover:bg-base-200 transition-transform">Cancel</button>
-                        <button @click="submitCharacter" :disabled="isSubmitting"
+                        <button type="button" @click="submitCharacter" :disabled="isSubmitting"
                             class="btn btn-primary px-8 shadow-lg shadow-primary/30 hover:scale-[1.02] transition-transform">
                             <span v-if="isSubmitting" class="loading loading-spinner loading-sm"></span>
                             Save Changes
@@ -350,15 +313,13 @@ const submitCharacter = async () => {
             </div>
         </div>
 
-        <!-- Beautiful DaisyUI Toast Notification -->
-        <div v-if="showSuccessToast || showErrorToast"
-            class="toast toast-top mt-16 z-50 transition-all duration-300 transform left-1/2 -translate-x-1/2"
-            :class="[showSuccessToast || showErrorToast ? 'translate-y-0 opacity-100' : '-translate-y-10 opacity-0']">
-            <div
-                :class="['alert shadow-2xl flex items-center gap-3 px-6 py-4 rounded-full', showSuccessToast ? 'alert-success text-success-content' : 'alert-error text-error-content']">
+        <!-- DaisyUI Toast Notification -->
+        <div v-if="toast.show" class="toast toast-top mt-16 z-50 left-1/2 -translate-x-1/2">
+            <div class="alert shadow-2xl flex items-center gap-3 px-6 py-4 rounded-full"
+                :class="toast.type === 'success' ? 'alert-success text-success-content' : 'alert-error text-error-content'">
                 <!-- Success Icon -->
-                <svg v-if="showSuccessToast" xmlns="http://www.w3.org/2000/svg" class="stroke-current shrink-0 h-6 w-6"
-                    fill="none" viewBox="0 0 24 24">
+                <svg v-if="toast.type === 'success'" xmlns="http://www.w3.org/2000/svg"
+                    class="stroke-current shrink-0 h-6 w-6" fill="none" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                         d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
@@ -368,7 +329,7 @@ const submitCharacter = async () => {
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                         d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
-                <span class="font-bold text-sm">{{ toastMessage }}</span>
+                <span class="font-bold text-sm">{{ toast.msg }}</span>
             </div>
         </div>
     </div>
