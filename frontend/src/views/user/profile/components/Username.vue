@@ -3,13 +3,11 @@ const username = defineModel({ default: '' })
 </script>
 
 <template>
-    <div class="form-control w-full">
-        <label class="label">
-            <span class="label-text font-semibold text-base-content/80">Username</span>
-        </label>
-        <input v-model="username" type="text" placeholder="Enter your username"
-            class="input input-bordered input-primary w-full bg-base-100/50 focus:bg-base-100 transition-shadow shadow-sm focus:shadow-md" />
-    </div>
+    <fieldset class="fieldset p-0">
+        <legend class="fieldset-legend font-semibold text-base-content/80">Username</legend>
+        <input v-model="username" type="text" autocomplete="username" placeholder="Enter your username"
+            class="input input-bordered input-primary w-full" />
+    </fieldset>
 </template>
 
 <style scoped></style>
