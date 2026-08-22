@@ -1,18 +1,26 @@
-from django.utils.timezone import localtime
+import os
+import uuid
 from django.db import models
 from web.models.user import UserProfile
-import uuid
 
 
 def _generate_upload_path(folder: str, user_id, filename: str) -> str:
-    ext = filename.split('.')[-1]
+    _, ext = os.path.splitext(filename)
+    ext = ext.lstrip('.').lower() or 'jpg'
     return f'character/{folder}/{user_id}_{uuid.uuid4().hex[:10]}.{ext}'
 
+
 def photo_upload_path(instance, filename):
-    return _generate_upload_path('photos', instance.author.user_id, filename)
+    return _generate_upload_path('photos', instance.author_id, filename)
+
 
 def background_image_upload_path(instance, filename):
-    return _generate_upload_path('background_image', instance.author.user_id, filename)
+    return _generate_upload_path('background_image', instance.author_id, filename)
+
+
+def preview_image_upload_path(instance, filename):
+    return _generate_upload_path('preview_image', instance.character.author_id, filename)
+
 
 class Character(models.Model):
     author = models.ForeignKey(UserProfile, on_delete=models.CASCADE)
@@ -22,10 +30,10 @@ class Character(models.Model):
     create_time = models.DateTimeField(auto_now_add=True)
     update_time = models.DateTimeField(auto_now=True)
     is_public = models.BooleanField(default=False)
-    greeting = models.TextField(max_length=500, blank=True, null=True)
+    greeting = models.TextField(max_length=500, blank=True, default='')
     profile = models.TextField(max_length=500, blank=True, default='')
-    tags = models.CharField(max_length=500, blank=True, null=True)
-    voice_id = models.CharField(max_length=100, blank=True, null=True)
+    tags = models.CharField(max_length=500, blank=True, default='')
+    voice_id = models.CharField(max_length=100, blank=True, default='')
     gender = models.CharField(
         max_length=10,
         default='female',
@@ -45,7 +53,7 @@ class Character(models.Model):
         return self.background_image.url if self.background_image else ''
 
     def __str__(self):
-        return f"{self.author.user.username} - {self.name} - {localtime(self.create_time).strftime('%Y-%m-%d %H:%M:%S')}"
+        return f"{self.name} (id={self.id})"
 
     def to_card_dict(self):
         author = self.author
@@ -62,10 +70,6 @@ class Character(models.Model):
             'create_time': self.create_time,
             'author': author.to_author_dict() if author else {}
         }
-
-
-def preview_image_upload_path(instance, filename):
-    return _generate_upload_path('preview_image', instance.character.author.user_id, filename)
 
 
 class CharacterDetail(models.Model):
@@ -85,4 +89,4 @@ class CharacterDetail(models.Model):
         return self.preview_image.url if self.preview_image else ''
 
     def __str__(self):
-        return f"Detail for {self.character.name}"
+        return f"Detail for Character {self.character_id}"
