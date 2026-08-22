@@ -1,12 +1,12 @@
 <script setup>
-import Username from './components/Username.vue';
-import Photo from '@/components/photo/Photo.vue';
-import Profile from './components/Profile.vue';
-import Password from './components/Password.vue';
+import { ref, onBeforeUnmount, useTemplateRef, watch } from 'vue'
 import { useUserStore } from '@/stores/user'
-import api from '@/js/http/api.js'
-import { useTemplateRef } from 'vue';
-import { ref, onBeforeUnmount } from 'vue';
+import api from '@/js/http/api'
+
+import Username from './components/Username.vue'
+import Photo from '@/components/photo/Photo.vue'
+import Profile from './components/Profile.vue'
+import Password from './components/Password.vue'
 
 // Track active timeouts to prevent memory leaks
 const activeTimeouts = []
@@ -22,9 +22,16 @@ onBeforeUnmount(() => {
 
 const user = useUserStore()
 const photoRef = useTemplateRef('photoRef')
-const usernameRef = useTemplateRef('usernameRef')
-const profileRef = useTemplateRef('profileRef')
-const errorMessage = ref('')
+
+const form = ref({
+    username: user.username || '',
+    profile: user.profile || ''
+})
+
+watch(() => [user.username, user.profile], ([newUsername, newProfile]) => {
+    form.value.username = newUsername || ''
+    form.value.profile = newProfile || ''
+}, { immediate: true })
 
 // Toast Notification State
 const showSuccessToast = ref(false)
@@ -46,11 +53,8 @@ const showToast = (msg, isSuccess = true) => {
 
 async function saveChanges() {
     try {
-        errorMessage.value = ''
-
-        // Fix: Use the values from the exposed refs
-        const currentUsername = usernameRef.value?.username?.trim()
-        const currentProfile = profileRef.value?.profile?.trim()
+        const currentUsername = form.value.username?.trim()
+        const currentProfile = form.value.profile?.trim()
 
         if (!currentUsername) {
             showToast('Please enter a username', false)
@@ -65,18 +69,15 @@ async function saveChanges() {
         formData.append('username', currentUsername)
         formData.append('profile', currentProfile)
 
-        // Append the actual file if the user cropped a new photo
         const file = photoRef.value?.getUploadFile()
         if (file) {
             formData.append('photo', file)
         }
 
-        // Use the global Axios interceptor (api.js) so token refresh logic applies
         const res = await api.post('/api/user/profile/update/', formData)
         const data = res.data
 
-        // Django 后端返回的是 result: True (布尔值) 并且数据在 data.data 里
-        if (data.result === true) {
+        if (data.result) {
             user.setUserInfo(data.data)
             showToast('Profile updated successfully!', true)
         } else {
@@ -110,8 +111,8 @@ async function saveChanges() {
 
                     <!-- Right Column: Details (2/3 width on large screens) -->
                     <div class="flex flex-col gap-6 lg:w-2/3">
-                        <Username ref="usernameRef" :username="user.username"></Username>
-                        <Profile ref="profileRef" :profile="user.profile"></Profile>
+                        <Username v-model="form.username" />
+                        <Profile v-model="form.profile" />
 
                         <div class="card-actions justify-end mt-4 pt-6 border-t border-base-200">
                             <button class="btn btn-ghost hover:bg-base-200 transition-transform">Cancel</button>
@@ -137,7 +138,7 @@ async function saveChanges() {
                     <p class="text-base-content/60 mt-1">Change your account password securely.</p>
                 </div>
 
-                <Password @toast="(msg, isSuccess) => showToast(msg, isSuccess)" />
+                <Password @toast="showToast" />
             </div>
         </div>
     </div>

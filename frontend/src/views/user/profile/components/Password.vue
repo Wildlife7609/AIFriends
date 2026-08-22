@@ -1,6 +1,6 @@
 <script setup>
 import { ref } from 'vue'
-import api from '@/js/http/api.js'
+import api from '@/js/http/api'
 
 const emit = defineEmits(['toast'])
 
@@ -52,39 +52,33 @@ async function handleChangePassword() {
 </script>
 
 <template>
-    <div>
+    <form @submit.prevent="handleChangePassword">
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-6">
-            <div class="form-control w-full">
-                <label class="label">
-                    <span class="label-text font-semibold text-base-content/80">Current Password</span>
-                </label>
-                <input v-model="oldPassword" type="password" placeholder="Enter current password"
-                    class="input input-bordered input-primary w-full bg-base-100/50 focus:bg-base-100 transition-shadow shadow-sm focus:shadow-md" />
-            </div>
+            <fieldset class="fieldset p-0">
+                <legend class="fieldset-legend font-semibold text-base-content/80">Current Password</legend>
+                <input v-model="oldPassword" type="password" autocomplete="current-password"
+                    placeholder="Enter current password" class="input input-bordered input-primary w-full" />
+            </fieldset>
 
-            <div class="form-control w-full">
-                <label class="label">
-                    <span class="label-text font-semibold text-base-content/80">New Password</span>
-                </label>
-                <input v-model="newPassword" type="password" placeholder="Min 6 characters"
-                    class="input input-bordered input-primary w-full bg-base-100/50 focus:bg-base-100 transition-shadow shadow-sm focus:shadow-md" />
-            </div>
+            <fieldset class="fieldset p-0">
+                <legend class="fieldset-legend font-semibold text-base-content/80">New Password</legend>
+                <input v-model="newPassword" type="password" autocomplete="new-password" placeholder="Min 6 characters"
+                    class="input input-bordered input-primary w-full" />
+            </fieldset>
 
-            <div class="form-control w-full">
-                <label class="label">
-                    <span class="label-text font-semibold text-base-content/80">Confirm New Password</span>
-                </label>
-                <input v-model="confirmPassword" type="password" placeholder="Re-enter new password"
-                    class="input input-bordered input-primary w-full bg-base-100/50 focus:bg-base-100 transition-shadow shadow-sm focus:shadow-md" />
-            </div>
+            <fieldset class="fieldset p-0">
+                <legend class="fieldset-legend font-semibold text-base-content/80">Confirm New Password</legend>
+                <input v-model="confirmPassword" type="password" autocomplete="new-password"
+                    placeholder="Re-enter new password" class="input input-bordered input-primary w-full" />
+            </fieldset>
         </div>
 
         <div class="card-actions justify-end mt-6 pt-6 border-t border-base-200">
-            <button @click="handleChangePassword" :disabled="isLoading"
+            <button type="submit" :disabled="isLoading"
                 class="btn btn-primary px-8 shadow-lg shadow-primary/30 hover:scale-[1.02] transition-transform">
                 <span v-if="isLoading" class="loading loading-spinner loading-xs"></span>
                 Update Password
             </button>
         </div>
-    </div>
+    </form>
 </template>
