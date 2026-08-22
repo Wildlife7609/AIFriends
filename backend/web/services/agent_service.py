@@ -79,6 +79,7 @@ class AgentService:
     def __init__(self, friend: Friend, user_message_text: str, voice_enabled: bool = False):
         self.friend = friend
         self.character = friend.character
+        self.character_detail = getattr(friend.character, 'detail', None)
         self.user_message_text = user_message_text
         self.voice_enabled = voice_enabled
         self.image_threads: list[threading.Thread] = []  # 后台图片生成线程
@@ -126,9 +127,8 @@ class AgentService:
         parts = []
 
         # 1. 角色人设 (Load prompt from CharacterDetail)
-        character_detail = getattr(self.character, 'detail', None)
-        if character_detail and character_detail.prompt:
-            parts.append(character_detail.prompt.strip())
+        if self.character_detail and self.character_detail.prompt:
+            parts.append(self.character_detail.prompt.strip())
 
         # 2. 音频情绪标签指引（仅在启用语音时注入，并严格限定在 TTS 支持的白名单内）
         if self.voice_enabled:
@@ -153,8 +153,7 @@ class AgentService:
         try:
             client = _get_gemini_client()
             # Load the character's pre-configured stable image prompt
-            character_detail = getattr(self.character, 'detail', None)
-            stable_visual_prompt = character_detail.image_prompt.strip() if character_detail else ""
+            stable_visual_prompt = self.character_detail.image_prompt.strip() if self.character_detail else ""
 
             if stable_visual_prompt:
                 detailed_prompt = f"{stable_visual_prompt}, {scene_desc}."
