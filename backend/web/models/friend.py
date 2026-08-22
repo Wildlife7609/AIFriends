@@ -9,6 +9,7 @@ class Friend(models.Model):
     character = models.ForeignKey(Character, on_delete=models.CASCADE)
     memory = models.TextField(default="", max_length=5000, blank=True)
     last_chat_time = models.DateTimeField(null=True, blank=True)  # Updated on each new message
+    message_count = models.IntegerField(default=0)
     create_time = models.DateTimeField(auto_now_add=True)
     update_time = models.DateTimeField(auto_now=True)
 

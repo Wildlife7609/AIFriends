@@ -119,6 +119,7 @@ onBeforeUnmount(() => {
             <!-- Friends grid -->
             <div class="flex flex-wrap justify-start gap-8">
                 <Character v-for="friend in friends" :key="friend.friend_id" :character="friend.character"
+                    :friend-data="friend" :message-count="friend.message_count"
                     @author-click="handleAuthorClick" class="w-72 shrink-0">
                     <!-- Delete friend button in the actions slot -->
                     <template #actions>

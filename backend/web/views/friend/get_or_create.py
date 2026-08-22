@@ -40,6 +40,7 @@ class FriendGetOrCreateView(APIView):
                 'msg': 'Friend added!' if created else 'Already friends.',
                 'data': {
                     'friend_id': friend.id,
+                    'message_count': friend.message_count,
                     'character': character.to_card_dict()
                 }
             })

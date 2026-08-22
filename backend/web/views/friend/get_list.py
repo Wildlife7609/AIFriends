@@ -28,6 +28,7 @@ class FriendGetListView(APIView):
                 {
                     'friend_id': friend.id,
                     'last_chat_time': friend.last_chat_time,
+                    'message_count': friend.message_count,
                     'create_time': friend.create_time,
                     'character': friend.character.to_card_dict(),
                 }
