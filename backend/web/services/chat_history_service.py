@@ -76,7 +76,7 @@ class ChatHistoryService:
         Character.objects.filter(id=friend.character_id).update(chat_count=F('chat_count') + 1)
 
         # Update memory every 10 conversations asynchronously after transaction commits
-        if friend.message_count % 10 == 0:
+        if friend.message_count and friend.message_count % 10 == 0:
             transaction.on_commit(
                 lambda: threading.Thread(target=update_memory, args=(friend,), daemon=True).start()
             )
