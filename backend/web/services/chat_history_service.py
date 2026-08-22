@@ -68,15 +68,18 @@ class ChatHistoryService:
             last_chat_time=current_time,
             message_count=F('message_count') + 1,
         )
+        # 同步 Python 内存实例（避免产生额外的 SELECT 查询以保持高性能）
         friend.message_count = (friend.message_count or 0) + 1
         friend.last_chat_time = current_time
 
         # Increment Character chat count atomically
         Character.objects.filter(id=friend.character_id).update(chat_count=F('chat_count') + 1)
 
-        # Update memory every 10 conversations asynchronously
+        # Update memory every 10 conversations asynchronously after transaction commits
         if friend.message_count % 10 == 0:
-            threading.Thread(target=update_memory, args=(friend,), daemon=True).start()
+            transaction.on_commit(
+                lambda: threading.Thread(target=update_memory, args=(friend,), daemon=True).start()
+            )
 
         return new_msg
 
@@ -97,8 +100,5 @@ class ChatHistoryService:
         MessageLlmDetail.objects.create(
             message=img_msg,
             input=dumped_input,
-            input_tokens=0,
-            output_tokens=0,
-            total_tokens=0,
         )
         return img_msg
