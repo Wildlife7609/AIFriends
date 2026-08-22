@@ -1,8 +1,9 @@
 import atexit
 import logging
 from concurrent.futures import ThreadPoolExecutor
+from django.contrib.auth.models import User
 from django.db import transaction
-from django.db.models.signals import post_delete
+from django.db.models.signals import post_save, post_delete
 from django.dispatch import receiver
 from django.conf import settings
 from django.core.files.storage import default_storage
@@ -97,3 +98,11 @@ def cleanup_user_assets(sender, instance, **kwargs):
             _cleanup_executor.submit(_async_remove_user_photo, photo_name, username)
 
     transaction.on_commit(do_cleanup)
+
+
+@receiver(post_save, sender=User)
+def create_user_profile(sender, instance, created, **kwargs):
+    """当创建新 User 时，自动为其创建对应的 UserProfile 记录"""
+    if created:
+        UserProfile.objects.get_or_create(user=instance)
+

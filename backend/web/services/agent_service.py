@@ -11,6 +11,9 @@ from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.db import close_old_connections
 
+from google import genai
+from google.genai import types as google_types
+
 from langchain_core.messages import BaseMessage, HumanMessage, AIMessage, SystemMessage
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langgraph.graph import StateGraph, START
@@ -35,7 +38,6 @@ class AgentService:
         self.friend = friend
         self.character = friend.character
         self.user_message_text = user_message_text
-        self.generated_images = []
         self.generated_images_metadata = []
         self.image_threads: list[threading.Thread] = []  # 后台图片生成线程
 
@@ -85,6 +87,85 @@ class AgentService:
         prompt_text += tool_instructions
         return prompt_text
 
+    def _async_generate_and_save_image(self, scene_desc: str):
+        """后台线程方法：执行实际图片生成，并在主消息保存后存入数据库。"""
+        try:
+            api_key = os.environ.get("GEMINI_API_KEY")
+            if not api_key:
+                logger.warning("[照片生成 ASYNC] 缺少 GEMINI_API_KEY，跳过")
+                return
+
+            client = genai.Client(api_key=api_key)
+            # Load the character's pre-configured stable image prompt
+            character_detail = getattr(self.character, 'detail', None)
+            stable_visual_prompt = character_detail.image_prompt.strip() if character_detail else ""
+
+            if stable_visual_prompt:
+                detailed_prompt = f"{stable_visual_prompt}, {scene_desc}."
+            else:
+                detailed_prompt = f"{scene_desc}, high quality, detailed."
+
+            response = client.models.generate_content(
+                model='gemini-3.1-flash-lite-image',
+                contents=detailed_prompt,
+                config=google_types.GenerateContentConfig(
+                    response_modalities=["IMAGE"],
+                    image_config=google_types.ImageConfig(
+                        aspect_ratio="3:4"
+                    )
+                )
+            )
+
+            image_bytes = None
+            if (response.candidates
+                    and response.candidates[0].content
+                    and response.candidates[0].content.parts):
+                for part in response.candidates[0].content.parts:
+                    if part.inline_data and part.inline_data.data:
+                        image_bytes = part.inline_data.data
+                        break
+
+            if image_bytes:
+                unique_filename = f"{uuid.uuid4().hex}.jpg"
+                storage_name = f"selfies/{unique_filename}"
+                default_storage.save(storage_name, ContentFile(image_bytes))
+                db_image_url = default_storage.url(storage_name)
+                logger.info("✅ [照片生成 ASYNC] 完成: %s", db_image_url)
+
+                # Save to database in the background thread to ensure it's not lost on SSE timeout
+                close_old_connections()
+                try:
+                    # Wait up to 5 seconds for the parent text message to be saved by the main thread
+                    parent_msg = None
+                    for _ in range(50):
+                        parent_msg = getattr(self, 'parent_message', None)
+                        if parent_msg:
+                            break
+                        time.sleep(0.1)
+
+                    img_msg = ChatHistoryService.save_image_message(
+                        friend=self.friend,
+                        # pyrefly: ignore [bad-argument-type]
+                        parent_message=parent_msg,
+                        img_url=db_image_url,
+                        dumped_input=getattr(self, 'dumped_input', '')
+                    )
+                    self.generated_images_metadata.append({
+                        'url': db_image_url,
+                        'img_msg': img_msg
+                    })
+                    # pyrefly: ignore [missing-attribute]
+                    logger.info("✅ [照片生成 ASYNC DB] 已成功保存到数据库, ID: %s, URL: %s", img_msg.id, db_image_url)
+                except Exception as db_ex:
+                    logger.error("❌ [照片生成 ASYNC DB] 保存到数据库失败: %s", db_ex, exc_info=True)
+                finally:
+                    close_old_connections()
+            else:
+                logger.warning("⚠️ [照片生成 ASYNC] API 未返回图片数据")
+
+        except Exception as e:
+            logger.error("❌ [照片生成 ASYNC] 生图失败: %s", e, exc_info=True)
+
     def compile_graph(self):
         # Define tools within the service context to easily access instance arrays
         @tool
@@ -113,91 +194,9 @@ class AgentService:
             """
             logger.info("📸 [照片生成 ASYNC] 角色 '%s' 开始后台生图, 场景: '%s'", self.character.name, scene_description)
 
-            def _generate_in_background(scene_desc):
-                """后台线程：执行实际图片生成，完成后写入 self.generated_images。"""
-                try:
-                    from google import genai
-                    from google.genai import types as google_types
-                    api_key = os.environ.get("GEMINI_API_KEY")
-                    if not api_key:
-                        logger.warning("[照片生成 ASYNC] 缺少 GEMINI_API_KEY，跳过")
-                        return
-
-                    client = genai.Client(api_key=api_key)
-                    # Load the character's pre-configured stable image prompt
-                    character_detail = getattr(self.character, 'detail', None)
-                    stable_visual_prompt = character_detail.image_prompt.strip() if character_detail else ""
-
-                    if stable_visual_prompt:
-                        detailed_prompt = f"{stable_visual_prompt}, {scene_desc}."
-                    else:
-                        detailed_prompt = f"{scene_desc}, high quality, detailed."
-
-                    response = client.models.generate_content(
-                        model='gemini-3.1-flash-lite-image',
-                        contents=detailed_prompt,
-                        config=google_types.GenerateContentConfig(
-                            response_modalities=["IMAGE"],
-                            image_config=google_types.ImageConfig(
-                                aspect_ratio="3:4"
-                            )
-                        )
-                    )
-
-                    image_bytes = None
-                    if (response.candidates
-                            and response.candidates[0].content
-                            and response.candidates[0].content.parts):
-                        for part in response.candidates[0].content.parts:
-                            if part.inline_data and part.inline_data.data:
-                                image_bytes = part.inline_data.data
-                                break
-
-                    if image_bytes:
-                        unique_filename = f"{uuid.uuid4().hex}.jpg"
-                        storage_name = f"selfies/{unique_filename}"
-                        default_storage.save(storage_name, ContentFile(image_bytes))
-                        db_image_url = default_storage.url(storage_name)
-                        self.generated_images.append(db_image_url)  # list.append 是线程安全的
-                        logger.info("✅ [照片生成 ASYNC] 完成: %s", db_image_url)
-
-                        # Save to database in the background thread to ensure it's not lost on SSE timeout
-                        close_old_connections()
-                        try:
-                            # Wait up to 5 seconds for the parent text message to be saved by the main thread
-                            parent_msg = None
-                            for _ in range(50):
-                                parent_msg = getattr(self, 'parent_message', None)
-                                if parent_msg:
-                                    break
-                                time.sleep(0.1)
-
-                            img_msg = ChatHistoryService.save_image_message(
-                                friend=self.friend,
-                                # pyrefly: ignore [bad-argument-type]
-                                parent_message=parent_msg,
-                                img_url=db_image_url,
-                                dumped_input=getattr(self, 'dumped_input', '')
-                            )
-                            self.generated_images_metadata.append({
-                                'url': db_image_url,
-                                'img_msg': img_msg
-                            })
-                            # pyrefly: ignore [missing-attribute]
-                            logger.info("✅ [照片生成 ASYNC DB] 已成功保存到数据库, ID: %s, URL: %s", img_msg.id, db_image_url)
-                        except Exception as db_ex:
-                            logger.error("❌ [照片生成 ASYNC DB] 保存到数据库失败: %s", db_ex, exc_info=True)
-                        finally:
-                            close_old_connections()
-                    else:
-                        logger.warning("⚠️ [照片生成 ASYNC] API 未返回图片数据")
-
-                except Exception as e:
-                    logger.error("❌ [照片生成 ASYNC] 生图失败: %s", e, exc_info=True)
-
             # 启动后台线程，立即返回，不阻塞 LangGraph
             t = threading.Thread(
-                target=_generate_in_background,
+                target=self._async_generate_and_save_image,
                 args=(scene_description,),
                 daemon=True
             )
