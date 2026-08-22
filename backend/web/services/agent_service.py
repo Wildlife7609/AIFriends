@@ -84,17 +84,15 @@ class AgentService:
         self.image_threads: list[threading.Thread] = []  # 后台图片生成线程
         self.parent_msg_ready = threading.Event()
         self.parent_message: Message | None = None
-        self.dumped_input: str = ''
 
     @property
     def has_pending_images(self) -> bool:
         """本次对话是否触发了后台生图任务"""
         return len(self.image_threads) > 0
 
-    def notify_parent_saved(self, parent_message: Message | None, dumped_input: str = ''):
+    def notify_parent_saved(self, parent_message: Message | None):
         """通知后台生图线程：主文本消息已存入数据库"""
         self.parent_message = parent_message
-        self.dumped_input = dumped_input
         self.parent_msg_ready.set()
 
     def get_initial_messages(self, prompt_text: str | None = None) -> list[BaseMessage]:
@@ -202,7 +200,7 @@ class AgentService:
                         # pyrefly: ignore [bad-argument-type]
                         parent_message=self.parent_message,
                         img_url=db_image_url,
-                        dumped_input=self.dumped_input
+                        dumped_input=detailed_prompt
                     )
                     # pyrefly: ignore [missing-attribute]
                     logger.info("✅ [照片生成 ASYNC DB] 已成功保存到数据库, ID: %s, URL: %s", img_msg.id, db_image_url)

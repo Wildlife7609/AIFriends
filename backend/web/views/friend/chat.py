@@ -202,7 +202,7 @@ class FriendChatView(APIView):
 
                     # Save main text message to DB early (so we have its ID for reply_to)
                     new_message = save_to_db()
-                    agent_service.notify_parent_saved(new_message, dumped_input)
+                    agent_service.notify_parent_saved(new_message)
 
                     # If image thread was started, notify the frontend that an image is pending
                     if agent_service.has_pending_images and new_message:
@@ -264,10 +264,10 @@ class FriendChatView(APIView):
                     if not saved:
                         try:
                             fallback_msg = save_to_db()
-                            agent_service.notify_parent_saved(fallback_msg, dumped_input)
+                            agent_service.notify_parent_saved(fallback_msg)
                         except Exception as e:
                             logger.error("Error saving chat history in finally block: %s", e, exc_info=True)
-                            agent_service.notify_parent_saved(None, dumped_input)
+                            agent_service.notify_parent_saved(None)
 
             response = StreamingHttpResponse(event_stream(), content_type="text/event-stream")
             response['Cache-Control'] = 'no-cache'
