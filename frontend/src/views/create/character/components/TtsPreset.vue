@@ -1,15 +1,16 @@
 <script setup>
-const props = defineProps({
-    modelValue: {
-        type: Object,
-        default: () => ({})
-    }
-})
-const emit = defineEmits(['update:modelValue'])
+import { watch } from 'vue'
 
-function update(field, value) {
-    emit('update:modelValue', { ...(props.modelValue || {}), [field]: value })
-}
+const modelValue = defineModel({
+    type: Object,
+    default: () => ({})
+})
+
+watch(() => modelValue.value, (newVal) => {
+    if (!newVal) {
+        modelValue.value = {}
+    }
+}, { immediate: true })
 </script>
 
 <template>
@@ -19,7 +20,7 @@ function update(field, value) {
             <span class="flex items-center gap-2 text-sm font-semibold text-base-content">
                 🎭 TTS Voice Style
                 <span class="badge badge-xs badge-ghost">Optional</span>
-                <span class="text-xs font-normal text-base-content/50">Gemini 语音风格配置</span>
+                <span class="text-xs font-normal text-base-content/50">Gemini Voice Style Settings</span>
             </span>
             <svg class="h-4 w-4 text-base-content/40 transition-transform duration-200 group-open:rotate-180"
                 xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
@@ -32,8 +33,8 @@ function update(field, value) {
         <div class="px-4 pb-4 pt-2 flex flex-col gap-3 border-t border-base-200 bg-base-200/20">
             <!-- Style -->
             <div class="flex flex-col gap-1">
-                <span class="text-xs font-semibold text-base-content/70">Style / 表达风格</span>
-                <input :value="modelValue?.style || ''" @input="update('style', $event.target.value)" type="text"
+                <span class="text-xs font-semibold text-base-content/70">Style</span>
+                <input v-model="modelValue.style" type="text"
                     placeholder="e.g. Natural conversation, warm and expressive"
                     class="input input-bordered input-sm rounded-xl text-xs focus:input-primary transition-all w-full" />
             </div>
@@ -41,14 +42,14 @@ function update(field, value) {
             <!-- Pace / Accent -->
             <div class="grid grid-cols-2 gap-3">
                 <div class="flex flex-col gap-1">
-                    <span class="text-xs font-semibold text-base-content/70">Pace / 语速</span>
-                    <input :value="modelValue?.pace || ''" @input="update('pace', $event.target.value)" type="text"
+                    <span class="text-xs font-semibold text-base-content/70">Pace</span>
+                    <input v-model="modelValue.pace" type="text"
                         placeholder="e.g. very slow, slow, fast, very fast"
                         class="input input-bordered input-sm rounded-xl text-xs focus:input-primary transition-all w-full" />
                 </div>
                 <div class="flex flex-col gap-1">
-                    <span class="text-xs font-semibold text-base-content/70">Accent / 口音</span>
-                    <input :value="modelValue?.accent || ''" @input="update('accent', $event.target.value)" type="text"
+                    <span class="text-xs font-semibold text-base-content/70">Accent</span>
+                    <input v-model="modelValue.accent" type="text"
                         placeholder="e.g. American, British..."
                         class="input input-bordered input-sm rounded-xl text-xs focus:input-primary transition-all w-full" />
                 </div>
