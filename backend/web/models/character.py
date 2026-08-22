@@ -59,14 +59,8 @@ class Character(models.Model):
             'tags': self.tags,
             'chat_count': self.chat_count,
             'is_public': self.is_public,
-            'voice_id': self.voice_id,
-            'gender': self.gender,
             'create_time': self.create_time,
-            'author': {
-                'id': author.user.id,
-                'username': author.user.username,
-                'photo': author.photo_url,
-            } if author else {}
+            'author': author.to_author_dict() if author else {}
         }
 
 
