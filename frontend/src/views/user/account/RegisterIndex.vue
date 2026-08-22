@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
-import api from "@/js/http/api.js"
+import api from '@/js/http/api'
 
 const router = useRouter()
 const user = useUserStore()
@@ -10,39 +10,46 @@ const username = ref('')
 const password = ref('')
 const confirmPassword = ref('')
 const errorMessage = ref('')
+const isLoading = ref(false)
 
 async function handleRegister() {
-    // Clear previous errors
     errorMessage.value = ''
+
+    // 卫语句校验
     if (!username.value.trim()) {
         errorMessage.value = 'Please fill in your username'
+        return
     }
-    else if (!password.value.trim()) {
+    if (!password.value.trim()) {
         errorMessage.value = 'Please fill in your password'
+        return
     }
-    else if (password.value.trim() !== confirmPassword.value.trim()) {
+    if (password.value !== confirmPassword.value) {
         errorMessage.value = 'Passwords do not match'
-    } else {
-        try {
-            const res = await api.post('/api/user/account/register/', {
-                username: username.value,
-                password: password.value
-            })
-            const data = res.data
-            if (data.result === true) {
-                user.setAccessToken(data.data.access_token)
-                user.setUserInfo(data.data)
-                await router.push({ name: 'homepage' })
+        return
+    }
 
-            } else {
-                errorMessage.value = data.msg
-            }
-        } catch (error) {
-            errorMessage.value = error.response?.data?.msg || error.message
+    try {
+        isLoading.value = true
+        const res = await api.post('/api/user/account/register/', {
+            username: username.value.trim(),
+            password: password.value
+        })
+        const data = res.data
+
+        if (data.result) {
+            user.setAccessToken(data.data.access_token)
+            user.setUserInfo(data.data)
+            await router.push({ name: 'homepage' })
+        } else {
+            errorMessage.value = data.msg || 'Registration failed'
         }
+    } catch (error) {
+        errorMessage.value = error.response?.data?.msg || error.message || 'Network error'
+    } finally {
+        isLoading.value = false
     }
 }
-
 </script>
 
 <template>
@@ -61,18 +68,19 @@ async function handleRegister() {
             <form @submit.prevent="handleRegister" class="flex flex-col gap-2">
                 <fieldset class="fieldset p-0">
                     <legend class="fieldset-legend text-base">Username</legend>
-                    <input v-model="username" id="username" name="username" type="text"
+                    <input v-model="username" id="username" name="username" type="text" autocomplete="username"
                         class="input input-bordered input-primary w-full" placeholder="Enter your username" />
                 </fieldset>
                 <fieldset class="fieldset p-0">
                     <legend class="fieldset-legend text-base">Password</legend>
-                    <input v-model="password" id="password" name="password" type="password"
+                    <input v-model="password" id="password" name="password" type="password" autocomplete="new-password"
                         class="input input-bordered input-primary w-full" placeholder="••••••••" />
                 </fieldset>
                 <fieldset class="fieldset p-0">
                     <legend class="fieldset-legend text-base">Confirm Password</legend>
                     <input v-model="confirmPassword" id="confirmPassword" name="confirmPassword" type="password"
-                        class="input input-bordered input-primary w-full" placeholder="••••••••" />
+                        autocomplete="new-password" class="input input-bordered input-primary w-full"
+                        placeholder="••••••••" />
                 </fieldset>
 
                 <!-- Error -->
@@ -80,7 +88,10 @@ async function handleRegister() {
                     <p v-if="errorMessage" class="m-0">{{ errorMessage }}</p>
                 </div>
 
-                <button type="submit" class="btn btn-primary w-full text-base">Register</button>
+                <button type="submit" :disabled="isLoading" class="btn btn-primary w-full text-base">
+                    <span v-if="isLoading" class="loading loading-spinner loading-sm"></span>
+                    Register
+                </button>
             </form>
 
             <!-- Footer -->
