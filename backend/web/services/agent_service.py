@@ -196,7 +196,6 @@ class AgentService:
 
                     img_msg = ChatHistoryService.save_image_message(
                         friend=self.friend,
-                        # pyrefly: ignore [bad-argument-type]
                         parent_message=self.parent_message,
                         img_url=db_image_url,
                         dumped_input=detailed_prompt
@@ -213,45 +212,47 @@ class AgentService:
         except Exception as e:
             logger.error("❌ [照片生成 ASYNC] 生图失败: %s", e, exc_info=True)
 
+    def generate_selfie(self, scene_description: str) -> str:
+        """Generate and send a visual photo, portrait, illustration, or selfie of the character to the user.
+        Call this tool when the user asks to see ANY photo, selfie, image, or picture.
+        
+        Guidelines for the `scene_description` parameter:
+        1. Must be written in detailed English.
+        2. Do NOT describe the character's core facial/hair features or stable art style, as those are already pre-configured by the system.
+        3. Focus entirely on describing the dynamic aspects of the scene: the character's pose, current actions, facial expression/emotion, specific clothing variant for the scene, and detailed background environment.
+        4. Example: 'sitting cross-legged on a sandy beach, holding a seashell, smiling joyfully at the camera, ocean waves in the background, golden hour lighting'.
+        """
+        logger.info("📸 [照片生成 ASYNC] 角色 '%s' 开始后台生图, 场景: '%s'", self.character.name, scene_description)
+
+        # 启动后台线程，立即返回，不阻塞 LangGraph
+        t = threading.Thread(
+            target=self._async_generate_and_save_image,
+            args=(scene_description,),
+            daemon=True
+        )
+        self.image_threads.append(t)
+        t.start()
+
+        # 立即告诉 LLM 图片正在生成，让 LLM 用这个信息继续回复文字
+        return "[PHOTO_PENDING] Photo is being generated in the background and will be sent to the user shortly after your text reply."
+
+    def query_my_lore(self, query: str) -> str:
+        """Query the character's lore/background database for information about past history, childhood, family background, specific settings, or untold stories/secrets. Call this tool when the user asks about these topics."""
+        try:
+            if self.character.lore_status == 'success':
+                lore_chunks = query_character_lore(self.character.id, query, top_k=3)
+                if lore_chunks:
+                    return "\n".join(f"- {chunk}" for chunk in lore_chunks)
+            return "No relevant background settings found. Do NOT call this tool again for the same query."
+        except Exception as e:
+            return "System Notification: Failed to query settings database. Do NOT call this tool again in this turn. Please tell the user you forgot or cannot recall."
+
     def compile_graph(self):
-        @tool
-        def generate_selfie(scene_description: str) -> str:
-            """Generate and send a visual photo, portrait, illustration, or selfie of the character to the user.
-            Call this tool when the user asks to see ANY photo, selfie, image, or picture.
-            
-            Guidelines for the `scene_description` parameter:
-            1. Must be written in detailed English.
-            2. Do NOT describe the character's core facial/hair features or stable art style, as those are already pre-configured by the system.
-            3. Focus entirely on describing the dynamic aspects of the scene: the character's pose, current actions, facial expression/emotion, specific clothing variant for the scene, and detailed background environment.
-            4. Example: 'sitting cross-legged on a sandy beach, holding a seashell, smiling joyfully at the camera, ocean waves in the background, golden hour lighting'.
-            """
-            logger.info("📸 [照片生成 ASYNC] 角色 '%s' 开始后台生图, 场景: '%s'", self.character.name, scene_description)
-
-            # 启动后台线程，立即返回，不阻塞 LangGraph
-            t = threading.Thread(
-                target=self._async_generate_and_save_image,
-                args=(scene_description,),
-                daemon=True
-            )
-            self.image_threads.append(t)
-            t.start()
-
-            # 立即告诉 LLM 图片正在生成，让 LLM 用这个信息继续回复文字
-            return "[PHOTO_PENDING] Photo is being generated in the background and will be sent to the user shortly after your text reply."
-
-        @tool
-        def query_my_lore(query: str) -> str:
-            """Query the character's lore/background database for information about past history, childhood, family background, specific settings, or untold stories/secrets. Call this tool when the user asks about these topics."""
-            try:
-                if self.character.lore_status == 'success':
-                    lore_chunks = query_character_lore(self.character.id, query, top_k=3)
-                    if lore_chunks:
-                        return "\n".join(f"- {chunk}" for chunk in lore_chunks)
-                return "No relevant background settings found. Do NOT call this tool again for the same query."
-            except Exception as e:
-                return "System Notification: Failed to query settings database. Do NOT call this tool again in this turn. Please tell the user you forgot or cannot recall."
-
-        tools = [get_current_time, generate_selfie, query_my_lore]
+        tools = [
+            get_current_time,
+            tool(self.generate_selfie),
+            tool(self.query_my_lore),
+        ]
         tool_node = ToolNode(tools)
 
         # 复用全局 Base LLM 单例，仅针对当前请求工具进行 bind_tools（零重复实例化开销）

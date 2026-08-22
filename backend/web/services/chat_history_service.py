@@ -75,7 +75,7 @@ class ChatHistoryService:
     @staticmethod
     def save_image_message(
         friend: Friend,
-        parent_message: Message,
+        parent_message: Message | None,
         img_url: str,
         dumped_input: str
     ) -> Message:
