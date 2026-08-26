@@ -76,7 +76,7 @@ const isNew = computed(() => {
 
 const goToUserSpace = (event) => {
     event.stopPropagation();
-    emit('author-click', props.character.author?.id);
+    emit('author-click', props.character.author?.user_id);
 };
 
 // Helper to get array of tags (max 3)

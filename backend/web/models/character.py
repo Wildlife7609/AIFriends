@@ -68,7 +68,7 @@ class Character(models.Model):
             'chat_count': self.chat_count,
             'is_public': self.is_public,
             'create_time': self.create_time,
-            'author': author.to_author_dict() if author else {}
+            'author': author.to_dict() if author else {}
         }
 
 

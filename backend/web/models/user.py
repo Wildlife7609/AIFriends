@@ -32,12 +32,5 @@ class UserProfile(models.Model):
             'profile': self.profile,
         }
 
-    def to_author_dict(self):
-        return {
-            'id': self.user_id,
-            'username': self.user.username,
-            'photo': self.photo_url,
-        }
-
     def __str__(self):
         return f'{self.user.username} - {localtime(self.create_time).strftime("%Y-%m-%d %H:%M:%S")}'
