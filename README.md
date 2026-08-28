@@ -5,7 +5,7 @@
 [![Vue 3](https://img.shields.io/badge/Frontend-Vue%203%20%7C%20Vite-42b883?logo=vuedotjs&logoColor=white)](https://vuejs.org/)
 [![Tailwind CSS](https://img.shields.io/badge/Styling-Tailwind%20v4%20%7C%20DaisyUI%205-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 [![Django](https://img.shields.io/badge/Backend-Django%206%20%7C%20DRF-092E20?logo=django&logoColor=white)](https://www.djangoproject.com/)
-[![Supabase](https://img.shields.io/badge/Database-Supabase%20%7C%20PostgreSQL-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com/)
+[![SQLite](https://img.shields.io/badge/Database-SQLite%203%20(WAL)-003B57?logo=sqlite&logoColor=white)](https://www.sqlite.org/)
 [![LangChain](https://img.shields.io/badge/AI-LangChain%20%7C%20LangGraph-1C3C3C?logo=langchain&logoColor=white)](https://www.langchain.com/)
 [![LanceDB](https://img.shields.io/badge/Vector%20DB-LanceDB-blue)](https://lancedb.com/)
 [![Docker](https://img.shields.io/badge/Deploy-Docker%20%7C%20Caddy-2496ED?logo=docker&logoColor=white)](https://www.docker.com/)
@@ -50,7 +50,7 @@
 | :--- | :--- |
 | **Frontend** | Vue 3, Vite 8, Pinia, Vue Router, Tailwind CSS v4, DaisyUI 5, Croppie, Marked |
 | **Backend** | Python 3.14 / Django 6, Django REST Framework, SimpleJWT, Gunicorn, Google Cloud Storage (GCS) |
-| **Database** | **Supabase (PostgreSQL)**, LanceDB (Vector Database) |
+| **Database** | **SQLite 3 (WAL Mode)**, LanceDB (Vector Database) |
 | **AI & RAG** | Google Gemini (`google-genai`, `langchain-google-genai`), LangChain, LangGraph |
 | **DevOps & Infra** | Docker Multi-Stage Build, Docker Compose, Caddy (TLS + Zstandard/Gzip compression), Google Cloud Platform (GCP) |
 
@@ -61,7 +61,7 @@
 ### Prerequisites
 - **Node.js**: `>= 20.19.0`
 - **Python**: `>= 3.12`
-- **Database**: Supabase (PostgreSQL) or local PostgreSQL / SQLite
+- **Database**: SQLite 3 (Built-in, WAL mode), LanceDB
 - **Google Gemini API Key**
 
 ---
@@ -80,7 +80,7 @@ source venv/bin/activate  # On Windows: venv\Scripts\activate
 pip install -r requirements.txt
 
 # Configure environment variables (.env)
-# Required keys: GEMINI_API_KEY, SECRET_KEY, DB_*
+# Required keys: GEMINI_API_KEY, SECRET_KEY
 
 # Run database migrations
 python manage.py migrate

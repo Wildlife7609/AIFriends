@@ -43,7 +43,7 @@ echo "📦 [2/4] 正在同步 Caddyfile、docker-compose.yml 与 .env 到 VM..."
 gcloud compute ssh ${VM_NAME} --zone=${VM_ZONE} --ssh-flag="-p ${SSH_PORT}" --command="true" --quiet
 
 scp ${SCP_OPTS} Caddyfile ${VM_USER}@${VM_IP}:~/Caddyfile
-ssh ${SSH_OPTS} ${VM_USER}@${VM_IP} "mkdir -p ${REMOTE_PATH}"
+ssh ${SSH_OPTS} ${VM_USER}@${VM_IP} "mkdir -p ${REMOTE_PATH}/data"
 scp ${SCP_OPTS} docker-compose.yml backend/.env ${VM_USER}@${VM_IP}:${REMOTE_PATH}/
 
 # 3. 远端执行：更新 Caddy、提取静态资源并平滑重启容器（单次 SSH 会话完成）

@@ -6,6 +6,7 @@ venv/
 # -------------------- 敏感与环境配置 --------------------
 .env*
 *.env*
+!.env.example
 
 # -------------------- 生产构建与静态产物 --------------------
 dist/
@@ -16,11 +17,12 @@ static/
 backend/static/frontend/
 
 # -------------------- 运行时数据 & 数据库 --------------------
-db.sqlite3
+*.sqlite3*
+data/
+backup*.json
+clean_data.json
 media/
-backend/media/
 lancedb/
-backend/lancedb/
 frontend/public/vad/
 
 # -------------------- Python 缓存 --------------------

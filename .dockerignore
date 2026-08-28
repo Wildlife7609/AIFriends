@@ -17,8 +17,12 @@ node_modules/
 .agents/
 
 # 运行时数据与挂载卷
-backend/media/
-backend/lancedb/
+media/
+lancedb/
+data/
+*.sqlite3*
+backup*.json
+clean_data.json
 
 # 编译与静态产物（镜像构建时会重新生成）
 backend/staticfiles/
