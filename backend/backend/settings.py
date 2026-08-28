@@ -10,36 +10,30 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
-from pathlib import Path
 import os
+from datetime import timedelta
+from pathlib import Path
+from django.db.backends.signals import connection_created
+from django.dispatch import receiver
 
-
-# Load environment variables from .env file
+# ── 1. 环境与基础路径配置 ──────────────────────────────────────────────────
 try:
     from dotenv import load_dotenv
     load_dotenv()
 except ImportError:
     pass
 
-# Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
-
-# SECURITY WARNING: keep the secret key used in production secret!
-# 生产环境通过 .env 注入，开发时保留默认值
 SECRET_KEY = os.getenv('SECRET_KEY', '***REMOVED***')
-
-# SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv('DEBUG', 'True') == 'True'
+ALLOWED_HOSTS = os.getenv('ALLOWED_HOSTS', '127.0.0.1,localhost,aifriends.de5.net').split(',')
 
-ALLOWED_HOSTS = os.getenv('ALLOWED_HOSTS', '127.0.0.1,localhost').split(',')
+ROOT_URLCONF = 'backend.urls'
+WSGI_APPLICATION = 'backend.wsgi.application'
+DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-
-# Application definition
-
+# ── 2. 应用与中间件 ────────────────────────────────────────────────────────
 INSTALLED_APPS = [
     'django.contrib.admin',
     'django.contrib.auth',
@@ -54,7 +48,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
-    'corsheaders.middleware.CorsMiddleware',  # 必须尽量靠前
+    'corsheaders.middleware.CorsMiddleware',  # 跨域中间件置顶
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -63,8 +57,6 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
-
-ROOT_URLCONF = 'backend.urls'
 
 TEMPLATES = [
     {
@@ -81,12 +73,7 @@ TEMPLATES = [
     },
 ]
 
-WSGI_APPLICATION = 'backend.wsgi.application'
-
-
-# Database
-# https://docs.djangoproject.com/en/5.2/ref/settings/#databases
-
+# ── 3. 数据库与 SQLite WAL 高并发配置 ──────────────────────────────────────
 DATA_DIR = BASE_DIR / 'data'
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -95,74 +82,53 @@ DATABASES = {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': DATA_DIR / 'db.sqlite3',
         'OPTIONS': {
-            'timeout': 20,  # 提高锁等待超时，防止多线程并发时报错 database is locked
+            'timeout': 20,  # 提高忙碌等待超时，防止并发写入报 database is locked
         },
     }
 }
 
-# ── SQLite 高性能与并发配置 (WAL 模式) ──────────────────────────────────────
-from django.db.backends.signals import connection_created
-from django.dispatch import receiver
-
 @receiver(connection_created)
 def configure_sqlite_wal(sender, connection, **kwargs):
-    """自动为 SQLite 开启 WAL 模式和性能优化参数"""
+    """自动为 SQLite 开启 WAL (Write-Ahead Logging) 模式与高并发性能参数"""
     if connection.vendor == 'sqlite':
         cursor = connection.cursor()
         cursor.execute('PRAGMA journal_mode = WAL;')
         cursor.execute('PRAGMA synchronous = NORMAL;')
         cursor.execute('PRAGMA busy_timeout = 20000;')
 
-
-# Password validation
-# https://docs.djangoproject.com/en/5.2/ref/settings/#auth-password-validators
-
-AUTH_PASSWORD_VALIDATORS = [
-    {
-        'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
-    },
-]
-
-
-# Internationalization
-# https://docs.djangoproject.com/en/5.2/topics/i18n/
-
+# ── 4. 国际化与密码校验 ────────────────────────────────────────────────────
 LANGUAGE_CODE = 'en-us'
-
 TIME_ZONE = 'America/Los_Angeles'
-
 USE_I18N = True
-
 USE_TZ = True
 
-
-# Static files (CSS, JavaScript, Images)
-# https://docs.djangoproject.com/en/5.2/howto/static-files/
-
-STATIC_URL = 'static/'
-
-# ---------- 上传大小限制（提升到 20 MB） ----------
-# Django 默认的 DATA_UPLOAD_MAX_MEMORY_SIZE 为约 2.5 MB，
-# 对于包括图片、背景图以及文本文件在内的角色创建请求会超过此限。
-# 将其以及 FILE_UPLOAD_MAX_MEMORY_SIZE 提升到 20 MB，以容纳更大的文件。
-# 这只影响内存中临时保存的大小，仍然会将大文件写入磁盘临时文件。
-DATA_UPLOAD_MAX_MEMORY_SIZE = 20 * 1024 * 1024  # 20 MB
-FILE_UPLOAD_MAX_MEMORY_SIZE = 20 * 1024 * 1024  # 20 MB
-
-STATICFILES_DIRS = [
-    BASE_DIR / 'static',
+AUTH_PASSWORD_VALIDATORS = [
+    {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
+    {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator'},
+    {'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator'},
+    {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
 ]
 
-# ── Google Cloud Storage (GCS) 配置 ──────────────────────────────────────
+# ── 5. 上传限制与本地内存缓存 (LocMemCache) ─────────────────────────────────
+DATA_UPLOAD_MAX_MEMORY_SIZE = 20 * 1024 * 1024   # 20 MB
+FILE_UPLOAD_MAX_MEMORY_SIZE = 20 * 1024 * 1024   # 20 MB
+
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'aifriends-signed-url-cache',
+        'TIMEOUT': 79200,  # 缓存 22 小时（相比 24h 签名预留 2 小时安全缓冲）
+        'OPTIONS': {
+            'MAX_ENTRIES': 5000,
+        }
+    }
+}
+
+# ── 6. 静态文件与 GCS 媒体存储 (Cached Storage) ────────────────────────────
+STATIC_URL = 'static/'
+STATICFILES_DIRS = [BASE_DIR / 'static']
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+
 USE_GCS = os.getenv('USE_GCS', 'False') == 'True'
 
 if USE_GCS:
@@ -170,13 +136,14 @@ if USE_GCS:
     GS_LOCATION = os.getenv('GS_LOCATION', 'media').strip('/')
     STORAGES = {
         "default": {
-            "BACKEND": "storages.backends.gcloud.GoogleCloudStorage",
+            "BACKEND": "web.utils.storage.CachedGoogleCloudStorage",
             "OPTIONS": {
                 "bucket_name": GS_BUCKET_NAME,
                 "location": GS_LOCATION,
                 "default_acl": None,
                 "file_overwrite": False,
-                "iam_sign_blob": True,          # 👈 开启 IAM SignBlob API 签名
+                "iam_sign_blob": True,
+                "expiration": timedelta(days=1),  # 签名有效寿命 24 小时
             },
         },
         "staticfiles": {
@@ -185,48 +152,34 @@ if USE_GCS:
     }
     MEDIA_URL = f'https://storage.googleapis.com/{GS_BUCKET_NAME}/{GS_LOCATION}/'
 else:
-    MEDIA_URL = '/media/'      # 使用相对路径，避免生产环境出现 http:// 混合内容错误
+    MEDIA_URL = '/media/'
     MEDIA_ROOT = BASE_DIR / 'media'
 
-STATIC_ROOT = BASE_DIR / 'staticfiles'  # collectstatic 输出目录，供 Caddy 直接伺服
-
-# Default primary key field type
-# https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
-
-DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
-
-
-# 使用JWT认证
-from datetime import timedelta
-
-# ── 速率限制配置（与前端一致）────────────────────────────────────────
+# ── 7. REST Framework & SimpleJWT 认证配置 ──────────────────────────────────
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'rest_framework_simplejwt.authentication.JWTAuthentication',
     ),
     'DEFAULT_THROTTLE_CLASSES': [
-        'rest_framework.throttling.AnonRateThrottle',  # 未登录用户
-        'rest_framework.throttling.UserRateThrottle'   # 已登录用户
+        'rest_framework.throttling.AnonRateThrottle',
+        'rest_framework.throttling.UserRateThrottle'
     ],
     'DEFAULT_THROTTLE_RATES': {
-        'anon': '20/minute',    # 未登录：每分钟 20 次
-        'user': '60/minute',   # 已登录：每分钟 60 次
-        'login': '5/minute',   # 登录：每分钟 5 次
+        'anon': '20/minute',
+        'user': '60/minute',
+        'login': '5/minute',
     }
 }
 
-# SimpleJWT配置
 SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(hours=2),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
-
     'ROTATE_REFRESH_TOKENS': True,
     'BLACKLIST_AFTER_ROTATION': True,
-
     'AUTH_HEADER_TYPES': ('Bearer',),
 }
 
-# 配置跨域
+# ── 8. 跨域 (CORS) 与安全代理 (Reverse Proxy) ──────────────────────────────
 CORS_ALLOW_CREDENTIALS = True
 
 _cors_env = os.getenv('CORS_ALLOWED_ORIGINS')
@@ -239,20 +192,24 @@ else:
         "https://aifriends.de5.net",
     ]
 
-# 自动支持所有子域名跨域（如 www.aifriends.de5.net）
 CORS_ALLOWED_ORIGIN_REGEXES = [
     r"^https://.*\.aifriends\.de5\.net$",
 ]
 
-# ── 反向代理 HTTPS 配置（Caddy TLS 终止后转 HTTP 给 Gunicorn）──────────────
-# 让 Django 信任 Caddy 注入的 X-Forwarded-Proto 头，正确识别 HTTPS 请求
+# 信任 Caddy 反向代理注入的 HTTPS 请求头
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
-# Django 4.0+ CSRF 校验需要明确列出可信来源（admin 后台登录必须）
-# 生产时替换为你的实际域名
-CSRF_TRUSTED_ORIGINS = os.getenv('CSRF_TRUSTED_ORIGINS', '').split(',') if os.getenv('CSRF_TRUSTED_ORIGINS') else []
+_csrf_env = os.getenv('CSRF_TRUSTED_ORIGINS')
+if _csrf_env:
+    CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in _csrf_env.split(',') if origin.strip()]
+else:
+    CSRF_TRUSTED_ORIGINS = [
+        "https://aifriends.de5.net",
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ]
 
-# ── Chat Pipeline Logging ──────────────────────────────────────────────────
+# ── 9. 日志系统 (Chat Pipeline Logging) ────────────────────────────────────
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
