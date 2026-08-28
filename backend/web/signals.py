@@ -8,7 +8,7 @@ from django.dispatch import receiver
 from django.conf import settings
 from django.core.files.storage import default_storage
 from web.models.friend import Message
-from web.models.character import Character
+from web.models.character import Character, CharacterDetail
 from web.models.user import UserProfile
 from web.utils.vector_db import delete_character_lore_index
 
@@ -85,6 +85,16 @@ def cleanup_character_assets(sender, instance, **kwargs):
         _cleanup_executor.submit(delete_lore, char_id)
 
     transaction.on_commit(do_cleanup)
+
+
+@receiver(post_delete, sender=CharacterDetail)
+def cleanup_character_detail_assets(sender, instance, **kwargs):
+    """当 CharacterDetail 记录被删除时，在事务提交后自动异步清理其生成的 preview_image"""
+    preview_name = instance.preview_image.name if instance.preview_image else None
+    if preview_name:
+        transaction.on_commit(
+            lambda: _cleanup_executor.submit(_async_remove_storage_file, preview_name, "character preview image")
+        )
 
 
 @receiver(post_delete, sender=UserProfile)

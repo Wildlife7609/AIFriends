@@ -69,11 +69,19 @@ class CharacterUpdateView(APIView):
                 if field in request.data:
                     character.tts_preset[field] = request.data.get(field, '').strip()
 
+            old_photo = None
+            old_background = None
+            old_preview = None
+
             # Update File Fields (only if new files are uploaded)
             if 'photo' in request.FILES:
+                if character.photo:
+                    old_photo = character.photo.name
                 character.photo = request.FILES.get('photo')
 
             if 'background_image' in request.FILES:
+                if character.background_image:
+                    old_background = character.background_image.name
                 character.background_image = request.FILES.get('background_image')
 
             # 5. Update CharacterDetail fields (batched into a single save)
@@ -88,6 +96,8 @@ class CharacterUpdateView(APIView):
                 detail_fields_to_update.append('image_prompt')
 
             if 'preview_image' in request.FILES:
+                if detail.preview_image:
+                    old_preview = detail.preview_image.name
                 detail.preview_image = request.FILES.get('preview_image')
                 detail_fields_to_update.append('preview_image')
 
@@ -106,7 +116,20 @@ class CharacterUpdateView(APIView):
             # 6. Save Character (auto_now=True automatically updates update_time)
             character.save()
 
-            # 7. Trigger vector indexing asynchronously if lore changed
+            # 7. Asynchronously delete old replaced asset files in background thread pool (zero HTTP response latency)
+            from web.signals import _cleanup_executor, _async_remove_storage_file
+
+            def _cleanup_old_files():
+                if old_photo:
+                    _cleanup_executor.submit(_async_remove_storage_file, old_photo, "old character photo")
+                if old_background:
+                    _cleanup_executor.submit(_async_remove_storage_file, old_background, "old character background")
+                if old_preview:
+                    _cleanup_executor.submit(_async_remove_storage_file, old_preview, "old character preview image")
+
+            transaction.on_commit(_cleanup_old_files)
+
+            # 8. Trigger vector indexing asynchronously if lore changed
             if lore_changed:
                 index_character_lore(character.id, detail.lore_text)
 

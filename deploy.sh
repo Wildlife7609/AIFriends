@@ -46,6 +46,11 @@ scp ${SCP_OPTS} Caddyfile ${VM_USER}@${VM_IP}:~/Caddyfile
 ssh ${SSH_OPTS} ${VM_USER}@${VM_IP} "mkdir -p ${REMOTE_PATH}/data"
 scp ${SCP_OPTS} docker-compose.yml backend/.env ${VM_USER}@${VM_IP}:${REMOTE_PATH}/
 
+# 若远端不存在数据库文件，安全同步本地初始数据（防止覆盖线上已有业务数据）
+if [ -f backend/data/db.sqlite3 ]; then
+    ssh ${SSH_OPTS} ${VM_USER}@${VM_IP} "[ -f ${REMOTE_PATH}/data/db.sqlite3 ]" || scp ${SCP_OPTS} backend/data/db.sqlite3 ${VM_USER}@${VM_IP}:${REMOTE_PATH}/data/db.sqlite3
+fi
+
 # 3. 远端执行：更新 Caddy、提取静态资源并平滑重启容器（单次 SSH 会话完成）
 echo "🔄 [3/4] 在 VM 上拉取最新镜像、更新静态资源并重启服务..."
 ssh ${SSH_OPTS} ${VM_USER}@${VM_IP} bash << EOF
