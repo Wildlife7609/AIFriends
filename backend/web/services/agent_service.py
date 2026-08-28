@@ -51,7 +51,7 @@ def _get_base_llm() -> ChatGoogleGenerativeAI:
         _base_llm = ChatGoogleGenerativeAI(
             model="gemini-3.6-flash",
             google_api_key=api_key,
-            thinking_budget = 0  # 关闭思考
+            thinking_level="minimal"
         )
     return _base_llm
 
