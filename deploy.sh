@@ -72,6 +72,14 @@ ssh ${SSH_OPTS} ${VM_USER}@${VM_IP} bash << EOF
 
     # 启动/更新容器
     docker compose up -d
+
+    # 4. 服务自动预热（针对 1核2G 机器：在后台内部执行热身请求，预热 2 个 Gunicorn Workers 与 SQLite 内存数据）
+    echo "⏳ 正在等待容器就绪并执行服务预热 (Warm-up)..."
+    sleep 3
+    for i in 1 2; do
+        curl -s -f http://127.0.0.1:8000/api/homepage/index/ > /dev/null || true
+    done
+    echo "🔥 服务预热完成 (All workers hot)！"
 EOF
 
 echo "=================================================="

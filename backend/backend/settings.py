@@ -95,6 +95,7 @@ def configure_sqlite_wal(sender, connection, **kwargs):
         cursor.execute('PRAGMA journal_mode = WAL;')
         cursor.execute('PRAGMA synchronous = NORMAL;')
         cursor.execute('PRAGMA busy_timeout = 20000;')
+        cursor.execute('PRAGMA cache_size = -8000;')  # 针对 1核2G 内存分配 8MB 内存缓存，保障索引与热点数据常驻 RAM
 
 # ── 4. 国际化与密码校验 ────────────────────────────────────────────────────
 LANGUAGE_CODE = 'en-us'
