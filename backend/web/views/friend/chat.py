@@ -11,7 +11,7 @@ from rest_framework.renderers import BaseRenderer
 from django.http import StreamingHttpResponse
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
-from langchain_core.messages import BaseMessageChunk
+from langchain_core.messages import BaseMessageChunk, ToolMessage
 from langgraph.errors import GraphRecursionError
 
 from web.models.friend import Friend
@@ -129,7 +129,14 @@ class FriendChatView(APIView):
                             ai_response_text = fallback_reply
                             break
 
+                        if isinstance(msg, ToolMessage):
+                            logger.info("\n📥 [TOOL RESULT] 工具 '%s' 返回结果 (len=%d)", getattr(msg, 'name', 'tool'), len(str(msg.content)))
+
                         if isinstance(msg, BaseMessageChunk):
+                            if hasattr(msg, 'tool_calls') and msg.tool_calls:
+                                for tc in msg.tool_calls:
+                                    logger.info("\n🔧 [TOOL CALL 触发] 模型决定调用工具: %s | 参数: %s", tc.get('name'), tc.get('args'))
+
                             if msg.content:
                                 if isinstance(msg.content, list):
                                     content_str = ""
@@ -166,13 +173,13 @@ class FriendChatView(APIView):
 
                             if hasattr(msg, 'usage_metadata') and msg.usage_metadata:
                                 new_usage = msg.usage_metadata
-                                model_name = 'unknown'
+                                model_name = 'gemini-3.6-flash'
                                 if hasattr(msg, 'response_metadata') and isinstance(msg.response_metadata, dict):
                                     model_name = (
                                         msg.response_metadata.get('model')
                                         or msg.response_metadata.get('model_name')
                                         or msg.response_metadata.get('model_version')
-                                        or 'unknown'
+                                        or 'gemini-3.6-flash'
                                     )
                                 logger.info("\n📊 [USAGE RAW] model=%s  type=%s  repr=%s", model_name, type(new_usage).__name__, repr(new_usage))
                                 new_in  = new_usage.get('input_tokens', 0)  if isinstance(new_usage, dict) else getattr(new_usage, 'input_tokens', 0)

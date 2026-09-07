@@ -46,12 +46,14 @@ def cleanup_message_files(sender, instance, **kwargs):
 
     image_name = None
     if instance.message_type == 'image' and instance.output:
-        media_url = settings.MEDIA_URL
-        if instance.output.startswith(media_url):
-            # 去掉 MEDIA_URL 前缀和可能的签名参数，得到 storage name
-            # 本地: /media/selfies/xxx.jpg  → selfies/xxx.jpg
-            # GCS:  https://.../media/selfies/xxx.jpg → selfies/xxx.jpg
-            image_name = instance.output[len(media_url):].split('?')[0]
+        if 'selfies/' in instance.output:
+            image_name = 'selfies/' + instance.output.split('selfies/', 1)[1].split('?')[0].split('#')[0]
+        else:
+            media_url = settings.MEDIA_URL
+            if instance.output.startswith(media_url):
+                image_name = instance.output[len(media_url):].split('?')[0]
+            else:
+                image_name = instance.output
         logger.debug("Message post_delete: instance.output=%r → image_name=%r", instance.output, image_name)
 
     def do_cleanup():

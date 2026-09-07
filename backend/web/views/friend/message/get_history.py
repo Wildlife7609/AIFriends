@@ -4,6 +4,7 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from django.core.files.storage import default_storage
 from web.models.friend import Friend, Message
+from web.utils.storage import resolve_image_url
 
 logger = logging.getLogger('chat')
 
@@ -43,14 +44,14 @@ class GetHistoryView(APIView):
                 {
                     'id': m.id,
                     'user_message': m.user_message,
-                    'output': m.output,
+                    'output': resolve_image_url(m.output) if m.message_type == 'image' else m.output,
                     'message_type': m.message_type,
                     'audio_url': default_storage.url(m.audio_file) if m.audio_file else '',
                     'create_time': m.create_time.isoformat(),
                     'replies': [
                         {
                             'id': r.id,
-                            'output': r.output,
+                            'output': resolve_image_url(r.output) if r.message_type == 'image' else r.output,
                             'message_type': r.message_type,
                             'create_time': r.create_time.isoformat(),
                         }

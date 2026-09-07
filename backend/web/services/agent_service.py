@@ -2,7 +2,7 @@ import os
 import uuid
 import threading
 import logging
-from typing import Annotated, Sequence
+from typing import Annotated, Sequence, Any
 from dataclasses import dataclass, field
 
 from django.utils.timezone import localtime, now
@@ -70,6 +70,47 @@ def get_current_time() -> str:
         return "System Notification: Failed to get current time. Do NOT call this tool again. Please tell the user you cannot check the time right now."
 
 
+# ── 1. 生图意图触发规则常量 ──────────────────────────────────────────────
+SELFIE_NEGATIVE_PATTERNS = frozenset([
+    "怎么老", "为什么老", "别发", "不要发", "别再发", "不要再发",
+    "又发", "还发", "老发", "总是发", "为什么发", "干嘛老发",
+    "stop sending", "don't send", "why do you keep sending", "why are you sending"
+])
+
+SELFIE_STRONG_REQUESTS = frozenset([
+    "自拍", "发照片", "发张照片", "发个照片", "来张照片", "发一张照片",
+    "看照片", "看看照片", "看看你", "看你长", "你长什么样", "你的长相",
+    "发个照", "来张照", "爆照", "发张图", "来张图", "发个图",
+    "send me a photo", "send a photo", "send a selfie", "take a selfie",
+    "show me a photo", "show me a picture", "your picture", "your photo",
+    "picture of you", "photo of you"
+])
+
+SELFIE_PHOTO_WORDS = frozenset(["照", "自拍", "相片", "photo", "selfie", "picture", "portrait"])
+SELFIE_ACTION_WORDS = frozenset(["发", "看", "给", "来张", "拍", "想看", "要", "send", "show", "give", "share", "see", "want"])
+
+# ── 2. 联网搜索意图触发规则常量 ──────────────────────────────────────────
+SEARCH_PERSONAL_NEGATIVES = frozenset([
+    "你知道我", "你知道你", "你知道自己的", "你觉得我", "我今天", "我昨天",
+    "do you know me", "what do you think of me"
+])
+
+SEARCH_DOMAIN_KEYWORDS = frozenset([
+    # 体育与赛事
+    "世界杯", "欧冠", "奥运", "nba", "英超", "西甲", "欧锦赛", "亚运", "比分", "谁赢了", "夺冠", "决赛", "半决赛",
+    # 科技、财经与重大事件
+    "发布会", "股价", "大盘", "汇率", "天气", "台风", "地震", "大选",
+    # 娱乐与文化热点
+    "热搜", "票房", "奥斯卡", "金球奖", "格莱美", "新番", "新电影", "新专辑", "演唱会",
+    # 旅游与生活实用查询
+    "怎么去", "门票", "附近美食", "好吃的", "营业时间", "攻略", "路线"
+])
+
+SEARCH_TIME_WORDS = frozenset(["最近", "今天", "昨天", "前天", "今年", "最新", "这几天", "刚刚", "recently", "today", "yesterday", "latest"])
+SEARCH_EVENT_WORDS = frozenset(["你知道", "听说", "看了", "发生", "出事", "新闻", "大瓜", "八卦", "比赛", "消息", "did you hear", "do you know about"])
+SEARCH_EXPLICIT_COMMANDS = frozenset(["查一下", "搜一下", "查查", "搜搜", "搜索", "search", "lookup"])
+
+
 @dataclass
 class AgentState:
     messages: Annotated[Sequence[BaseMessage], add_messages] = field(default_factory=list)
@@ -116,7 +157,7 @@ class AgentService:
             # pyrefly: ignore [missing-attribute]
             has_image_reply = any(r.message_type == 'image' for r in msg.replies.all())
             if has_image_reply:
-                ai_content += "\n[Sent a photo]"
+                ai_content += "\n[System Context: You shared a photo in this turn]"
             initial_messages.append(AIMessage(content=ai_content))
 
         # Add the new user message
@@ -145,6 +186,13 @@ class AgentService:
         # 3. 长期记忆（仅在有记忆内容时拼接）
         if self.friend.memory and self.friend.memory.strip():
             parts.append(f"[Long-term Memory]\n{self.friend.memory.strip()}")
+
+        # 4. 图像生成与历史规则
+        parts.append(
+            "[Photo Sharing Rules]\n"
+            "- '[System Context: You shared a photo in this turn]' in chat history is only an objective record of past events. NEVER mimic or repeat this text.\n"
+            "- NEVER send a photo or call the selfie tool unprompted. Only send a photo when the user explicitly requests one in the current turn."
+        )
 
         return "\n\n".join(parts)
 
@@ -184,24 +232,23 @@ class AgentService:
                 unique_filename = f"{uuid.uuid4().hex}.jpg"
                 storage_name = f"selfies/{unique_filename}"
                 default_storage.save(storage_name, ContentFile(image_bytes))
-                db_image_url = default_storage.url(storage_name)
-                logger.info("✅ [照片生成 ASYNC] 完成: %s", db_image_url)
+                logger.info("✅ [照片生成 ASYNC] 完成并保存至存储: %s", storage_name)
 
                 # Save to database in the background thread to ensure it's not lost on SSE timeout
                 close_old_connections()
                 try:
-                    # 使用 threading.Event 同步等待主消息保存，超时 5 秒（0ms 唤醒延迟）
-                    if not self.parent_msg_ready.wait(timeout=5.0):
-                        logger.warning("⚠️ [照片生成 ASYNC DB] 等待主消息保存超时")
+                    # 使用 threading.Event 同步等待主消息保存，超时放宽至 30 秒（彻底避免流式输出耗时超过 5 秒导致关联丢失）
+                    if not self.parent_msg_ready.wait(timeout=30.0):
+                        logger.warning("⚠️ [照片生成 ASYNC DB] 等待主消息保存超时 (30s)")
 
                     img_msg = ChatHistoryService.save_image_message(
                         friend=self.friend,
                         parent_message=self.parent_message,
-                        img_url=db_image_url,
+                        img_url=storage_name,
                         dumped_input=detailed_prompt
                     )
                     # pyrefly: ignore [missing-attribute]
-                    logger.info("✅ [照片生成 ASYNC DB] 已成功保存到数据库, ID: %s, URL: %s", img_msg.id, db_image_url)
+                    logger.info("✅ [照片生成 ASYNC DB] 已成功保存到数据库, ID: %s, Storage: %s", img_msg.id, storage_name)
                 except Exception as db_ex:
                     logger.error("❌ [照片生成 ASYNC DB] 保存到数据库失败: %s", db_ex, exc_info=True)
                 finally:
@@ -212,9 +259,35 @@ class AgentService:
         except Exception as e:
             logger.error("❌ [照片生成 ASYNC] 生图失败: %s", e, exc_info=True)
 
+    def _should_enable_selfie_tool(self) -> bool:
+        """仅在用户本轮消息明确索要照片/自拍时，才给 LLM 挂载发图工具"""
+        text = self.user_message_text.lower().strip()
+        if any(p in text for p in SELFIE_NEGATIVE_PATTERNS):
+            return False
+        if any(r in text for r in SELFIE_STRONG_REQUESTS):
+            return True
+        return any(w in text for w in SELFIE_PHOTO_WORDS) and any(w in text for w in SELFIE_ACTION_WORDS)
+
+    def _should_enable_search_tool(self) -> bool:
+        """智能识别用户是否在询问/分享现实世界事件、时事新闻、比赛或查询类信息"""
+        text = self.user_message_text.lower().strip()
+        if any(p in text for p in SEARCH_PERSONAL_NEGATIVES):
+            return False
+        if any(k in text for k in SEARCH_DOMAIN_KEYWORDS):
+            return True
+        if any(t in text for t in SEARCH_TIME_WORDS) and any(e in text for e in SEARCH_EVENT_WORDS):
+            return True
+        return any(c in text for c in SEARCH_EXPLICIT_COMMANDS)
+
     def generate_selfie(self, scene_description: str) -> str:
         """Generate and send a visual photo, portrait, illustration, or selfie of the character to the user.
-        Call this tool when the user asks to see ANY photo, selfie, image, or picture.
+        
+        CRITICAL CALLING RULES:
+        1. ONLY call this tool if the user's CURRENT message EXPLICITLY and CLEARLY asks to see a photo, picture, or selfie (e.g., '给我发张照片', '发自拍', '看看你', 'show me a photo').
+        2. NEVER call this tool spontaneously when the user did NOT ask for a photo (e.g. answering '你在干嘛', '你好', or general chatting).
+        3. NEVER call this tool when the user is questioning, complaining, or asking WHY you sent photos (e.g., '怎么老发图片', '为什么发照片').
+        4. NEVER call this tool repeatedly just because past messages had photos.
+        5. When in doubt, DO NOT call this tool. Reply with text only.
         
         Guidelines for the `scene_description` parameter:
         1. Must be written in detailed English.
@@ -248,17 +321,36 @@ class AgentService:
             return "System Notification: Failed to query settings database. Do NOT call this tool again in this turn. Please tell the user you forgot or cannot recall."
 
     def compile_graph(self):
-        tools = [
-            get_current_time,
-            tool(self.generate_selfie),
-            tool(self.query_my_lore),
-        ]
+        tools = [get_current_time]
+
+        # 仅当角色真正配置了背景设定库且索引成功时，才挂载设定库检索工具
+        if getattr(self.character, 'lore_status', None) == 'success':
+            tools.append(tool(self.query_my_lore))
+            logger.info("📚 [工具按需挂载] 角色 '%s' 已配置专属设定库，挂载 query_my_lore 工具", self.character.name)
+        else:
+            logger.debug("🚫 [工具按需过滤] 角色 '%s' 未配置设定库，不暴露 query_my_lore 工具", self.character.name)
+
+        # 仅在用户本轮明确表达看照片意图时，才挂载发图工具
+        if self._should_enable_selfie_tool():
+            tools.append(tool(self.generate_selfie))
+            logger.info("📸 [工具按需挂载] 用户本轮索要照片，已挂载 generate_selfie 工具")
+        else:
+            logger.info("🚫 [工具按需过滤] 本轮对话未检测到索要照片意图，不暴露 generate_selfie 工具")
+
         tool_node = ToolNode(tools)
+
+        # 仅在检测到查询或实时事件意图时，才挂载 google_search
+        bound_tools: list[Any] = list(tools)
+        if self._should_enable_search_tool():
+            bound_tools.append({"google_search": {}})
+            logger.info("🌐 [工具按需挂载] 用户本轮涉及实时话题/查询，已挂载 google_search")
+        else:
+            logger.info("🚫 [工具按需过滤] 本轮对话无需联网，不挂载 google_search")
 
         # 复用全局 Base LLM 单例，仅针对当前请求工具进行 bind_tools（零重复实例化开销）
         base_llm = _get_base_llm()
         llm_with_tools = base_llm.bind_tools(
-            tools + [{"google_search": {}}],
+            bound_tools,
             tool_config={"include_server_side_tool_invocations": True}
         )
 

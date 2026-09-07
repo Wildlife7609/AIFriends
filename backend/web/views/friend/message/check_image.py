@@ -3,6 +3,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from web.models.friend import Message
+from web.utils.storage import resolve_image_url
 
 logger = logging.getLogger('chat')
 
@@ -34,7 +35,7 @@ class CheckImageView(APIView):
                 'message': {
                     'id': image_msg.id,
                     'user_message': image_msg.user_message,
-                    'output': image_msg.output,
+                    'output': resolve_image_url(image_msg.output),
                     'message_type': image_msg.message_type,
                     'create_time': image_msg.create_time.isoformat()
                 }

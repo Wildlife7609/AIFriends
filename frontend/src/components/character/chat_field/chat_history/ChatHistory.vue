@@ -44,28 +44,6 @@ watch(activeZoomUrl, (newVal) => {
     }
 })
 
-function triggerDownload(url, filename) {
-    const link = document.createElement('a')
-    link.href = url
-    link.download = filename
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
-}
-
-const downloadChatImage = async () => {
-    if (!activeZoomUrl.value) return
-    const filename = `chat_image_${Date.now()}.png`
-    try {
-        const response = await fetch(activeZoomUrl.value)
-        const blob = await response.blob()
-        const blobUrl = window.URL.createObjectURL(blob)
-        triggerDownload(blobUrl, filename)
-        window.URL.revokeObjectURL(blobUrl)
-    } catch {
-        triggerDownload(activeZoomUrl.value, filename)
-    }
-}
 
 
 let isLoading = false
@@ -334,17 +312,8 @@ defineExpose({ scrollToBottom })
                 <button @click="activeZoomUrl = null"
                     class="btn btn-sm btn-circle absolute right-4 top-4 text-white bg-black/40 border-none hover:bg-black/60 hover:scale-105 active:scale-95 z-20">✕</button>
                 <img v-if="renderedZoomUrl" :src="renderedZoomUrl"
-                    class="max-w-full max-h-[75vh] object-contain"
+                    class="max-w-full max-h-[85vh] object-contain rounded-3xl"
                     alt="Enlarged Chat Image" />
-                
-                <div class="w-full p-4 bg-base-100 border-t border-base-200/30 flex justify-center items-center">
-                    <button type="button" @click="downloadChatImage" class="btn btn-primary btn-sm rounded-xl px-5 gap-1.5 shadow-md shadow-primary/20 hover:scale-[1.02] active:scale-95 transition-transform duration-200">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4.5 w-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                        </svg>
-                        下载图片 (Download)
-                    </button>
-                </div>
             </div>
             <form method="dialog" class="modal-backdrop bg-black/75 backdrop-blur-xs">
                 <button @click="activeZoomUrl = null">close</button>
