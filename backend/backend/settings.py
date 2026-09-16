@@ -143,7 +143,7 @@ if USE_GCS:
                 "location": GS_LOCATION,
                 "default_acl": None,
                 "file_overwrite": False,
-                "iam_sign_blob": True,
+                "iam_sign_blob": False,
                 "expiration": timedelta(days=1),  # 签名有效寿命 24 小时
             },
         },
