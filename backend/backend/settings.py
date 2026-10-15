@@ -204,8 +204,8 @@ SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
 
-# HTTP→HTTPS 跳转与 HSTS 由 Cloudflare 负责（80 端口请求不会到达 Django），
-# 在此忽略对应的 check --deploy 警告
+# W008：HTTP→HTTPS 跳转由 Cloudflare 的 Always Use HTTPS 负责（80 端口请求不会到达 Django）
+# W004：暂不开启 HSTS（浏览器会在 max-age 期内强制 HTTPS，开启后难以撤回），以后需要时在 Cloudflare 开启
 SILENCED_SYSTEM_CHECKS = ['security.W004', 'security.W008']
 
 _csrf_env = os.getenv('CSRF_TRUSTED_ORIGINS')
