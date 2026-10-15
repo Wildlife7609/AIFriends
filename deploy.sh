@@ -7,17 +7,17 @@ set -e
 # 前提: 已通过 `gcloud auth login` 完成授权
 # ==============================================================================
 
-VM_NAME="your-vm-name"
-VM_ZONE="us-west1-a"
-VM_USER="your-vm-user"
-REMOTE_PATH="/home/${VM_USER}/aifriends"
-IMAGE_TAG="us-west1-docker.pkg.dev/your-gcp-project-id/aifriends-repo/aifriends:latest"
-
-# 从 .env 加载敏感配置（SSH_PORT 等）
+# 从 .env 加载敏感配置（VM_*、GCP_PROJECT、SSH_PORT 等）
 if [ -f backend/.env ]; then
-    export $(grep -E '^SSH_PORT=' backend/.env | xargs)
+    export $(grep -E '^(VM_NAME|VM_ZONE|VM_USER|GCP_PROJECT|SSH_PORT)=' backend/.env | xargs)
 fi
+: "${VM_NAME:?请在 backend/.env 中设置 VM_NAME}"
+: "${VM_USER:?请在 backend/.env 中设置 VM_USER}"
+: "${GCP_PROJECT:?请在 backend/.env 中设置 GCP_PROJECT}"
+VM_ZONE=${VM_ZONE:-us-west1-a}
 SSH_PORT=${SSH_PORT:-22}   # 若未设置则默认 22
+REMOTE_PATH="/home/${VM_USER}/aifriends"
+IMAGE_TAG="us-west1-docker.pkg.dev/${GCP_PROJECT}/aifriends-repo/aifriends:latest"
 
 # 动态获取 VM 公网 IP（无需硬编码）
 VM_IP=$(gcloud compute instances describe ${VM_NAME} --zone=${VM_ZONE} --format='get(networkInterfaces[0].accessConfigs[0].natIP)')

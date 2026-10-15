@@ -1,6 +1,6 @@
 services:
   web:
-    image: us-west1-docker.pkg.dev/your-gcp-project-id/aifriends-repo/aifriends:latest
+    image: us-west1-docker.pkg.dev/${GCP_PROJECT}/aifriends-repo/aifriends:latest
     restart: unless-stopped
     logging:
       driver: "json-file"
@@ -16,5 +16,5 @@ services:
     volumes:
       # 静态文件：宿主机目录名必须是 "static"，与 Caddyfile 的 /static/* 前缀一致
       - /var/www/aifriends/static:/app/staticfiles
-      - /home/your-vm-user/aifriends/data:/app/data
-      - /home/your-vm-user/aifriends/gcp-credentials.json:/app/gcp-credentials.json:ro
+      - ./data:/app/data
+      - ./gcp-credentials.json:/app/gcp-credentials.json:ro
