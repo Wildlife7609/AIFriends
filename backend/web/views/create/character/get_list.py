@@ -28,15 +28,19 @@ class CharacterGetListView(APIView):
             except (ValueError, TypeError):
                 items_count = 0
 
-            # 4. Fetch characters with limit and offset (10 items per page)
+            # 4. Only the author can see their private characters; everyone else sees public ones
+            characters = Character.objects.filter(author=user_profile)
+            if request.user.id != user_profile.user_id:
+                characters = characters.filter(is_public=True)
+
+            # 5. Fetch characters with limit and offset (10 items per page)
             character_raw = (
-                Character.objects
-                .filter(author=user_profile)
+                characters
                 .select_related('author__user')
                 .order_by('-id')[items_count : items_count + PAGE_SIZE]
             )
 
-            # 5. Serialize data
+            # 6. Serialize data
             data = [character.to_card_dict() for character in character_raw]
 
             return Response({
