@@ -26,7 +26,7 @@ except ImportError:
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-dev-only-change-me')
-DEBUG = os.getenv('DEBUG', 'True') == 'True'
+DEBUG = os.getenv('DEBUG', 'False') == 'True'
 ALLOWED_HOSTS = os.getenv('ALLOWED_HOSTS', '127.0.0.1,localhost,aifriends.de5.net').split(',')
 
 ROOT_URLCONF = 'backend.urls'
@@ -199,6 +199,14 @@ CORS_ALLOWED_ORIGIN_REGEXES = [
 
 # 信任 Caddy 反向代理注入的 HTTPS 请求头
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+# 生产环境 Cookie 仅通过 HTTPS 发送（本地 DEBUG=True 走 http 时不启用）
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+
+# HTTP→HTTPS 跳转与 HSTS 由 Cloudflare 负责（80 端口请求不会到达 Django），
+# 在此忽略对应的 check --deploy 警告
+SILENCED_SYSTEM_CHECKS = ['security.W004', 'security.W008']
 
 _csrf_env = os.getenv('CSRF_TRUSTED_ORIGINS')
 if _csrf_env:

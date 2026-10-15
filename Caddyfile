@@ -14,6 +14,11 @@
         file_server
     }
 
+    # 媒体文件由 GCS 提供，禁止经 Django 访问 /media/
+    handle /media/* {
+        respond 404
+    }
+
     # 其余所有请求（API、SSE 流式对话、SPA 页面）代理到 Gunicorn
     handle {
         reverse_proxy localhost:8000

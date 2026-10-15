@@ -14,6 +14,10 @@ fi
 : "${VM_NAME:?请在 backend/.env 中设置 VM_NAME}"
 : "${VM_USER:?请在 backend/.env 中设置 VM_USER}"
 : "${GCP_PROJECT:?请在 backend/.env 中设置 GCP_PROJECT}"
+if grep -qE '^DEBUG=["'\'']?[Tt]rue' backend/.env; then
+    echo "❌ backend/.env 中 DEBUG=True，禁止部署到生产环境，请改为 DEBUG=False"
+    exit 1
+fi
 VM_ZONE=${VM_ZONE:-us-west1-a}
 SSH_PORT=${SSH_PORT:-22}   # 若未设置则默认 22
 REMOTE_PATH="/home/${VM_USER}/aifriends"
@@ -35,6 +39,17 @@ echo "=================================================="
 # 1. 本地构建并推送镜像
 echo "🔨 [1/4] 本地构建 Vue 前端与 Django 后端镜像，并推送到 GCP..."
 docker build -t ${IMAGE_TAG} .
+
+# 用生产配置在新镜像里运行 Django 上线检查，有任何警告即中止部署
+echo "🔍 运行 Django 上线安全检查..."
+docker run --rm --env-file backend/.env ${IMAGE_TAG} \
+    python manage.py check --deploy --fail-level WARNING
+# 确认镜像中没有打包敏感文件
+if docker run --rm ${IMAGE_TAG} sh -c 'ls -A /app' | grep -qE '^\.env$|credentials|\.sqlite3|^backup'; then
+    echo "❌ 镜像 /app 中包含敏感文件，中止部署"
+    exit 1
+fi
+
 docker push ${IMAGE_TAG}
 
 # 2. 同步配置文件

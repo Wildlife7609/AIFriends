@@ -25,14 +25,16 @@ urlpatterns = [
 ]
 
 # 仅限开发阶段使用。生产阶段需要在nginx里配置。
-if settings.DEBUG and hasattr(settings, 'MEDIA_ROOT'):
+# MEDIA_ROOT 为空（USE_GCS=True）时 Django 会把它当作当前工作目录，绝不能挂载 /media/
+if settings.DEBUG:
     urlpatterns += static(
         '/assets/',
         document_root=settings.BASE_DIR / 'static/frontend/assets'
     )
-    urlpatterns += static(
-        '/media/',
-        document_root=settings.MEDIA_ROOT
-    )
+    if settings.MEDIA_ROOT:
+        urlpatterns += static(
+            '/media/',
+            document_root=settings.MEDIA_ROOT
+        )
 
 

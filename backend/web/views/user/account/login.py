@@ -1,4 +1,5 @@
 import logging
+from django.conf import settings
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework_simplejwt.tokens import RefreshToken
 from django.contrib.auth import authenticate
@@ -36,7 +37,7 @@ class LoginView(APIView):
                     value=str(refresh),
                     httponly=True,
                     samesite='Lax',
-                    secure=False,
+                    secure=not settings.DEBUG,  # 生产环境仅通过 HTTPS 发送
                     max_age=86400 * 7
                 )
                 return response

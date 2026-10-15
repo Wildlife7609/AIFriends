@@ -30,7 +30,7 @@ class RefreshTokenView(APIView):
                     value=str(token),
                     httponly=True,
                     samesite='Lax',
-                    secure=False,
+                    secure=not settings.DEBUG,  # 生产环境仅通过 HTTPS 发送
                     max_age=86400 * 7
                 )
 

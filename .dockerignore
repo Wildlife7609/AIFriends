@@ -1,28 +1,32 @@
+# 注意：.dockerignore 的规则只匹配构建上下文根目录，
+# 要匹配任意子目录（如 backend/.env）必须以 **/ 开头
+
 # 敏感与环境配置 - 绝对不能进镜像
-.env*
-*.env*
+**/.env*
+!**/.env.example
+**/*credentials*.json
 
 # Python 缓存
-__pycache__/
-*.py[cod]
+**/__pycache__/
+**/*.py[cod]
 
 # 前端依赖
-node_modules/
+**/node_modules/
 
 # 版本控制 & 编辑器
 .git/
-.gitignore
-.vscode/
-.DS_Store
+**/.gitignore
+**/.vscode/
+**/.DS_Store
 .agents/
 
 # 运行时数据与挂载卷
-media/
-lancedb/
-data/
-*.sqlite3*
-backup*.json
-clean_data.json
+**/media/
+**/lancedb/
+**/data/
+**/*.sqlite3*
+**/backup*.json
+**/clean_data.json
 
 # 编译与静态产物（镜像构建时会重新生成）
 backend/staticfiles/
@@ -30,5 +34,4 @@ backend/static/frontend/
 
 # 测试与临时文件
 backend/tests/
-*.wav
-
+**/*.wav
