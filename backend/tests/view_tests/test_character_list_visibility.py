@@ -11,6 +11,7 @@ from django.test import RequestFactory
 from rest_framework.test import force_authenticate
 from web.models.character import Character
 from web.views.create.character.get_list import CharacterGetListView
+from web.views.friend.get_or_create import FriendGetOrCreateView
 
 
 def _fetch_names(viewer, author):
@@ -52,5 +53,50 @@ def test_character_list_visibility():
     print("=== All visibility checks passed ===")
 
 
+def _add_friend(user, character):
+    request = RequestFactory().post('/api/friend/get_or_create/', {'character_id': character.id})
+    force_authenticate(request, user=user)
+    return FriendGetOrCreateView.as_view()(request)
+
+
+def test_private_character_friendship():
+    """
+    测试 FriendGetOrCreateView 对未公开角色的限制：
+    - 其他用户不能添加别人的未公开角色（返回 404，和角色不存在一样）。
+    - 作者本人可以添加自己的未公开角色。
+    - 公开角色任何登录用户都可以添加。
+    - 角色公开时已建立的好友关系，在角色改为未公开后仍然可以访问。
+    所有测试数据都在事务中创建，结束后回滚，不影响本地数据库。
+    """
+    print("=== Testing Private Character Friendship ===")
+
+    with transaction.atomic():
+        author = User.objects.create_user(username='tmp_friend_author', password='x')
+        other = User.objects.create_user(username='tmp_friend_other', password='x')
+        public = Character.objects.create(author=author.userprofile, name='tmp_public', is_public=True)
+        private = Character.objects.create(author=author.userprofile, name='tmp_private', is_public=False)
+
+        assert _add_friend(other, private).status_code == 404
+        print("✅ 其他用户添加未公开角色: 404")
+
+        assert _add_friend(author, private).status_code == 200
+        print("✅ 作者添加自己的未公开角色: 200")
+
+        response = _add_friend(other, public)
+        assert response.status_code == 200 and response.data['created'] is True
+        print("✅ 其他用户添加公开角色: 200")
+
+        public.is_public = False
+        public.save(update_fields=['is_public'])
+        response = _add_friend(other, public)
+        assert response.status_code == 200 and response.data['created'] is False
+        print("✅ 角色改为未公开后，已有好友关系仍可访问: 200")
+
+        transaction.set_rollback(True)
+
+    print("=== All friendship checks passed ===")
+
+
 if __name__ == '__main__':
     test_character_list_visibility()
+    test_private_character_friendship()

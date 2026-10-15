@@ -29,6 +29,17 @@ class FriendGetOrCreateView(APIView):
                 }, status=404)
 
             user_profile, _ = UserProfile.objects.get_or_create(user=request.user)
+
+            # Private characters can only be added by their author; existing friendships stay accessible.
+            # Respond as "not found" so private character ids can't be probed.
+            if not (character.is_public
+                    or character.author_id == user_profile.id
+                    or Friend.objects.filter(me=user_profile, character=character).exists()):
+                return Response({
+                    'result': False,
+                    'msg': 'Character not found.'
+                }, status=404)
+
             friend, created = Friend.objects.get_or_create(
                 me=user_profile,
                 character=character
