@@ -9,6 +9,7 @@ from web.views.user.account.refresh_token import RefreshTokenView
 from web.views.user.account.get_user_info import GetUserInfoView
 from web.views.user.account.change_password import ChangePasswordView
 from web.views.user.profile.update import UpdateProfileView
+from web.views.user.gemini_key import GeminiKeyView
 
 # ── 2. Character CRUD Views ──────────────────────────────────────────
 from web.views.create.character.create import CharacterCreateView
@@ -40,6 +41,7 @@ urlpatterns = [
     path('api/user/account/get_user_info/', GetUserInfoView.as_view(), name='user_account_get_user_info'),
     path('api/user/account/change_password/', ChangePasswordView.as_view(), name='user_account_change_password'),
     path('api/user/profile/update/', UpdateProfileView.as_view(), name='user_profile_update'),
+    path('api/user/gemini_key/', GeminiKeyView.as_view(), name='user_gemini_key'),
 
     # ── 2. Character CRUD ──────────────────────────────────────────
     path('api/create/character/create/', CharacterCreateView.as_view(), name='character_create'),

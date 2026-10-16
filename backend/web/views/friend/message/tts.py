@@ -8,6 +8,7 @@ from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from web.models.friend import Message
 from web.utils.tts import synthesize_audio
+from web.utils.gemini_key import GeminiKeyError, get_user_gemini_key, classify_gemini_error
 
 logger = logging.getLogger(__name__)
 
@@ -30,8 +31,9 @@ class MessageTTSView(APIView):
                 gender = request.data.get('gender', 'female')
                 tts_config = {k: request.data.get(k, '').strip() for k in ('style', 'pace', 'accent') if request.data.get(k, '').strip()}
 
+                api_key = get_user_gemini_key(request.user)
                 audio_bytes, audio_format = synthesize_audio(
-                    text, voice_id, gender, tts_config=tts_config or None
+                    text, voice_id, gender, tts_config=tts_config or None, api_key=api_key
                 )
                 if not audio_bytes:
                     return Response({'result': 'error', 'msg': 'Could not synthesize speech'}, status=500)
@@ -61,12 +63,15 @@ class MessageTTSView(APIView):
             if not message.output:
                 return Response({'result': 'error', 'msg': 'Message content is empty'}, status=400)
 
+            # 已有语音文件时上面已直接返回，只有需要新合成时才用到用户的 Key
+            api_key = get_user_gemini_key(request.user)
             character = message.friend.character
             audio_bytes, audio_format = synthesize_audio(
-                message.output, 
-                character.voice_id, 
-                character.gender or 'female', 
-                character=character
+                message.output,
+                character.voice_id,
+                character.gender or 'female',
+                character=character,
+                api_key=api_key,
             )
             if not audio_bytes:
                 return Response({'result': 'error', 'msg': 'Could not synthesize speech'}, status=500)
@@ -83,6 +88,11 @@ class MessageTTSView(APIView):
                 'audio_url': default_storage.url(message.audio_file)
             })
 
+        except GeminiKeyError as e:
+            return e.to_response()
         except Exception as e:
+            key_error = classify_gemini_error(e)
+            if key_error:
+                return key_error.to_response()
             logger.exception("TTS synthesis failed: %s", e)
             return Response({'result': 'error', 'msg': 'TTS synthesis failed. Please try again later.'}, status=500)

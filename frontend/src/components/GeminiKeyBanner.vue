@@ -1,0 +1,63 @@
+<script setup>
+import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { useUserStore } from '@/stores/user'
+import { useGeminiKeyStore } from '@/stores/geminiKey'
+import api from '@/js/http/api'
+
+const user = useUserStore()
+const geminiKey = useGeminiKeyStore()
+const route = useRoute()
+const dismissed = ref(false)
+
+// 登录后查询一次 Key 状态；退出登录时清空
+watch(() => user.id, async (id) => {
+    if (!id) {
+        geminiKey.reset()
+        return
+    }
+    try {
+        const res = await api.get('/api/user/gemini_key/')
+        if (res.data.result) geminiKey.setStatus(res.data.data)
+    } catch {
+        // 查询失败时不打扰用户，等到真正使用 AI 功能出错时再提示
+    }
+}, { immediate: true })
+
+watch(() => geminiKey.problem, (msg) => {
+    if (msg) dismissed.value = false
+})
+
+const message = computed(() => {
+    if (geminiKey.problem) return geminiKey.problem
+    if (geminiKey.hasKey === false) {
+        return 'Chatting, voice and image features use your own Gemini API key. Add yours to get started.'
+    }
+    return ''
+})
+
+const visible = computed(() =>
+    user.isLogin() && !dismissed.value && !!message.value && route.name !== 'profile'
+)
+
+function dismiss() {
+    dismissed.value = true
+    geminiKey.clearProblem()
+}
+</script>
+
+<template>
+    <!-- 浮在页面上方，不占用布局，避免挤压聊天页等占满全屏的页面 -->
+    <div v-if="visible" class="fixed top-20 left-1/2 -translate-x-1/2 z-40 w-[min(56rem,calc(100%-2rem))]">
+        <div role="alert" class="alert alert-warning shadow-lg">
+            <span class="text-lg">🔑</span>
+            <span class="text-sm">{{ message }}</span>
+            <div class="flex gap-2">
+                <router-link :to="{ name: 'profile', hash: '#gemini-key' }" class="btn btn-sm">
+                    {{ geminiKey.hasKey ? 'Update key' : 'Set up key' }}
+                </router-link>
+                <button class="btn btn-sm btn-ghost" aria-label="Dismiss" @click="dismiss">✕</button>
+            </div>
+        </div>
+    </div>
+</template>

@@ -29,6 +29,7 @@ class ChatHistoryService:
         dumped_input: str,
         final_usage: dict,
         model_usage: dict,
+        api_key: str,
     ) -> Message:
         input_tokens = _get_token_field(final_usage, 'input_tokens', 'prompt_tokens')
         output_tokens = _get_token_field(final_usage, 'output_tokens', 'completion_tokens')
@@ -78,7 +79,7 @@ class ChatHistoryService:
         # Update memory every 10 conversations asynchronously after transaction commits
         if friend.message_count and friend.message_count % 10 == 0:
             transaction.on_commit(
-                lambda: threading.Thread(target=update_memory, args=(friend,), daemon=True).start()
+                lambda: threading.Thread(target=update_memory, args=(friend, api_key), daemon=True).start()
             )
 
         return new_msg

@@ -47,7 +47,7 @@ class TTSUtilsTestCase(TestCase):
 
     def test_synthesize_audio_empty_text(self):
         from web.utils.tts import synthesize_audio
-        audio_bytes, fmt = synthesize_audio("   ")
+        audio_bytes, fmt = synthesize_audio("   ", api_key="test-key")
         self.assertEqual(audio_bytes, b"")
         self.assertEqual(fmt, "wav")
 
@@ -59,7 +59,7 @@ class TTSUtilsTestCase(TestCase):
         fake_pcm_1 = b"\x00\x01" * 100
         fake_pcm_2 = b"\x02\x03" * 100
         with patch("web.utils.tts.call_google_tts_stream", return_value=iter([fake_pcm_1, fake_pcm_2])):
-            audio_bytes, fmt = synthesize_audio("你好呀")
+            audio_bytes, fmt = synthesize_audio("你好呀", api_key="test-key")
             self.assertEqual(fmt, "wav")
             # Should have standard 44-byte WAV header + 400 bytes PCM = 444 bytes
             self.assertEqual(len(audio_bytes), 44 + 400)

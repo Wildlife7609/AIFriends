@@ -9,6 +9,9 @@ django.setup()
 from web.models.character import Character
 from web.utils.vector_db import query_character_lore, index_character_lore
 
+# 诊断脚本手动运行时使用：GEMINI_API_KEY=你的Key python -m tests.diagnostics.test_lancedb_rag
+API_KEY = os.environ.get("GEMINI_API_KEY", "")
+
 def run_lancedb_rag_test():
     """
     诊断 LanceDB 向量检索与 RAG 系统的写入与检索性能
@@ -50,7 +53,7 @@ def run_lancedb_rag_test():
         print("\n[Step 1] Triggering background vector indexing...")
         detail.lore_text = test_lore
         detail.save()
-        index_character_lore(character.id, test_lore)
+        index_character_lore(character.id, test_lore, API_KEY)
         
         # 3. 轮询数据库中的索引状态
         print("[Step 2] Polling background thread status...")
@@ -82,7 +85,7 @@ def run_lancedb_rag_test():
         # 查询一：关于最强技能
         query_1 = "五条悟的最强技能是什么？"
         print(f"  Query 1: '{query_1}'")
-        results_1 = query_character_lore(character.id, query_1, top_k=2)
+        results_1 = query_character_lore(character.id, query_1, top_k=2, api_key=API_KEY)
         print("  Results:")
         for idx, text in enumerate(results_1, 1):
             print(f"    {idx}. {text}")
@@ -97,7 +100,7 @@ def run_lancedb_rag_test():
         # 查询二：关于喜欢的甜食
         query_2 = "五条悟平时喜欢吃什么甜食？"
         print(f"\n  Query 2: '{query_2}'")
-        results_2 = query_character_lore(character.id, query_2, top_k=2)
+        results_2 = query_character_lore(character.id, query_2, top_k=2, api_key=API_KEY)
         print("  Results:")
         for idx, text in enumerate(results_2, 1):
             print(f"    {idx}. {text}")

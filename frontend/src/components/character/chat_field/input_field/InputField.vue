@@ -2,6 +2,9 @@
 import { ref, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import streamApi from '@/js/http/streamApi.js'
 import api from '@/js/http/api.js'
+import { useGeminiKeyStore, isGeminiKeyError } from '@/stores/geminiKey.js'
+
+const geminiKey = useGeminiKeyStore()
 
 const props = defineProps({
     friendId: {
@@ -186,7 +189,14 @@ const handleSend = async () => {
             },
             onmessage(json, isDone) {
                 if (isDone) return
-                if (json.content) {
+                if (json.error) {
+                    // 回复失败（如 Gemini Key 失效）：在对话里显示原因
+                    emit('addToLastMessage', `⚠️ ${json.error}`)
+                    if (isGeminiKeyError(json.code)) geminiKey.reportProblem(json.code, json.error)
+                } else if (json.warning) {
+                    // 文字已回复，仅语音失败：只在全局提示条中提示
+                    if (isGeminiKeyError(json.code)) geminiKey.reportProblem(json.code, json.warning)
+                } else if (json.content) {
                     emit('addToLastMessage', json.content)
                 } else if (json.audio) {
                     emit('audioChunk', json.audio)
@@ -203,7 +213,7 @@ const handleSend = async () => {
                     return
                 }
                 console.error(err)
-                emit('addToLastMessage', '[Error getting response]')
+                emit('addToLastMessage', isGeminiKeyError(err.code) ? `⚠️ ${err.message}` : '[Error getting response]')
             }
         })
     } catch (err) {

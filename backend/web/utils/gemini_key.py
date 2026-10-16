@@ -1,0 +1,147 @@
+"""
+Per-user Gemini API keys (bring your own key).
+
+Every AI request runs with the key of the user it is made for. Keys are stored
+encrypted with GEMINI_KEY_ENCRYPTION_KEY and are never returned to the frontend.
+"""
+import logging
+
+from cryptography.fernet import Fernet, InvalidToken
+from django.conf import settings
+from google import genai
+from google.genai import errors as genai_errors
+from rest_framework.response import Response
+
+from web.models.user import UserGeminiKey
+
+logger = logging.getLogger('django')
+
+SETUP_HINT = "Add your Gemini API key in Profile → Gemini API Key."
+
+
+class GeminiKeyError(Exception):
+    """A problem with the user's Gemini key, with a stable code the frontend can react to."""
+
+    def __init__(self, code: str, msg: str, status: int = 400):
+        super().__init__(msg)
+        self.code = code
+        self.msg = msg
+        self.status = status
+
+    def to_response(self) -> Response:
+        return Response({'result': False, 'code': self.code, 'msg': self.msg}, status=self.status)
+
+
+def key_missing() -> GeminiKeyError:
+    return GeminiKeyError('gemini_key_missing', f"AI features need your own Gemini API key. {SETUP_HINT}")
+
+
+def key_invalid() -> GeminiKeyError:
+    return GeminiKeyError(
+        'gemini_key_invalid',
+        "Your Gemini API key is invalid or has been revoked. Please update it in Profile → Gemini API Key.",
+    )
+
+
+def key_forbidden() -> GeminiKeyError:
+    return GeminiKeyError(
+        'gemini_key_forbidden',
+        "Your Gemini API key is not allowed to make this request. Check its API restrictions in Google Cloud Console.",
+    )
+
+
+def quota_exceeded() -> GeminiKeyError:
+    return GeminiKeyError(
+        'gemini_quota_exceeded',
+        "Your Gemini API key has reached its rate limit or quota. Try again later, or check your usage in Google AI Studio.",
+        status=429,
+    )
+
+
+def _fernet() -> Fernet:
+    return Fernet(settings.GEMINI_KEY_ENCRYPTION_KEY)
+
+
+def encrypt_key(raw_key: str) -> str:
+    return _fernet().encrypt(raw_key.encode()).decode()
+
+
+def decrypt_key(encrypted_key: str) -> str:
+    return _fernet().decrypt(encrypted_key.encode()).decode()
+
+
+def get_user_gemini_key(user) -> str:
+    """Return the user's decrypted Gemini key, or raise GeminiKeyError if it is unusable."""
+    record = UserGeminiKey.objects.filter(user_id=user.id).first()
+    if not record:
+        raise key_missing()
+    try:
+        return decrypt_key(record.encrypted_key)
+    except InvalidToken:
+        # GEMINI_KEY_ENCRYPTION_KEY changed since the key was saved
+        logger.error("Could not decrypt Gemini key for user %s", user.id)
+        raise GeminiKeyError(
+            'gemini_key_invalid',
+            "Your saved Gemini API key can no longer be read. Please enter it again in Profile → Gemini API Key.",
+        )
+
+
+def save_user_gemini_key(user, raw_key: str) -> UserGeminiKey:
+    record, _ = UserGeminiKey.objects.update_or_create(
+        user=user,
+        defaults={'encrypted_key': encrypt_key(raw_key), 'key_hint': raw_key[-4:]},
+    )
+    return record
+
+
+def delete_user_gemini_key(user) -> None:
+    UserGeminiKey.objects.filter(user_id=user.id).delete()
+
+
+def classify_gemini_error(exc: BaseException) -> GeminiKeyError | None:
+    """
+    Map an exception raised while calling Gemini to a user-facing key error.
+    Returns None when the failure is not caused by the user's key or quota.
+    LangChain wraps SDK errors, so the whole exception chain is inspected.
+    """
+    seen = set()
+    current: BaseException | None = exc
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        if isinstance(current, genai_errors.APIError):
+            text = f"{current.status} {current.message}"
+            if current.code == 429:
+                return quota_exceeded()
+            if current.code == 400 and ('API_KEY_INVALID' in str(current.details) or 'API key not valid' in text):
+                return key_invalid()
+            if current.code == 401:
+                return key_invalid()
+            if current.code == 403:
+                return key_forbidden()
+        current = current.__cause__ or current.__context__
+
+    text = str(exc)
+    if 'API_KEY_INVALID' in text or 'API key not valid' in text or 'API key expired' in text:
+        return key_invalid()
+    if 'RESOURCE_EXHAUSTED' in text:
+        return quota_exceeded()
+    if 'PERMISSION_DENIED' in text:
+        return key_forbidden()
+    return None
+
+
+def validate_gemini_key(raw_key: str) -> None:
+    """Check the key with a free API call (listing models). Raises GeminiKeyError if it does not work."""
+    client = genai.Client(api_key=raw_key)
+    try:
+        next(iter(client.models.list(config={'page_size': 1})), None)
+    except Exception as e:
+        error = classify_gemini_error(e)
+        if error:
+            raise error
+        logger.warning("Gemini key validation failed with an unexpected error: %s", type(e).__name__)
+        raise GeminiKeyError(
+            'gemini_key_unverified',
+            "Could not verify this key with Google right now. Please try again in a moment.",
+            status=502,
+        )

@@ -11,7 +11,8 @@ logger = logging.getLogger('chat')
 class MemoryUpdateSchema(BaseModel):
     user_facts: list[str] = Field(default_factory=list, description="Updated list of key facts about the user.")
 
-def update_memory(friend):
+def update_memory(friend, api_key: str):
+    """Refresh the friend's long-term memory using the chatting user's Gemini key."""
     close_old_connections()
     try:
         # 1. 获取最近消息
@@ -42,7 +43,7 @@ def update_memory(friend):
         )
 
         # 4. 调用 Gemini 进行结构化事实提取
-        client = genai.Client()
+        client = genai.Client(api_key=api_key)
         response = client.models.generate_content(
             model="gemini-3.6-flash",
             contents=prompt,

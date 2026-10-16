@@ -1,5 +1,6 @@
 <script setup>
-import { ref, onBeforeUnmount, useTemplateRef, watch } from 'vue'
+import { ref, onMounted, onBeforeUnmount, useTemplateRef, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import api from '@/js/http/api'
 
@@ -7,6 +8,7 @@ import Username from './components/Username.vue'
 import Photo from '@/components/photo/Photo.vue'
 import Profile from './components/Profile.vue'
 import Password from './components/Password.vue'
+import GeminiKey from './components/GeminiKey.vue'
 
 // Track active timeouts to prevent memory leaks
 const activeTimeouts = []
@@ -18,6 +20,12 @@ const safeSetTimeout = (fn, delay) => {
 
 onBeforeUnmount(() => {
     activeTimeouts.forEach(clearTimeout)
+})
+
+// 从全局提示条跳转过来（/profile#gemini-key）时，直接滚动到 Key 设置卡片
+const route = useRoute()
+onMounted(() => {
+    if (route.hash) document.querySelector(route.hash)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 })
 
 const user = useUserStore()
@@ -126,7 +134,23 @@ async function saveChanges() {
             </div>
         </div>
 
-        <!-- Card 2: Account Security / Change Password -->
+        <!-- Card 2: Gemini API Key (bring your own key) -->
+        <div id="gemini-key"
+            class="card bg-base-100 shadow-2xl shadow-base-300/50 w-full max-w-4xl border border-base-200/60 transition-shadow transition-transform duration-300 hover:shadow-3xl">
+            <div class="card-body p-8 sm:p-10">
+                <div class="border-b border-base-200 pb-4 mb-8">
+                    <h2
+                        class="text-3xl font-extrabold bg-clip-text text-transparent bg-gradient-to-r from-primary to-secondary">
+                        Gemini API Key
+                    </h2>
+                    <p class="text-base-content/60 mt-1">AIFriends runs on your own Google Gemini key, so you stay in control of usage and cost.</p>
+                </div>
+
+                <GeminiKey @toast="showToast" />
+            </div>
+        </div>
+
+        <!-- Card 3: Account Security / Change Password -->
         <div
             class="card bg-base-100 shadow-2xl shadow-base-300/50 w-full max-w-4xl border border-base-200/60 mb-8 transition-shadow transition-transform duration-300 hover:shadow-3xl">
             <div class="card-body p-8 sm:p-10">

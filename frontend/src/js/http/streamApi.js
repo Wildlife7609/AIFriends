@@ -7,6 +7,7 @@
 
 import { fetchEventSource } from '@microsoft/fetch-event-source';
 import { useUserStore } from "@/stores/user.js";
+import { useGeminiKeyStore, isGeminiKeyError } from "@/stores/geminiKey.js";
 import api from "./api.js";
 import CONFIG_API from '../config/config.js';
 
@@ -48,7 +49,12 @@ export default async function streamApi(url, options = {}) {
 
                 if (!response.ok || !response.headers.get('content-type')?.includes('text/event-stream')) {
                     const errorData = await response.json().catch(() => ({}));
-                    throw new Error(errorData.detail || `Request failed: ${response.status}`);
+                    const error = new Error(errorData.msg || errorData.detail || `Request failed: ${response.status}`);
+                    error.code = errorData.code;
+                    if (isGeminiKeyError(errorData.code)) {
+                        useGeminiKeyStore().reportProblem(errorData.code, errorData.msg);
+                    }
+                    throw error;
                 }
             },
 

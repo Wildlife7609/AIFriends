@@ -10,6 +10,7 @@
 
 import axios from "axios"
 import { useUserStore } from "@/stores/user.js";
+import { useGeminiKeyStore, isGeminiKeyError } from "@/stores/geminiKey.js";
 import CONFIG_API from "@/js/config/config.js";
 
 const api = axios.create({
@@ -82,6 +83,12 @@ api.interceptors.response.use(
                     })
                 }
             })
+        }
+
+        // 用户的 Gemini Key 缺失、失效或额度用完时，交给全局提示条显示
+        const data = error.response?.data
+        if (isGeminiKeyError(data?.code)) {
+            useGeminiKeyStore().reportProblem(data.code, data.msg)
         }
 
         return Promise.reject(error)

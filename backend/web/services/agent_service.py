@@ -1,4 +1,3 @@
-import os
 import uuid
 import threading
 import logging
@@ -28,32 +27,13 @@ from web.utils.tts import VALID_EMOTION_TAGS
 logger = logging.getLogger('chat')
 
 
-_gemini_client: genai.Client | None = None
-_base_llm: ChatGoogleGenerativeAI | None = None
-
-
-def _get_gemini_client() -> genai.Client:
-    global _gemini_client
-    if _gemini_client is None:
-        api_key = os.environ.get("GEMINI_API_KEY")
-        if not api_key:
-            raise ValueError("GEMINI_API_KEY is not configured in .env file.")
-        _gemini_client = genai.Client(api_key=api_key)
-    return _gemini_client
-
-
-def _get_base_llm() -> ChatGoogleGenerativeAI:
-    global _base_llm
-    if _base_llm is None:
-        api_key = os.environ.get("GEMINI_API_KEY")
-        if not api_key:
-            raise ValueError("GEMINI_API_KEY is not configured in .env file.")
-        _base_llm = ChatGoogleGenerativeAI(
-            model="gemini-3.6-flash",
-            google_api_key=api_key,
-            thinking_level="minimal"
-        )
-    return _base_llm
+def _create_base_llm(api_key: str) -> ChatGoogleGenerativeAI:
+    # 每个请求使用当前聊天用户自己的 Gemini Key，因此不能再共用全局单例
+    return ChatGoogleGenerativeAI(
+        model="gemini-3.6-flash",
+        google_api_key=api_key,
+        thinking_level="minimal"
+    )
 
 
 @tool
@@ -117,8 +97,9 @@ class AgentState:
 
 
 class AgentService:
-    def __init__(self, friend: Friend, user_message_text: str, voice_enabled: bool = False):
+    def __init__(self, friend: Friend, user_message_text: str, api_key: str, voice_enabled: bool = False):
         self.friend = friend
+        self.api_key = api_key  # 聊天用户自己的 Gemini Key
         self.character = friend.character
         self.character_detail = getattr(friend.character, 'detail', None)
         self.user_message_text = user_message_text
@@ -199,7 +180,7 @@ class AgentService:
     def _async_generate_and_save_image(self, scene_desc: str):
         """后台线程方法：执行实际图片生成，并在主消息保存后存入数据库。"""
         try:
-            client = _get_gemini_client()
+            client = genai.Client(api_key=self.api_key)
             # Load the character's pre-configured stable image prompt
             stable_visual_prompt = self.character_detail.image_prompt.strip() if self.character_detail else ""
 
@@ -313,7 +294,7 @@ class AgentService:
         """Query the character's lore/background database for information about past history, childhood, family background, specific settings, or untold stories/secrets. Call this tool when the user asks about these topics."""
         try:
             if self.character.lore_status == 'success':
-                lore_chunks = query_character_lore(self.character.id, query, top_k=3)
+                lore_chunks = query_character_lore(self.character.id, query, top_k=3, api_key=self.api_key)
                 if lore_chunks:
                     return "\n".join(f"- {chunk}" for chunk in lore_chunks)
             return "No relevant background settings found. Do NOT call this tool again for the same query."
@@ -347,8 +328,7 @@ class AgentService:
         else:
             logger.info("🚫 [工具按需过滤] 本轮对话无需联网，不挂载 google_search")
 
-        # 复用全局 Base LLM 单例，仅针对当前请求工具进行 bind_tools（零重复实例化开销）
-        base_llm = _get_base_llm()
+        base_llm = _create_base_llm(self.api_key)
         llm_with_tools = base_llm.bind_tools(
             bound_tools,
             tool_config={"include_server_side_tool_invocations": True}

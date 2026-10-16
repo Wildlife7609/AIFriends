@@ -1,4 +1,3 @@
-import os
 import json
 import uuid
 import base64
@@ -18,6 +17,7 @@ from web.models.friend import Friend
 from web.services.agent_service import AgentService
 from web.services.chat_history_service import ChatHistoryService
 from web.utils.tts import synthesize_audio_stream, pcm_to_wav
+from web.utils.gemini_key import GeminiKeyError, get_user_gemini_key, classify_gemini_error
 
 logger = logging.getLogger('chat')
 
@@ -56,10 +56,17 @@ class FriendChatView(APIView):
 
             character = friend.character
 
-            # 3. Initialize AgentService to build prompt and graph
+            # 3. All AI calls in this chat run with the chatting user's own Gemini key
+            try:
+                api_key = get_user_gemini_key(request.user)
+            except GeminiKeyError as e:
+                return e.to_response()
+
+            # 4. Initialize AgentService to build prompt and graph
             agent_service = AgentService(
                 friend=friend,
                 user_message_text=user_message_text,
+                api_key=api_key,
                 voice_enabled=voice_enabled
             )
             initial_messages = agent_service.get_initial_messages()
@@ -80,7 +87,7 @@ class FriendChatView(APIView):
             app = agent_service.compile_graph()
             inputs = {"messages": initial_messages}
 
-            # 4. Stream Generator function
+            # 5. Stream Generator function
             def event_stream():
                 t0 = time.monotonic()         # 请求进入时刻
                 t_first_token = None          # LLM 首个 token 到达时刻
@@ -94,7 +101,7 @@ class FriendChatView(APIView):
                 # Setup TTS if voice is enabled
                 voice_id = character.voice_id
                 gender = character.gender or "female"
-                use_tts = voice_enabled and bool(os.environ.get("GEMINI_API_KEY"))
+                use_tts = voice_enabled
 
                 accumulated_pcm_bytes = bytearray()
                 saved = False
@@ -110,6 +117,7 @@ class FriendChatView(APIView):
                         dumped_input=dumped_input,
                         final_usage=final_usage,
                         model_usage=model_usage,
+                        api_key=api_key,
                     )
                     saved = True
                     return new_msg
@@ -128,6 +136,17 @@ class FriendChatView(APIView):
                             yield f"data: {json.dumps({'content': fallback_reply}, ensure_ascii=False)}\n\n"
                             ai_response_text = fallback_reply
                             break
+                        except Exception as e:
+                            key_error = classify_gemini_error(e)
+                            if key_error is None:
+                                raise
+                            logger.warning("Gemini key problem during chat: user=%s code=%s", request.user.id, key_error.code)
+                            # 不保存这轮失败的对话：用户更新 Key 后可以直接重新发送
+                            saved = True
+                            agent_service.notify_parent_saved(None)
+                            yield f"data: {json.dumps({'error': key_error.msg, 'code': key_error.code}, ensure_ascii=False)}\n\n"
+                            yield "data: [DONE]\n\n"
+                            return
 
                         if isinstance(msg, ToolMessage):
                             logger.info("\n📥 [TOOL RESULT] 工具 '%s' 返回结果 (len=%d)", getattr(msg, 'name', 'tool'), len(str(msg.content)))
@@ -224,7 +243,8 @@ class FriendChatView(APIView):
                                 ai_response_text,
                                 voice_id=voice_id,
                                 gender=gender,
-                                character=character
+                                character=character,
+                                api_key=api_key,
                             ):
                                 if pcm_chunk:
                                     if t_first_audio is None:
@@ -251,6 +271,10 @@ class FriendChatView(APIView):
                                 new_message.save(update_fields=['audio_file'])
                         except Exception as e:
                             logger.error("\n❌ [TTS STREAM ERROR] error=%s", e, exc_info=True)
+                            # 文字回复已经发出，语音失败只提示原因，不中断对话
+                            key_error = classify_gemini_error(e)
+                            if key_error:
+                                yield f"data: {json.dumps({'warning': key_error.msg, 'code': key_error.code}, ensure_ascii=False)}\n\n"
 
                     # Send final text message meta event (containing complete audio_url and usage stats)
                     if new_message:

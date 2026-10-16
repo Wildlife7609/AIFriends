@@ -34,3 +34,18 @@ class UserProfile(models.Model):
 
     def __str__(self):
         return f'{self.user.username} - {localtime(self.create_time).strftime("%Y-%m-%d %H:%M:%S")}'
+
+
+class UserGeminiKey(models.Model):
+    """
+    The user's own Gemini API key, used for all of their AI requests.
+    Kept out of UserProfile so it can never leak through UserProfile.to_dict().
+    Only the encrypted key and its last 4 characters are stored.
+    """
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='gemini_key')
+    encrypted_key = models.TextField()
+    key_hint = models.CharField(max_length=8)
+    update_time = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f'{self.user.username} - ****{self.key_hint}'

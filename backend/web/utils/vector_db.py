@@ -7,6 +7,7 @@ import pyarrow as pa
 from django.conf import settings
 from google import genai
 import logging
+from web.utils.gemini_key import classify_gemini_error
 
 logger = logging.getLogger('chat')
 
@@ -21,7 +22,6 @@ class LoreVectorService:
         else:
             self.db_path = os.path.join(settings.BASE_DIR, 'lancedb')
         self._db = None
-        self._client = None
 
     @property
     def db(self):
@@ -31,16 +31,6 @@ class LoreVectorService:
                 os.makedirs(self.db_path, exist_ok=True)
             self._db = lancedb.connect(self.db_path)
         return self._db
-
-    @property
-    def ai_client(self):
-        """Lazy loader for Google GenAI API client."""
-        if self._client is None:
-            api_key = os.environ.get("GEMINI_API_KEY")
-            if not api_key:
-                raise ValueError("GEMINI_API_KEY is not configured in environment variables.")
-            self._client = genai.Client(api_key=api_key)
-        return self._client
 
     def _get_or_create_table(self):
         """Retrieve table reference, or create it using pyarrow schema if not exists."""
@@ -95,9 +85,11 @@ class LoreVectorService:
             chunks.append(current_chunk)
         return chunks
 
-    def get_embeddings(self, texts: list[str]) -> list[list[float]]:
+    def get_embeddings(self, texts: list[str], api_key: str) -> list[list[float]]:
         """Call GenAI embedding API to convert texts list into high-dimensional vector list."""
-        response = self.ai_client.models.embed_content(
+        # 客户端必须存进变量：直接链式调用时它会在请求发出前被回收并关闭连接
+        client = genai.Client(api_key=api_key)
+        response = client.models.embed_content(
             model="gemini-embedding-2",
             contents=texts,  # type: ignore[arg-type]
             config={"output_dimensionality": self.dimension}
@@ -116,8 +108,8 @@ class LoreVectorService:
         except Exception as e:
             logger.error(f"Failed to delete character lore index for {character_id}: {e}", exc_info=True)
 
-    def query_character_lore(self, character_id, query_text, top_k=3) -> list[str]:
-        """Convert query_text to vector and find top-k closest matches in DB."""
+    def query_character_lore(self, character_id, query_text, top_k=3, *, api_key: str) -> list[str]:
+        """Convert query_text to vector and find top-k closest matches in DB (using the chatting user's key)."""
         if not query_text or not query_text.strip():
             return []
         try:
@@ -126,7 +118,7 @@ class LoreVectorService:
                 return []
             
             # Generate query vector
-            query_vector = self.get_embeddings([query_text])[0]
+            query_vector = self.get_embeddings([query_text], api_key)[0]
             
             # Perform vector similarity search
             results = (
@@ -140,8 +132,8 @@ class LoreVectorService:
             logger.error(f"Error querying LanceDB for character {character_id}: {e}", exc_info=True)
             return []
 
-    def _bg_index_character_lore(self, character_id, raw_text):
-        """Background thread execution code for chunking and index saving."""
+    def _bg_index_character_lore(self, character_id, raw_text, api_key):
+        """Background thread execution code for chunking and index saving (using the author's key)."""
         from django.db import close_old_connections
         from web.models.character import Character, CharacterDetail
         
@@ -184,7 +176,7 @@ class LoreVectorService:
                     return
 
                 batch_chunks = chunks[i:i+batch_size]
-                embeddings = self.get_embeddings(batch_chunks)
+                embeddings = self.get_embeddings(batch_chunks, api_key)
                 
                 for idx, emb_values in enumerate(embeddings):
                     data_to_insert.append({
@@ -212,14 +204,15 @@ class LoreVectorService:
                 current_lore = CharacterDetail.objects.filter(character_id=character_id).values_list('lore_text', flat=True).first()
                 if current_lore == raw_text:
                     character.lore_status = 'failed'
-                    character.lore_error = f"{type(e).__name__}: {str(e)}"
+                    key_error = classify_gemini_error(e)
+                    character.lore_error = key_error.msg if key_error else f"{type(e).__name__}: {str(e)}"
                     character.save(update_fields=['lore_status', 'lore_error'])
             except Exception as db_err:
                 logger.error(f"Failed to update Character error status: {db_err}", exc_info=True)
         finally:
             close_old_connections()
 
-    def index_character_lore(self, character_id, raw_text):
+    def index_character_lore(self, character_id, raw_text, api_key):
         from web.models.character import Character
         try:
             character = Character.objects.get(id=character_id)
@@ -229,7 +222,7 @@ class LoreVectorService:
             
             t = threading.Thread(
                 target=self._bg_index_character_lore, 
-                args=(character_id, raw_text), 
+                args=(character_id, raw_text, api_key),
                 daemon=True
             )
             t.start()
@@ -242,11 +235,23 @@ _default_service = LoreVectorService()
 def chunk_text(text, chunk_size=400):
     return LoreVectorService.chunk_text(text, chunk_size=chunk_size)
 
-def index_character_lore(character_id, raw_text):
-    return _default_service.index_character_lore(character_id, raw_text)
+def index_character_lore(character_id, raw_text, api_key):
+    return _default_service.index_character_lore(character_id, raw_text, api_key)
 
-def query_character_lore(character_id, query_text, top_k=3):
-    return _default_service.query_character_lore(character_id, query_text, top_k)
+def query_character_lore(character_id, query_text, top_k=3, *, api_key):
+    return _default_service.query_character_lore(character_id, query_text, top_k, api_key=api_key)
+
+
+def index_character_lore_for_author(character_id, raw_text, author):
+    """Index lore with the author's own Gemini key, or mark it failed if they haven't set one."""
+    from web.models.character import Character
+    from web.utils.gemini_key import GeminiKeyError, get_user_gemini_key
+    try:
+        api_key = get_user_gemini_key(author)
+    except GeminiKeyError as e:
+        Character.objects.filter(id=character_id).update(lore_status='failed', lore_error=e.msg)
+        return
+    index_character_lore(character_id, raw_text, api_key)
 
 def delete_character_lore_index(character_id):
     return _default_service.delete_character_lore_index(character_id)

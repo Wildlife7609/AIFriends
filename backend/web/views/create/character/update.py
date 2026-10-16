@@ -4,7 +4,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from web.models.character import Character, CharacterDetail
-from web.utils.vector_db import index_character_lore
+from web.utils.vector_db import index_character_lore_for_author
 
 logger = logging.getLogger('django')
 
@@ -131,7 +131,7 @@ class CharacterUpdateView(APIView):
 
             # 8. Trigger vector indexing asynchronously if lore changed
             if lore_changed:
-                index_character_lore(character.id, detail.lore_text)
+                index_character_lore_for_author(character.id, detail.lore_text, request.user)
 
             return Response({
                 'result': True,

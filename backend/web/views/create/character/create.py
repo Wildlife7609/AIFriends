@@ -4,7 +4,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from web.models.character import Character, CharacterDetail
-from web.utils.vector_db import index_character_lore
+from web.utils.vector_db import index_character_lore_for_author
 
 logger = logging.getLogger('django')
 
@@ -70,7 +70,7 @@ class CharacterCreateView(APIView):
 
             # 6. Trigger vector indexing
             if lore_text:
-                transaction.on_commit(lambda: index_character_lore(character.id, lore_text))
+                transaction.on_commit(lambda: index_character_lore_for_author(character.id, lore_text, request.user))
 
             return Response({
                 'result': True,

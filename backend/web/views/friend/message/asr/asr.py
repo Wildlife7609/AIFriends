@@ -5,6 +5,7 @@ from rest_framework.permissions import IsAuthenticated
 from google import genai
 from google.genai import types
 from web.models.friend import Friend, Message
+from web.utils.gemini_key import GeminiKeyError, get_user_gemini_key, classify_gemini_error
 
 logger = logging.getLogger('chat')
 
@@ -32,6 +33,11 @@ class ASRView(APIView):
             audio_data = request.body
             if not audio_data:
                 return Response({'result': False, 'msg': 'Empty audio data.'}, status=400)
+
+            try:
+                api_key = get_user_gemini_key(request.user)
+            except GeminiKeyError as e:
+                return e.to_response()
 
             mime_type = request.content_type or 'audio/webm'
             friend_id = request.query_params.get('friend_id')
@@ -65,7 +71,7 @@ class ASRView(APIView):
                 instruction += "\n\n[CONTEXT CLUES]\n" + "\n".join(context_clues)
 
             # 3. 调用 Gemini 进行 ASR 转录
-            client = genai.Client()
+            client = genai.Client(api_key=api_key)
             response = client.models.generate_content(
                 model='gemini-3.5-flash-lite',
                 # pyrefly: ignore [bad-argument-type]
@@ -85,6 +91,9 @@ class ASRView(APIView):
             })
 
         except Exception as e:
+            key_error = classify_gemini_error(e)
+            if key_error:
+                return key_error.to_response()
             logger.error("ASR Exception: %s", e, exc_info=True)
             return Response({
                 'result': False,

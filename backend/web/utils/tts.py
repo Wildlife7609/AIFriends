@@ -1,4 +1,3 @@
-import os
 import io
 import wave
 import re
@@ -24,17 +23,6 @@ VALID_GEMINI_VOICES = {
         "Pulcherrima", "Achird", "Zubenelgenubi", "Vindemiatrix", "Sadachbia", "Sadaltager", "Sulafat"
     ]
 }
-
-_gemini_client: Optional[genai.Client] = None
-
-def _get_gemini_client() -> genai.Client:
-    global _gemini_client
-    if _gemini_client is None:
-        api_key = os.environ.get("GEMINI_API_KEY")
-        if not api_key:
-            raise ValueError("GEMINI_API_KEY is not configured in .env file.")
-        _gemini_client = genai.Client(api_key=api_key)
-    return _gemini_client
 
 def pcm_to_wav(pcm_bytes: bytes, sample_rate: int = 24000) -> bytes:
     """
@@ -95,10 +83,11 @@ def clean_text_for_tts(text: str) -> str:
     return text.strip()
 
 
-def call_google_tts_stream(text: str, voice_name: Optional[str] = None, tts_config: Optional[dict] = None):
+def call_google_tts_stream(text: str, voice_name: Optional[str] = None, tts_config: Optional[dict] = None, *, api_key: str):
     """
     Call Gemini TTS API using GenAI SDK's generate_content_stream.
     Yields raw PCM chunks as they are generated.
+    api_key is the Gemini key of the user the audio is generated for.
     """
     gemini_voice = "Aoede"
     if voice_name:
@@ -106,7 +95,7 @@ def call_google_tts_stream(text: str, voice_name: Optional[str] = None, tts_conf
         if voice_clean in VALID_GEMINI_VOICES:
             gemini_voice = VALID_GEMINI_VOICES[voice_clean]
 
-    client = _get_gemini_client()
+    client = genai.Client(api_key=api_key)
 
     if tts_config:
         traits = {
@@ -164,7 +153,7 @@ def call_google_tts_stream(text: str, voice_name: Optional[str] = None, tts_conf
                 "\n⚠️ [TTS STREAM FALLBACK] Failed/Blocked with traits: %s. Error: %s.\nRetrying without style notes on text: %r",
                 tts_config, ex, text
             )
-            yield from call_google_tts_stream(text, voice_name=voice_name, tts_config=None)
+            yield from call_google_tts_stream(text, voice_name=voice_name, tts_config=None, api_key=api_key)
         else:
             tts_logger.error(
                 "\n❌ [TTS STREAM API ERROR] voice=%s  text=%r\n%s",
@@ -205,6 +194,8 @@ def synthesize_audio_stream(
     friend = None,
     character = None,
     tts_config: Optional[dict] = None,
+    *,
+    api_key: str,
 ):
     """
     Synthesize speech using Gemini TTS streaming API.
@@ -219,7 +210,7 @@ def synthesize_audio_stream(
     voice = voice_id or ("Charon" if gender == "male" else "Aoede")
     resolved_config = _resolve_tts_config(character=character, friend=friend, tts_config=tts_config)
 
-    for pcm_chunk in call_google_tts_stream(clean_text, voice, tts_config=resolved_config):
+    for pcm_chunk in call_google_tts_stream(clean_text, voice, tts_config=resolved_config, api_key=api_key):
         yield pcm_chunk, "pcm"
 
 
@@ -230,6 +221,8 @@ def synthesize_audio(
     friend = None,
     character = None,
     tts_config: Optional[dict] = None,
+    *,
+    api_key: str,
 ) -> Tuple[bytes, str]:
     """
     Synthesize speech using Gemini TTS (accumulates stream chunks into a standard WAV).
@@ -243,7 +236,8 @@ def synthesize_audio(
         gender=gender,
         friend=friend,
         character=character,
-        tts_config=tts_config
+        tts_config=tts_config,
+        api_key=api_key,
     ):
         if pcm_chunk:
             pcm_chunks.append(pcm_chunk)

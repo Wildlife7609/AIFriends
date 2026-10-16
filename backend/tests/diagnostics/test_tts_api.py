@@ -17,7 +17,7 @@ def test_tts_api():
     
     api_key = os.environ.get("GEMINI_API_KEY")
     if not api_key:
-        print("⚠️ Warning: GEMINI_API_KEY is not set in backend/.env.")
+        print("⚠️ Warning: GEMINI_API_KEY is not set. Run with: GEMINI_API_KEY=your-key python -m tests.diagnostics.test_tts_api")
         print("Please configure your Gemini API Key to verify functionality.")
         return
         
@@ -35,7 +35,7 @@ def test_tts_api():
         chunk_count = 0
         pcm_accumulated = bytearray()
         
-        for pcm_chunk in call_google_tts_stream(test_text, voice_name="Aoede"):
+        for pcm_chunk in call_google_tts_stream(test_text, voice_name="Aoede", api_key=api_key):
             if pcm_chunk:
                 chunk_count += 1
                 if t_first is None:
