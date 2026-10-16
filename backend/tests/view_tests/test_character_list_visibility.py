@@ -14,11 +14,15 @@ from web.views.create.character.get_list import CharacterGetListView
 from web.views.friend.get_or_create import FriendGetOrCreateView
 
 
-def _fetch_names(viewer, author):
+def _request_list(viewer, author):
     request = RequestFactory().get('/api/create/character/get_list/', {'user_id': author.id})
     if viewer:
         force_authenticate(request, user=viewer)
-    response = CharacterGetListView.as_view()(request)
+    return CharacterGetListView.as_view()(request)
+
+
+def _fetch_names(viewer, author):
+    response = _request_list(viewer, author)
     assert response.status_code == 200, response.data
     return {c['name'] for c in response.data['data']}
 
@@ -27,7 +31,8 @@ def test_character_list_visibility():
     """
     测试 CharacterGetListView 的角色可见性：
     - 作者本人可以看到自己的公开和未公开角色。
-    - 其他登录用户和匿名访客只能看到公开角色。
+    - 其他登录用户只能看到公开角色。
+    - 匿名访客需要先登录（401），拿不到任何数据。
     所有测试数据都在事务中创建，结束后回滚，不影响本地数据库。
     """
     print("=== Testing Character List Visibility ===")
@@ -41,12 +46,16 @@ def test_character_list_visibility():
         cases = [
             ('作者本人', author, {'tmp_public', 'tmp_private'}),
             ('其他用户', other, {'tmp_public'}),
-            ('匿名访客', None, {'tmp_public'}),
         ]
         for label, viewer, expected in cases:
             names = _fetch_names(viewer, author)
             assert names == expected, f"{label}: expected {expected}, got {names}"
             print(f"✅ {label}: {sorted(names)}")
+
+        response = _request_list(None, author)
+        assert response.status_code == 401, f"匿名访客: expected 401, got {response.status_code}"
+        assert 'data' not in response.data, "匿名访客不应拿到任何角色数据"
+        print("✅ 匿名访客: 401，没有返回任何角色")
 
         transaction.set_rollback(True)
 

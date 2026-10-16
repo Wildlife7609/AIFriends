@@ -1,6 +1,7 @@
 import logging
 from rest_framework.views import APIView
 from rest_framework.response import Response
+from rest_framework.permissions import IsAuthenticated
 from web.models.character import Character
 from web.models.user import UserProfile
 
@@ -8,6 +9,9 @@ logger = logging.getLogger('django')
 PAGE_SIZE = 10
 
 class CharacterGetListView(APIView):
+    # 与前端空间页的 requiresAuth 保持一致
+    permission_classes = [IsAuthenticated]
+
     def get(self, request):
         try:
             # 1. Check if user_id is provided
