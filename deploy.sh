@@ -44,9 +44,12 @@ docker build -t ${IMAGE_TAG} .
 echo "🔍 运行 Django 上线安全检查..."
 docker run --rm --env-file backend/.env ${IMAGE_TAG} \
     python manage.py check --deploy --fail-level WARNING
-# 确认镜像中没有打包敏感文件
-if docker run --rm ${IMAGE_TAG} sh -c 'ls -A /app' | grep -qE '^\.env$|credentials|\.sqlite3|^backup'; then
-    echo "❌ 镜像 /app 中包含敏感文件，中止部署"
+# 确认镜像 /app（含所有子目录）中没有打包敏感文件
+SENSITIVE_FILES=$(docker run --rm ${IMAGE_TAG} sh -c \
+    'find /app \( -name .env -o -name "*credentials*" -o -name "*.sqlite3*" -o -name "backup*" \) -print')
+if [ -n "$SENSITIVE_FILES" ]; then
+    echo "❌ 镜像中包含敏感文件，中止部署："
+    echo "$SENSITIVE_FILES"
     exit 1
 fi
 
