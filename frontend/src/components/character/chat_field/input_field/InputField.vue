@@ -325,13 +325,15 @@ defineExpose({ focus, close })
         </div>
 
         <div class="flex items-center gap-3">
+        <!-- 按钮提示统一用 daisyUI tooltip，朝窗口内侧显示（窗口边缘会裁掉超出的部分） -->
         <!-- 📷 Photo for the next message -->
+        <div class="tooltip tooltip-right shrink-0" :data-tip="geminiKey.photoUnavailable ? 'Photos need a paid Gemini API key'
+                : photoOn ? 'Photo added to this message' : 'Add a photo to this message'">
         <button type="button" @click="togglePhoto"
             class="w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200 shrink-0 border"
             :class="photoOn ? 'bg-primary border-primary text-primary-content shadow-lg shadow-primary/30'
                 : geminiKey.photoUnavailable ? 'bg-white/5 border-white/10 text-white/25'
                 : 'bg-white/5 border-white/10 text-white/50 hover:bg-white/10 hover:text-white/80'"
-            :title="geminiKey.photoUnavailable ? 'Photos need a Gemini API key with billing enabled' : 'Ask for a photo with this message'"
             aria-label="Photo">
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
                 stroke="currentColor" class="w-5 h-5">
@@ -341,6 +343,7 @@ defineExpose({ focus, close })
                     d="M16.5 12.75a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0ZM18.75 10.5h.008v.008h-.008V10.5Z" />
             </svg>
         </button>
+        </div>
 
         <!-- Text area (Text Mode) -->
         <div v-if="inputMode === 'text'" class="flex-1 relative">
@@ -363,35 +366,39 @@ defineExpose({ focus, close })
                 <span class="w-2 h-2 bg-red-500 rounded-full animate-ping mr-2 shrink-0"></span>
                 <div v-for="i in 24" :key="i" class="w-0.5 bg-red-400 rounded-full animate-wave"
                     :style="{ animationDelay: `${i * 0.02}s` }"></div>
-                <span class="text-xs text-red-400/80 font-medium ml-2 select-none">松开发送</span>
+                <span class="text-xs text-red-400/80 font-medium ml-2 select-none">Release to send</span>
             </div>
             <div v-else class="text-sm tracking-wide select-none flex items-center gap-2 font-medium">
-                <span>🎤 按住说话 (或按住空格键)</span>
+                <span>🎤 Hold to talk (or hold Space)</span>
             </div>
         </button>
 
         <!-- Microphone Toggle Button -->
+        <div class="tooltip tooltip-left shrink-0" :data-tip="inputMode === 'voice' ? 'Switch to typing' : 'Switch to voice input'">
         <button @click="toggleInputMode" type="button"
             class="w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200 shrink-0 border"
             :class="inputMode === 'voice' ? 'bg-primary border-primary text-primary-content hover:bg-primary/80 shadow-lg shadow-primary/30' : 'bg-white/5 border-white/10 text-white/50 hover:bg-white/10 hover:text-white/80'"
-            title="Toggle Voice Input">
+            aria-label="Voice input">
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
                 stroke="currentColor" class="w-5 h-5">
                 <path stroke-linecap="round" stroke-linejoin="round"
                     d="M12 18.75a6 6 0 0 0 6-6v-1.5m-6 7.5a6 6 0 0 1-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 0 1-3-3V4.5a3 3 0 1 1 6 0v8.25a3 3 0 0 1-3 3Z" />
             </svg>
         </button>
+        </div>
 
         <!-- Send Button -->
+        <div class="tooltip tooltip-left shrink-0" data-tip="Send (Enter)">
         <button @click="handleSend"
             :disabled="(!inputText.trim() && !photoOn) || inputMode === 'voice'"
             class="w-10 h-10 rounded-full flex items-center justify-center bg-primary hover:bg-primary/80 border-0 text-primary-content hover:scale-105 active:scale-95 transition-all duration-200 shrink-0 shadow-lg shadow-primary/40 disabled:opacity-40 disabled:cursor-not-allowed"
-            title="Send (Enter)">
+            aria-label="Send">
             <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
                 <path
                     d="M3.478 2.405a.75.75 0 00-.926.94l2.432 7.905H13.5a.75.75 0 010 1.5H4.984l-2.432 7.905a.75.75 0 00.926.94 60.519 60.519 0 0018.445-8.986.75.75 0 000-1.218A60.517 60.517 0 003.478 2.405z" />
             </svg>
         </button>
+        </div>
         </div>
     </div>
 </template>

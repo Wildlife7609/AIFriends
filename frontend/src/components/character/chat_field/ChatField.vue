@@ -254,6 +254,8 @@ function toggleAutoplay() {
     if (props.friend?.friend_id) {
         localStorage.setItem(`autoplay_voice_friend_${props.friend.friend_id}`, String(autoplayVoice.value))
     }
+    toast.show(autoplayVoice.value ? 'Voice autoplay on — replies will be read aloud'
+        : 'Voice autoplay off — tap Play Voice on a reply to listen', 'success')
 }
 
 // 🌐 联网开关：每个对话单独记住，默认关闭。开着时角色需要现实信息才会搜索（不是每条都搜）
@@ -277,7 +279,8 @@ function toggleWebSearch() {
     }
     setWebSearch(!webSearch.value)
     const name = props.friend?.character?.name || 'Your friend'
-    toast.show(webSearch.value ? `Web search on — ${name} can look things up when needed` : 'Web search off', 'success')
+    toast.show(webSearch.value ? `Web search on — ${name} can look things up when needed`
+        : `Web search off — ${name} won't look anything up`, 'success')
 }
 
 // 联网用不了（免费 Key 等）：关掉开关，提示已经显示在对话里
@@ -490,12 +493,13 @@ defineExpose({ showModal })
 
                     <!-- Controls: top-right, same as original -->
                     <div class="absolute top-4 right-4 z-50 flex items-center gap-2">
+                        <!-- 按钮提示统一用 daisyUI tooltip（显示在按钮下方）；开关类设置点击后再用 toast 说明新状态 -->
                         <!-- Web Search Toggle -->
+                        <div class="tooltip tooltip-bottom" :data-tip="geminiKey.searchUnavailable ? 'Web search needs a paid Gemini API key'
+                                : webSearch ? 'Web search: on' : 'Web search: off'">
                         <button @click="toggleWebSearch"
                             class="btn btn-circle btn-sm bg-base-100/80 backdrop-blur-sm border-base-300 hover:bg-base-200 transition-colors shadow-md text-base-content"
                             :class="{ 'opacity-50': geminiKey.searchUnavailable }"
-                            :title="geminiKey.searchUnavailable ? 'Web search needs a Gemini API key with billing enabled'
-                                : webSearch ? 'Web search on' : 'Web search off'"
                             aria-label="Web search">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2"
                                 stroke="currentColor" class="w-4 h-4" :class="webSearch ? 'text-primary' : 'text-base-content/60'">
@@ -504,10 +508,13 @@ defineExpose({ showModal })
                             </svg>
                         </button>
 
+                        </div>
+
                         <!-- Autoplay Voice Toggle -->
+                        <div class="tooltip tooltip-bottom" :data-tip="autoplayVoice ? 'Voice autoplay: on' : 'Voice autoplay: off'">
                         <button @click="toggleAutoplay"
                             class="btn btn-circle btn-sm bg-base-100/80 backdrop-blur-sm border-base-300 hover:bg-base-200 transition-colors shadow-md text-base-content"
-                            :title="autoplayVoice ? 'Voice Autoplay Enabled' : 'Voice Autoplay Disabled'">
+                            aria-label="Voice autoplay">
                             <svg v-if="autoplayVoice" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
                                 stroke-width="2" stroke="currentColor" class="w-4 h-4 text-primary">
                                 <path stroke-linecap="round" stroke-linejoin="round"
@@ -520,10 +527,13 @@ defineExpose({ showModal })
                             </svg>
                         </button>
 
+                        </div>
+
                         <!-- Fullscreen toggle -->
+                        <div class="tooltip tooltip-bottom" :data-tip="isFullscreen ? 'Exit fullscreen' : 'Fullscreen'">
                         <button @click="toggleFullscreen"
                             class="btn btn-circle btn-sm bg-base-100/80 backdrop-blur-sm border-base-300 hover:bg-base-200 transition-colors shadow-md text-base-content"
-                            :title="isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'">
+                            aria-label="Fullscreen">
                             <svg v-if="!isFullscreen" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
                                 stroke-width="2" stroke="currentColor" class="w-4 h-4">
                                 <path stroke-linecap="round" stroke-linejoin="round"
@@ -537,14 +547,19 @@ defineExpose({ showModal })
                         </button>
 
                         <!-- Close button -->
+                        </div>
+
+                        <div class="tooltip tooltip-bottom" data-tip="Close">
                         <button @click="closeModal"
-                            class="btn btn-circle btn-sm bg-base-100/80 backdrop-blur-sm border-base-300 hover:bg-error hover:text-error-content hover:border-error transition-colors shadow-md">
+                            class="btn btn-circle btn-sm bg-base-100/80 backdrop-blur-sm border-base-300 hover:bg-error hover:text-error-content hover:border-error transition-colors shadow-md"
+                            aria-label="Close">
                             <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
                                 stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                     d="M6 18L18 6M6 6l12 12" />
                             </svg>
                         </button>
+                        </div>
                     </div>
 
                     <!-- Header: character strip -->
