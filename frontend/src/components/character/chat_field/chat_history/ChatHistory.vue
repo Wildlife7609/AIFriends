@@ -223,6 +223,13 @@ defineExpose({ scrollToBottom })
                 </div>
             </div>
 
+            <!-- System notice (e.g. photo failed, key problem): not said by the character, not saved -->
+            <div v-else-if="msg.role === 'system'" class="flex justify-center">
+                <p class="max-w-[90%] text-center text-xs text-white/70 bg-black/40 backdrop-blur-md rounded-full px-4 py-1.5">
+                    {{ msg.content }}
+                </p>
+            </div>
+
             <!-- Assistant message -->
             <div v-else-if="msg.role === 'assistant'" class="flex items-end gap-2">
                 <div class="avatar shrink-0">

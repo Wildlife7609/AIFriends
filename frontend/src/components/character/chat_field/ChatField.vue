@@ -81,6 +81,16 @@ function handlePushBackMessage(msg) {
     chatHistoryRef.value?.scrollToBottom()
 }
 
+// 系统提示（不是角色说的话、不保存）：居中显示。如果角色那条回复还是空的"正在输入"占位，先移除它
+function handleSystemNotice(text) {
+    const last = history.value[history.value.length - 1]
+    if (last && last.role === 'assistant' && !last.content && last.message_type !== 'image') {
+        history.value.pop()
+    }
+    history.value.push({ role: 'system', content: text, time: new Date().toISOString() })
+    chatHistoryRef.value?.scrollToBottom()
+}
+
 function handleAddToLastMessage(delta, meta) {
     // Find the last assistant message that is NOT an image, to avoid overwriting image content
     const last = [...history.value].reverse().find(msg => msg.role === 'assistant' && msg.message_type !== 'image')
@@ -152,11 +162,7 @@ function handleImagePending(parentMessageId) {
                 // 生图失败（如免费 Key 不支持）：停止等待，在对话里说明原因
                 clearInterval(pollInterval)
                 activePollIntervals.value = activePollIntervals.value.filter(i => i !== pollInterval)
-                handlePushBackMessage({
-                    role: 'assistant',
-                    content: `⚠️ ${res.data.msg}`,
-                    time: new Date().toISOString()
-                })
+                handleSystemNotice(`⚠️ ${res.data.msg}`)
                 if (isGeminiKeyError(res.data.code)) geminiKey.reportProblem(res.data.code, res.data.msg)
             } else {
                 console.log(`📸 [handleImagePending] Image still generating... (Attempt ${attempts}/${maxAttempts})`)
@@ -507,6 +513,7 @@ defineExpose({ showModal })
                         <InputField v-if="friend" ref="input-ref" :friendId="friend.friend_id"
                             :voiceEnabled="autoplayVoice" @pushBackMessage="handlePushBackMessage"
                             @addToLastMessage="handleAddToLastMessage"
+                            @systemNotice="handleSystemNotice"
                             @stopAudio="stopCurrentMessageAudio" @audioChunk="handleAudioChunk" @initAudioStream="initAudioStream"
                             @imagePending="handleImagePending" />
                     </div>

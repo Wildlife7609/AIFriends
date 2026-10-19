@@ -23,7 +23,8 @@ const emit = defineEmits([
     'stopAudio',
     'audioChunk',
     'initAudioStream',
-    'imagePending'
+    'imagePending',
+    'systemNotice'
 ])
 
 const inputText = ref('')
@@ -214,8 +215,8 @@ const handleSend = async () => {
             onmessage(json, isDone) {
                 if (isDone) return
                 if (json.error) {
-                    // 回复失败（如 Gemini Key 失效）：在对话里显示原因
-                    emit('addToLastMessage', `⚠️ ${json.error}`)
+                    // 回复失败（如 Gemini Key 失效）：以系统提示显示原因，而不是写进角色的气泡
+                    emit('systemNotice', `⚠️ ${json.error}`)
                     if (isGeminiKeyError(json.code)) geminiKey.reportProblem(json.code, json.error)
                 } else if (json.warning) {
                     // 文字已回复，仅语音失败：只在全局提示条中提示
@@ -237,7 +238,7 @@ const handleSend = async () => {
                     return
                 }
                 console.error(err)
-                emit('addToLastMessage', isGeminiKeyError(err.code) ? `⚠️ ${err.message}` : '[Error getting response]')
+                emit('systemNotice', isGeminiKeyError(err.code) ? `⚠️ ${err.message}` : "⚠️ Couldn't get a reply. Please try again.")
             }
         })
     } catch (err) {
