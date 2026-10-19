@@ -79,6 +79,9 @@ class AgentService:
         self.photo_requested = photo_requested
         self.search_requested = search_requested
         self.search_failed = False  # 联网搜索不可用（免费 Key 不支持或额度用完）时改为不联网回答
+        # 模型实际搜索了什么（开了联网，模型也可能判断不需要搜索），用来告诉用户这条回复是否联网
+        self.search_queries: list[str] = []
+        self.search_sources: list[str] = []
         self.character = friend.character
         self.character_detail = getattr(friend.character, 'detail', None)
         self.user_message_text = user_message_text
@@ -186,6 +189,20 @@ class AgentService:
             )
 
         return "\n\n".join(parts)
+
+    def _record_search(self, response):
+        """从 Gemini 返回的 grounding_metadata 中记下搜索词和来源网站。"""
+        grounding = (getattr(response, 'response_metadata', None) or {}).get('grounding_metadata') or {}
+        for query in grounding.get('web_search_queries') or []:
+            if query and query not in self.search_queries:
+                self.search_queries.append(query)
+        for chunk in grounding.get('grounding_chunks') or []:
+            # 来源的 uri 是 Google 的跳转链接，title 通常就是网站域名
+            title = ((chunk or {}).get('web') or {}).get('title')
+            if title and title not in self.search_sources:
+                self.search_sources.append(title)
+        if grounding:
+            logger.info("🌐 [联网搜索] 搜索词=%s 来源=%s", self.search_queries, self.search_sources)
 
     def _async_generate_and_save_image(self, scene_desc: str):
         """后台线程方法：执行实际图片生成，并在主消息保存后存入数据库。"""
@@ -366,6 +383,8 @@ class AgentService:
                 self.search_failed = True
                 messages[0] = SystemMessage(content=self.build_prompt(search_failed=True))
                 response = llm_without_search.invoke(messages)
+            if self.search_requested and not self.search_failed:
+                self._record_search(response)
             return {"messages": [response]}
 
         workflow = StateGraph(AgentState)

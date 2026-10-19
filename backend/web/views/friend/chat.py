@@ -233,10 +233,13 @@ class FriendChatView(APIView):
                         ai_response_text
                     )
 
-                    # 用户要求联网但搜索不可用时，回复已改为不联网生成，这里提示原因
+                    # 用户点了联网：告诉用户这条回复到底有没有联网（失败 / 搜了什么 / 不需要搜索）
                     if agent_service.search_failed:
                         unavailable = search_unavailable()
                         yield f"data: {json.dumps({'warning': unavailable.msg, 'code': unavailable.code}, ensure_ascii=False)}\n\n"
+                    elif search_requested:
+                        search_info = {'queries': agent_service.search_queries[:3], 'sources': agent_service.search_sources[:5]}
+                        yield f"data: {json.dumps({'search': search_info}, ensure_ascii=False)}\n\n"
 
                     # Save main text message to DB early (so we have its ID for reply_to)
                     new_message = save_to_db()
@@ -285,8 +288,9 @@ class FriendChatView(APIView):
                             logger.error("\n❌ [TTS STREAM ERROR] error=%s", e, exc_info=True)
                             # 文字回复已经发出，语音失败只提示原因，不中断对话
                             key_error = classify_gemini_error(e)
-                            if key_error:
-                                yield f"data: {json.dumps({'warning': key_error.msg, 'code': key_error.code}, ensure_ascii=False)}\n\n"
+                            reason = key_error.msg if key_error else "Something went wrong while generating it."
+                            code = key_error.code if key_error else 'tts_failed'
+                            yield f"data: {json.dumps({'warning': f'No voice for this reply. {reason}', 'code': code}, ensure_ascii=False)}\n\n"
 
                     # Send final text message meta event (containing complete audio_url and usage stats)
                     if new_message:

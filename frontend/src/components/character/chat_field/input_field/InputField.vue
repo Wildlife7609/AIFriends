@@ -40,6 +40,15 @@ const showToolMenu = ref(false)
 const photoOn = ref(false)
 const searchOn = ref(false)
 
+// 联网结果的系统提示：搜索词 + 来源网站；开了联网但模型判断不需要搜索时也说明
+function describeSearch({ queries = [], sources = [] }) {
+    if (!queries.length && !sources.length) return '🌐 Web search was on, but this reply didn\'t need a search.'
+    let text = '🌐 Searched the web'
+    if (queries.length) text += ` for ${queries.map(q => `"${q}"`).join(', ')}`
+    if (sources.length) text += ` · Sources: ${sources.join(', ')}`
+    return text
+}
+
 function choosePhoto() {
     if (geminiKey.photoUnavailable) return
     photoOn.value = true
@@ -224,8 +233,12 @@ const handleSend = async () => {
                     emit('systemNotice', `⚠️ ${json.error}`)
                     if (isGeminiKeyError(json.code)) geminiKey.reportProblem(json.code, json.error)
                 } else if (json.warning) {
-                    // 文字已回复，仅语音失败：只在全局提示条中提示
+                    // 文字已回复，但联网或语音没成功：在对话里提示原因；Key 的问题同时显示在顶部提示条
+                    emit('systemNotice', `⚠️ ${json.warning}`)
                     if (isGeminiKeyError(json.code)) geminiKey.reportProblem(json.code, json.warning)
+                } else if (json.search) {
+                    // 点了联网：告诉用户这条回复是否真的搜索了，搜了什么
+                    emit('systemNotice', describeSearch(json.search))
                 } else if (json.content) {
                     emit('addToLastMessage', json.content)
                 } else if (json.audio) {

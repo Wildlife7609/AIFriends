@@ -46,11 +46,13 @@ class FakeGemini(BaseChatModel):
     代替 ChatGoogleGenerativeAI 的假聊天模型。
     - 被强制调用 generate_selfie 时，返回这个工具调用；
     - 绑定了 google_search 且 search_fails=True 时，像免费 Key 一样抛出 429；
+    - 绑定了 google_search 且 searches=True 时，像真的搜索过一样返回 grounding_metadata；
     - 其余情况流式返回 reply。
     calls 记录每次调用时的工具设置和系统提示，供测试检查。
     """
     reply: str = "Hello from the fake model"
     search_fails: bool = False
+    searches: bool = True  # 开了联网时模型是否真的搜索（False：模型判断不需要搜索）
     fail_with: Any = None  # 设置后每次调用都抛出这个异常（模拟 Google 服务器错误等）
     tool_choice: Optional[str] = None
     with_search: bool = False
@@ -76,7 +78,13 @@ class FakeGemini(BaseChatModel):
                 'name': 'generate_selfie', 'args': {'scene_description': 'on a beach at sunset'},
                 'id': 'call_selfie', 'type': 'tool_call',
             }])
-        return AIMessage(content=self.reply)
+        metadata = {}
+        if self.with_search and self.searches:
+            metadata['grounding_metadata'] = {
+                'web_search_queries': ['fake search query'],
+                'grounding_chunks': [{'web': {'title': 'example.com', 'uri': 'https://example.com/x'}}],
+            }
+        return AIMessage(content=self.reply, response_metadata=metadata)
 
     def _generate(self, messages, stop=None, run_manager=None, **kwargs) -> ChatResult:
         return ChatResult(generations=[ChatGeneration(message=self._respond(messages))])
@@ -89,8 +97,10 @@ class FakeGemini(BaseChatModel):
                 'name': call['name'], 'args': json.dumps(call['args']), 'id': call['id'], 'index': 0,
             }]))
             return
-        for word in message.content.split(' '):
-            yield ChatGenerationChunk(message=AIMessageChunk(content=word + ' '))
+        words = message.content.split(' ')
+        for i, word in enumerate(words):
+            metadata = message.response_metadata if i == len(words) - 1 else {}
+            yield ChatGenerationChunk(message=AIMessageChunk(content=word + ' ', response_metadata=metadata))
 
 
 class FakeGenaiClient:

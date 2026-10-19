@@ -117,6 +117,48 @@ def test_search_falls_back_without_search():
         transaction.set_rollback(True)
 
 
+def test_search_reports_what_was_searched():
+    """点了 🌐 且搜索成功：告诉前端搜了什么、来源是哪些网站；模型判断不需要搜索时也要说明。"""
+    print("=== Testing Web Search Report ===")
+    for searches, expected in [
+        (True, {'queries': ['fake search query'], 'sources': ['example.com']}),
+        (False, {'queries': [], 'sources': []}),
+    ]:
+        with transaction.atomic():
+            user, friend = _setup('tmp_chat_search_report')
+            response, events = _chat(user, friend, FakeGemini(reply='the answer', searches=searches), search=True)
+            search_event = next((e['search'] for e in events if 'search' in e), None)
+            assert search_event == expected and not any('warning' in e for e in events), events
+            print(f"✅ {'搜索成功' if searches else '不需要搜索'}: 前端收到 {search_event}")
+            transaction.set_rollback(True)
+
+    with transaction.atomic():
+        user, friend = _setup('tmp_chat_no_search')
+        response, events = _chat(user, friend, FakeGemini(reply='hi'))
+        assert not any('search' in e for e in events), events
+        print("✅ 没点联网：不发送联网信息")
+        transaction.set_rollback(True)
+
+
+def test_voice_failure_is_reported():
+    """文字已回复但语音生成失败（如 Google 繁忙）：保存文字，并告诉前端这条没有语音及原因。"""
+    print("=== Testing Voice Failure ===")
+    with transaction.atomic():
+        user, friend = _setup('tmp_chat_voice_fail')
+
+        def busy_tts(*args, **kwargs):
+            raise server_busy_error()
+            yield
+
+        with patch('web.views.friend.chat.synthesize_audio_stream', busy_tts):
+            response, events = _chat(user, friend, FakeGemini(reply='hello'), voice_enabled=True)
+        warning = next((e for e in events if 'warning' in e), None)
+        assert warning and warning['code'] == 'service_unavailable' and warning['warning'].startswith('No voice'), events
+        assert Message.objects.filter(friend=friend).count() == 1
+        print(f"✅ 文字已保存，收到提示: {warning['warning']}")
+        transaction.set_rollback(True)
+
+
 def test_chat_errors_are_reported_not_saved():
     """
     Google 服务器繁忙（503）或其他意外错误：前端收到明确的错误事件，数据流正常结束，
@@ -159,5 +201,7 @@ if __name__ == '__main__':
     test_photo_free_key_fails_with_reason()
     test_photo_success_saves_image()
     test_search_falls_back_without_search()
+    test_search_reports_what_was_searched()
+    test_voice_failure_is_reported()
     test_chat_errors_are_reported_not_saved()
     test_chat_without_key()
