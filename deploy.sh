@@ -18,9 +18,17 @@ if grep -qE '^DEBUG=["'\'']?[Tt]rue' backend/.env; then
     echo "❌ backend/.env 中 DEBUG=True，禁止部署到生产环境，请改为 DEBUG=False"
     exit 1
 fi
+# 数据库每日备份的私有存储桶（见 docs/BACKUP.md）；未设置时只提示，不安装定时备份
+DB_BACKUP_BUCKET=$(grep -E '^DB_BACKUP_BUCKET=' backend/.env | cut -d= -f2- | tr -d "'\"")
+if [ -z "$DB_BACKUP_BUCKET" ]; then
+    echo "⚠️  backend/.env 中没有设置 DB_BACKUP_BUCKET，本次不会安装每日数据库备份"
+fi
 VM_ZONE=${VM_ZONE:-us-west1-a}
 SSH_PORT=${SSH_PORT:-22}   # 若未设置则默认 22
 REMOTE_PATH="/home/${VM_USER}/aifriends"
+COMPOSE="docker compose --project-directory ${REMOTE_PATH} -f ${REMOTE_PATH}/docker-compose.yml"
+# 每天 UTC 10:15（太平洋时间凌晨 3 点左右）备份一次，结果追加到 backup.log
+BACKUP_CRON="15 10 * * * { date -u; ${COMPOSE} exec -T web python manage.py backup_db; } >> ${REMOTE_PATH}/backup.log 2>&1"
 IMAGE_TAG="us-west1-docker.pkg.dev/${GCP_PROJECT}/aifriends-repo/aifriends:latest"
 
 # 动态获取 VM 公网 IP（无需硬编码）
@@ -79,6 +87,15 @@ ssh ${SSH_OPTS} ${VM_USER}@${VM_IP} bash << EOF
         sudo systemctl reload caddy
     fi
 
+    # 部署前先备份数据库：新版本的数据库迁移出问题时可以恢复
+    if [ -n "${DB_BACKUP_BUCKET}" ]; then
+        if ${COMPOSE} exec -T -e DB_BACKUP_BUCKET=${DB_BACKUP_BUCKET} web python manage.py backup_db; then
+            echo "✅ 部署前数据库备份完成"
+        else
+            echo "⚠️  部署前数据库备份失败（见上方信息），继续部署"
+        fi
+    fi
+
     # 拉取最新镜像
     cd ${REMOTE_PATH}
     docker compose pull
@@ -98,6 +115,12 @@ ssh ${SSH_OPTS} ${VM_USER}@${VM_IP} bash << EOF
         curl -s -f http://127.0.0.1:8000/api/homepage/index/ > /dev/null || true
     done
     echo "🔥 服务预热完成 (All workers hot)！"
+
+    # 安装（或更新）每日数据库备份的定时任务；同一条任务只保留一份
+    if [ -n "${DB_BACKUP_BUCKET}" ]; then
+        ( crontab -l 2>/dev/null | grep -v 'manage.py backup_db'; echo '${BACKUP_CRON}' ) | crontab -
+        echo "🗄️  每日数据库备份已安装（gs://${DB_BACKUP_BUCKET}/db/，日志: ${REMOTE_PATH}/backup.log）"
+    fi
 EOF
 
 echo "=================================================="

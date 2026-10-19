@@ -11,7 +11,7 @@ services:
       # 只绑定到 127.0.0.1，防止绕过 Caddy 直接访问
       - "127.0.0.1:8000:8000"
     env_file:
-      # 包含 GEMINI_API_KEY, SECRET_KEY, DEBUG, ALLOWED_HOSTS 等
+      # 包含 SECRET_KEY, DEBUG, ALLOWED_HOSTS, GEMINI_KEY_ENCRYPTION_KEY, DB_BACKUP_BUCKET 等
       - .env
     environment:
       # 优先级高于 env_file：.env 中的 GOOGLE_APPLICATION_CREDENTIALS 是本地开发路径，
