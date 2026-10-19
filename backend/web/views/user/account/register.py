@@ -8,16 +8,13 @@ from django.contrib.auth.models import User
 
 logger = logging.getLogger('django')
 
-# 注册功能总开关：以后想开放注册，直接改为 True 即可
-ALLOW_REGISTRATION = False
-
 
 class RegisterView(APIView):
     throttle_classes = [RealIPScopedRateThrottle]
     throttle_scope = 'login'
 
     def post(self, request):
-        if not ALLOW_REGISTRATION:
+        if not settings.ALLOW_REGISTRATION:
             return Response({
                 'result': False,
                 'msg': 'Registration is currently unavailable.'

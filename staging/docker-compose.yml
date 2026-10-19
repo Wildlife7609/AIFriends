@@ -1,0 +1,33 @@
+# 本地预发环境：和线上相同的镜像与 Caddy 结构，但数据、密钥、存储全部独立。
+# 由 staging/start.sh 启动，不要直接用于线上。
+name: aifriends-staging
+
+services:
+  web:
+    image: aifriends:staging
+    restart: unless-stopped
+    env_file:
+      - ${STAGING_DIR}/staging.env
+    volumes:
+      - ${STAGING_DIR}/data:/app/data
+      - ${STAGING_DIR}/lancedb:/app/lancedb
+      - staticfiles:/app/staticfiles
+      - media:/app/media
+
+  caddy:
+    image: caddy:2.11
+    restart: unless-stopped
+    ports:
+      # 只在本机访问
+      - "127.0.0.1:8080:80"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - staticfiles:/srv/static:ro
+      - media:/srv/media:ro
+    depends_on:
+      - web
+
+volumes:
+  # start.sh 每次启动前会删除这两个卷，保证静态文件来自最新镜像
+  staticfiles:
+  media:

@@ -1,0 +1,19 @@
+# 本地预发环境的 Caddy 配置，结构与线上 Caddyfile 一致（没有 HTTPS 证书）。
+:80 {
+    handle_path /static/* {
+        encode gzip zstd
+        root * /srv/static
+        file_server
+    }
+
+    # 线上图片走 GCS，/media/* 一律 404；本地预发环境图片存在本地，
+    # 由 Caddy 只从媒体目录提供（不经过 Django，不会暴露其他文件）
+    handle_path /media/* {
+        root * /srv/media
+        file_server
+    }
+
+    handle {
+        reverse_proxy web:8000
+    }
+}

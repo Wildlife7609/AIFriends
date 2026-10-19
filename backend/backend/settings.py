@@ -28,6 +28,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-dev-only-change-me')
 DEBUG = os.getenv('DEBUG', 'False') == 'True'
+# 注册开关：默认关闭，在 .env 中设置 ALLOW_REGISTRATION=True 开放注册
+ALLOW_REGISTRATION = os.getenv('ALLOW_REGISTRATION', 'False') == 'True'
 # 加密用户 Gemini API Key 的 Fernet 密钥，与 SECRET_KEY 分开，便于各自更换（web/checks.py 校验）
 GEMINI_KEY_ENCRYPTION_KEY = os.getenv('GEMINI_KEY_ENCRYPTION_KEY', '')
 ALLOWED_HOSTS = os.getenv('ALLOWED_HOSTS', '127.0.0.1,localhost,aifriends.de5.net').split(',')
