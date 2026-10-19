@@ -14,6 +14,8 @@ from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResu
 from rest_framework.test import force_authenticate
 
 FAKE_KEY = "AIzaSy" + "TestOnlyKey0000000000000000abcd"
+# Google 返回的"搜索建议"HTML（真实内容是带 Google 样式的搜索词按钮）
+FAKE_SEARCH_SUGGESTIONS = '<div class="container"><a class="chip" href="https://www.google.com/search?q=fake">fake</a></div>'
 # 1x1 PNG
 FAKE_IMAGE_BYTES = bytes.fromhex(
     "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
@@ -52,7 +54,7 @@ class FakeGemini(BaseChatModel):
     """
     reply: str = "Hello from the fake model"
     search_fails: bool = False
-    searches: bool = True  # 开了联网时模型是否真的搜索（False：模型判断不需要搜索）
+    searches: bool = True  # 开着联网时模型是否真的搜索（False：模型判断不需要搜索）
     fail_with: Any = None  # 设置后每次调用都抛出这个异常（模拟 Google 服务器错误等）
     tool_choice: Optional[str] = None
     with_search: bool = False
@@ -83,6 +85,7 @@ class FakeGemini(BaseChatModel):
             metadata['grounding_metadata'] = {
                 'web_search_queries': ['fake search query'],
                 'grounding_chunks': [{'web': {'title': 'example.com', 'uri': 'https://example.com/x'}}],
+                'search_entry_point': {'rendered_content': FAKE_SEARCH_SUGGESTIONS},
             }
         return AIMessage(content=self.reply, response_metadata=metadata)
 

@@ -256,6 +256,41 @@ function toggleAutoplay() {
     }
 }
 
+// 🌐 联网开关：每个对话单独记住，默认关闭。开着时角色需要现实信息才会搜索（不是每条都搜）
+const webSearch = ref(false)
+
+watch(() => props.friend?.friend_id, (newId) => {
+    if (newId) webSearch.value = localStorage.getItem(`web_search_friend_${newId}`) === 'true'
+}, { immediate: true })
+
+function setWebSearch(on) {
+    webSearch.value = on
+    if (props.friend?.friend_id) {
+        localStorage.setItem(`web_search_friend_${props.friend.friend_id}`, String(on))
+    }
+}
+
+function toggleWebSearch() {
+    if (!webSearch.value && geminiKey.searchUnavailable) {
+        toast.show("Web search isn't available with your Gemini API key — Google's free tier doesn't include it.", 'error', 4000)
+        return
+    }
+    setWebSearch(!webSearch.value)
+    const name = props.friend?.character?.name || 'Your friend'
+    toast.show(webSearch.value ? `Web search on — ${name} can look things up when needed` : 'Web search off', 'success')
+}
+
+// 联网用不了（免费 Key 等）：关掉开关，提示已经显示在对话里
+function handleSearchUnavailable() {
+    setWebSearch(false)
+}
+
+// 模型真的联网搜索了：把 Google 的搜索建议挂到这条回复下（按条款不保存，刷新后不再显示）
+function handleSearchSuggestions(html) {
+    const last = [...history.value].reverse().find(msg => msg.role === 'assistant' && msg.message_type !== 'image')
+    if (last) last.search_suggestions = html
+}
+
 const initAudioStream = () => {
     pcmRemainder = null
     ignoreIncomingChunks.value = false
@@ -455,6 +490,20 @@ defineExpose({ showModal })
 
                     <!-- Controls: top-right, same as original -->
                     <div class="absolute top-4 right-4 z-50 flex items-center gap-2">
+                        <!-- Web Search Toggle -->
+                        <button @click="toggleWebSearch"
+                            class="btn btn-circle btn-sm bg-base-100/80 backdrop-blur-sm border-base-300 hover:bg-base-200 transition-colors shadow-md text-base-content"
+                            :class="{ 'opacity-50': geminiKey.searchUnavailable }"
+                            :title="geminiKey.searchUnavailable ? 'Web search needs a Gemini API key with billing enabled'
+                                : webSearch ? 'Web search on' : 'Web search off'"
+                            aria-label="Web search">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2"
+                                stroke="currentColor" class="w-4 h-4" :class="webSearch ? 'text-primary' : 'text-base-content/60'">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M12 21a9.004 9.004 0 0 0 8.716-6.747M12 21a9.004 9.004 0 0 1-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 0 1 7.843 4.582M12 3a8.997 8.997 0 0 0-7.843 4.582m15.686 0A11.953 11.953 0 0 1 12 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0 1 21 12c0 .778-.099 1.533-.284 2.253m0 0A17.919 17.919 0 0 1 12 16.5c-3.162 0-6.133-.815-8.716-2.247m0 0A9.015 9.015 0 0 1 3 12c0-1.605.42-3.113 1.157-4.418" />
+                            </svg>
+                        </button>
+
                         <!-- Autoplay Voice Toggle -->
                         <button @click="toggleAutoplay"
                             class="btn btn-circle btn-sm bg-base-100/80 backdrop-blur-sm border-base-300 hover:bg-base-200 transition-colors shadow-md text-base-content"
@@ -516,7 +565,9 @@ defineExpose({ showModal })
                         <InputField v-if="friend" ref="input-ref" :friendId="friend.friend_id"
                             :voiceEnabled="autoplayVoice" @pushBackMessage="handlePushBackMessage"
                             @addToLastMessage="handleAddToLastMessage"
+                            :webSearch="webSearch"
                             @systemNotice="handleSystemNotice"
+                            @searchSuggestions="handleSearchSuggestions" @searchUnavailable="handleSearchUnavailable"
                             @stopAudio="stopCurrentMessageAudio" @audioChunk="handleAudioChunk" @initAudioStream="initAudioStream"
                             @imagePending="handleImagePending" />
                     </div>

@@ -92,7 +92,8 @@ def search_unavailable() -> GeminiKeyError:
     return GeminiKeyError(
         'gemini_search_unavailable',
         "Web search isn't available with your Gemini API key — Google's free tier doesn't include it, "
-        "or your search quota is used up. This reply was answered without searching.",
+        "or your search quota is used up. This reply was answered without searching, and web search "
+        "has been turned off for this chat.",
         status=402,
     )
 

@@ -71,17 +71,17 @@ class AgentService:
         api_key: str,
         voice_enabled: bool = False,
         photo_requested: bool = False,
-        search_requested: bool = False,
+        search_allowed: bool = False,
     ):
         self.friend = friend
         self.api_key = api_key  # 聊天用户自己的 Gemini Key
-        # 用户在输入框 ＋ 菜单里为这一条消息选择的功能（单次有效，默认都是纯聊天）
+        # 📷：用户为这一条消息点了照片（单次有效，必须生成）
         self.photo_requested = photo_requested
-        self.search_requested = search_requested
+        # 🌐：这个对话开着联网开关，模型需要时才会搜索（挂上工具不等于一定搜索）
+        self.search_allowed = search_allowed
         self.search_failed = False  # 联网搜索不可用（免费 Key 不支持或额度用完）时改为不联网回答
-        # 模型实际搜索了什么（开了联网，模型也可能判断不需要搜索），用来告诉用户这条回复是否联网
-        self.search_queries: list[str] = []
-        self.search_sources: list[str] = []
+        # 模型真的搜索了时，Google 要求在回复旁原样显示的"搜索建议"（HTML），按条款不能保存
+        self.search_suggestions_html = ''
         self.character = friend.character
         self.character_detail = getattr(friend.character, 'detail', None)
         self.user_message_text = user_message_text
@@ -162,47 +162,35 @@ class AgentService:
             )
         else:
             photo_rules.append(
-                "- You cannot send photos in this turn. If the user asks for a photo or selfie, tell them in character to tap "
-                "＋ next to the message box and choose Photo. Never claim that you sent a photo."
+                "- You cannot send a photo in this reply. If the user asks for one, say in character that you can't right "
+                "now. Never claim that you sent a photo."
             )
         parts.append("\n".join(photo_rules))
 
-        # 5. 联网：只有用户为这一条消息点了 🌐 才能搜索
-        if self.search_requested and search_failed:
+        # 5. 联网：对话开着 🌐 开关时才挂 google_search，由模型判断是否需要搜索
+        if self.search_allowed and not search_failed:
             parts.append(
                 "[Web Search]\n"
-                "The user asked for a web search, but it isn't available with their Gemini API key. "
-                "Answer from what you know, and briefly mention in character that you couldn't look it up."
-            )
-        elif self.search_requested:
-            parts.append(
-                "[Web Search]\n"
-                "The user turned on web search for this message. Use google_search to look up current real-world "
-                "information relevant to their message before answering, then answer in character."
+                "You can use google_search. Use it only when the user asks about real-world facts you can't be sure of, "
+                "such as news, weather, prices, scores or recent events. Don't search for casual chat or for things in "
+                "your own story and world. Answer in character."
             )
         else:
             parts.append(
                 "[Web Search]\n"
-                "You cannot browse the internet in this turn. If the user asks about recent news, live scores, prices, "
-                "weather or other real-time facts, don't guess or make them up. Say you'd need to look it up, and tell "
-                "them to tap ＋ next to the message box and choose Web search, then ask again."
+                "You cannot look anything up right now. If the user asks about news, weather, prices, scores or other "
+                "real-time facts, don't guess or make them up; say in character that you can't check that right now."
             )
 
         return "\n\n".join(parts)
 
-    def _record_search(self, response):
-        """从 Gemini 返回的 grounding_metadata 中记下搜索词和来源网站。"""
+    def _record_search_suggestions(self, response):
+        """模型真的搜索了时，Gemini 在 grounding_metadata 里返回搜索词和现成的"搜索建议"HTML。"""
         grounding = (getattr(response, 'response_metadata', None) or {}).get('grounding_metadata') or {}
-        for query in grounding.get('web_search_queries') or []:
-            if query and query not in self.search_queries:
-                self.search_queries.append(query)
-        for chunk in grounding.get('grounding_chunks') or []:
-            # 来源的 uri 是 Google 的跳转链接，title 通常就是网站域名
-            title = ((chunk or {}).get('web') or {}).get('title')
-            if title and title not in self.search_sources:
-                self.search_sources.append(title)
-        if grounding:
-            logger.info("🌐 [联网搜索] 搜索词=%s 来源=%s", self.search_queries, self.search_sources)
+        rendered = (grounding.get('search_entry_point') or {}).get('rendered_content') or ''
+        if rendered:
+            self.search_suggestions_html = rendered
+            logger.info("🌐 [联网搜索] 模型搜索了: %s", grounding.get('web_search_queries'))
 
     def _async_generate_and_save_image(self, scene_desc: str):
         """后台线程方法：执行实际图片生成，并在主消息保存后存入数据库。"""
@@ -341,7 +329,7 @@ class AgentService:
 
         # 只有用户为这一条消息点了 🌐 才挂载 google_search
         bound_tools: list[Any] = list(tools)
-        if self.search_requested:
+        if self.search_allowed:
             bound_tools.append({"google_search": {}})
             logger.info("🌐 [工具挂载] 用户点了联网按钮，挂载 google_search")
 
@@ -354,7 +342,7 @@ class AgentService:
         # 强制调用只能用于函数工具，所以这一轮不带 google_search
         llm_must_take_photo = base_llm.bind_tools(tools, tool_choice="generate_selfie") if self.photo_requested else None
         # Gemini 3+ 的免费版不提供联网搜索（Google 只返回笼统的 429），失败时改用不带搜索的模型回答
-        llm_without_search = base_llm.bind_tools(tools) if self.search_requested else None
+        llm_without_search = base_llm.bind_tools(tools) if self.search_allowed else None
 
         def call_model(state: AgentState):
             messages = list(state.messages)
@@ -374,7 +362,7 @@ class AgentService:
             except Exception as e:
                 error = classify_gemini_error(e)
                 search_unavailable = (
-                    llm is llm_with_tools and self.search_requested
+                    llm is llm_with_tools and self.search_allowed
                     and error and error.code in ('gemini_quota_exceeded', 'gemini_paid_required')
                 )
                 if not search_unavailable:
@@ -383,8 +371,8 @@ class AgentService:
                 self.search_failed = True
                 messages[0] = SystemMessage(content=self.build_prompt(search_failed=True))
                 response = llm_without_search.invoke(messages)
-            if self.search_requested and not self.search_failed:
-                self._record_search(response)
+            if self.search_allowed and not self.search_failed:
+                self._record_search_suggestions(response)
             return {"messages": [response]}
 
         workflow = StateGraph(AgentState)

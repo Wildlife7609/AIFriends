@@ -16,6 +16,11 @@ const props = defineProps({
     voiceEnabled: {
         type: Boolean,
         default: true
+    },
+    // 这个对话的联网开关（在右上角设置）：开着时模型需要现实信息才会搜索
+    webSearch: {
+        type: Boolean,
+        default: false
     }
 })
 
@@ -26,7 +31,9 @@ const emit = defineEmits([
     'audioChunk',
     'initAudioStream',
     'imagePending',
-    'systemNotice'
+    'systemNotice',
+    'searchSuggestions',
+    'searchUnavailable'
 ])
 
 const inputText = ref('')
@@ -35,29 +42,15 @@ const inputRef = ref(null)
 // Audio / Recording states
 const inputMode = ref('text') // 'text' or 'voice'
 
-// ＋ 菜单：为下一条消息要一张照片 / 联网搜索。单次有效，发送后自动关闭（大多数时候都是纯聊天）
-const showToolMenu = ref(false)
+// 📷：为下一条消息要一张照片。单次有效，发送后自动取消（大多数时候都是纯聊天）
 const photoOn = ref(false)
-const searchOn = ref(false)
 
-// 联网结果的系统提示：搜索词 + 来源网站；开了联网但模型判断不需要搜索时也说明
-function describeSearch({ queries = [], sources = [] }) {
-    if (!queries.length && !sources.length) return '🌐 Web search was on, but this reply didn\'t need a search.'
-    let text = '🌐 Searched the web'
-    if (queries.length) text += ` for ${queries.map(q => `"${q}"`).join(', ')}`
-    if (sources.length) text += ` · Sources: ${sources.join(', ')}`
-    return text
-}
-
-function choosePhoto() {
-    if (geminiKey.photoUnavailable) return
-    photoOn.value = true
-    showToolMenu.value = false
-}
-
-function chooseSearch() {
-    searchOn.value = true
-    showToolMenu.value = false
+function togglePhoto() {
+    if (geminiKey.photoUnavailable) {
+        toast.show("Photos need a Gemini API key with billing enabled — Google's free tier doesn't include image generation.", 'error', 4000)
+        return
+    }
+    photoOn.value = !photoOn.value
 }
 const isSpeaking = ref(false)
 let currentAbortController = null
@@ -187,9 +180,8 @@ const handleSend = async () => {
     if (!text) return
 
     const photo = photoOn.value
-    const search = searchOn.value
+    const search = props.webSearch
     photoOn.value = false
-    searchOn.value = false
 
     handleStop()
 
@@ -233,12 +225,18 @@ const handleSend = async () => {
                     emit('systemNotice', `⚠️ ${json.error}`)
                     if (isGeminiKeyError(json.code)) geminiKey.reportProblem(json.code, json.error)
                 } else if (json.warning) {
-                    // 文字已回复，但联网或语音没成功：在对话里提示原因；Key 的问题同时显示在顶部提示条
+                    // 文字已回复，但联网或语音没成功：在对话里提示原因
                     emit('systemNotice', `⚠️ ${json.warning}`)
-                    if (isGeminiKeyError(json.code)) geminiKey.reportProblem(json.code, json.warning)
-                } else if (json.search) {
-                    // 点了联网：告诉用户这条回复是否真的搜索了，搜了什么
-                    emit('systemNotice', describeSearch(json.search))
+                    if (json.code === 'gemini_search_unavailable') {
+                        // 联网用不了（免费 Key 等）：关掉这个对话的联网开关，避免每条消息都重复失败
+                        geminiKey.reportSearchUnavailable()
+                        emit('searchUnavailable')
+                    } else if (isGeminiKeyError(json.code)) {
+                        geminiKey.reportProblem(json.code, json.warning)
+                    }
+                } else if (json.search_suggestions) {
+                    // 模型真的联网搜索了：Google 要求在这条回复下原样显示搜索建议
+                    emit('searchSuggestions', json.search_suggestions)
                 } else if (json.content) {
                     emit('addToLastMessage', json.content)
                 } else if (json.audio) {
@@ -317,54 +315,37 @@ defineExpose({ focus, close })
 
 <template>
     <div class="relative px-4 py-3 bg-black/50 backdrop-blur-md border-t border-white/10">
-        <!-- Selected one-shot tools for the next message -->
-        <div v-if="photoOn || searchOn" class="flex gap-2 mb-2">
-            <span v-if="photoOn" class="badge badge-primary gap-1 py-3">
+        <!-- The next message will come with a photo -->
+        <div v-if="photoOn" class="flex gap-2 mb-2">
+            <span class="badge badge-primary gap-1 py-3">
                 📷 Photo
                 <button type="button" class="opacity-70 hover:opacity-100" aria-label="Remove photo"
                     @click="photoOn = false">✕</button>
             </span>
-            <span v-if="searchOn" class="badge badge-secondary gap-1 py-3">
-                🌐 Web search
-                <button type="button" class="opacity-70 hover:opacity-100" aria-label="Remove web search"
-                    @click="searchOn = false">✕</button>
-            </span>
         </div>
 
         <div class="flex items-center gap-3">
-        <!-- ＋ Tools menu -->
-        <div class="relative shrink-0">
-            <button type="button" @click="showToolMenu = !showToolMenu"
-                class="w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200 border bg-white/5 border-white/10 text-white/70 hover:bg-white/10 hover:text-white"
-                title="Photo or web search for the next message">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2"
-                    stroke="currentColor" class="w-5 h-5">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                </svg>
-            </button>
-            <div v-if="showToolMenu" class="fixed inset-0 z-10" @click="showToolMenu = false"></div>
-            <ul v-if="showToolMenu"
-                class="menu absolute bottom-12 left-0 z-20 w-56 rounded-box bg-base-100 text-base-content shadow-xl">
-                <li :class="{ 'menu-disabled': geminiKey.photoUnavailable }">
-                    <button type="button" @click="choosePhoto"
-                        :title="geminiKey.photoUnavailable ? 'Photos need a Gemini API key with billing enabled' : ''">
-                        📷 Photo
-                        <span class="text-xs opacity-60">{{ geminiKey.photoUnavailable ? 'needs paid key' : 'this message' }}</span>
-                    </button>
-                </li>
-                <li>
-                    <button type="button" @click="chooseSearch">
-                        🌐 Web search
-                        <span class="text-xs opacity-60">this message</span>
-                    </button>
-                </li>
-            </ul>
-        </div>
+        <!-- 📷 Photo for the next message -->
+        <button type="button" @click="togglePhoto"
+            class="w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200 shrink-0 border"
+            :class="photoOn ? 'bg-primary border-primary text-primary-content shadow-lg shadow-primary/30'
+                : geminiKey.photoUnavailable ? 'bg-white/5 border-white/10 text-white/25'
+                : 'bg-white/5 border-white/10 text-white/50 hover:bg-white/10 hover:text-white/80'"
+            :title="geminiKey.photoUnavailable ? 'Photos need a Gemini API key with billing enabled' : 'Ask for a photo with this message'"
+            aria-label="Photo">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
+                stroke="currentColor" class="w-5 h-5">
+                <path stroke-linecap="round" stroke-linejoin="round"
+                    d="M6.827 6.175A2.31 2.31 0 0 1 5.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 0 0-1.134-.175 2.31 2.31 0 0 1-1.64-1.055l-.822-1.316a2.192 2.192 0 0 0-1.736-1.039 48.774 48.774 0 0 0-5.232 0 2.192 2.192 0 0 0-1.736 1.039l-.821 1.316Z" />
+                <path stroke-linecap="round" stroke-linejoin="round"
+                    d="M16.5 12.75a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0ZM18.75 10.5h.008v.008h-.008V10.5Z" />
+            </svg>
+        </button>
 
         <!-- Text area (Text Mode) -->
         <div v-if="inputMode === 'text'" class="flex-1 relative">
             <textarea ref="inputRef" autofocus v-model="inputText" @keydown="handleKeydown"
-                :placeholder="photoOn ? 'Describe the photo (optional)...' : searchOn ? 'What should I look up?' : 'Type a message...'" rows="1"
+                :placeholder="photoOn ? 'Describe the photo (optional)...' : 'Type a message...'" rows="1"
                 class="w-full resize-none rounded-2xl px-4 py-2.5 text-base leading-relaxed bg-white/10 border border-white/20 text-white placeholder-white/40 focus:outline-none focus:border-white/40 transition-all duration-200 max-h-32 overflow-y-auto backdrop-blur-sm"
                 style="field-sizing: content;" />
         </div>

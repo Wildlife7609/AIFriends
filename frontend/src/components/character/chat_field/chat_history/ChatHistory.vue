@@ -3,6 +3,7 @@ import { ref, nextTick, onMounted, onBeforeUnmount, watch } from 'vue'
 import { marked } from 'marked'
 import api from '@/js/http/api.js'
 import CONFIG_API from '@/js/config/config.js'
+import SearchSuggestions from './SearchSuggestions.vue'
 
 function resolveMediaUrl(url) {
     if (!url) return url
@@ -305,6 +306,8 @@ defineExpose({ scrollToBottom })
                         <div class="bg-white/15 backdrop-blur-md text-white rounded-2xl rounded-bl-sm px-4 py-2.5 text-base leading-relaxed shadow-md border border-white/10 markdown-content"
                             v-html="renderMarkdown(msg.content)">
                         </div>
+                        <!-- 这条回复用了联网搜索：Google 要求显示的搜索建议 -->
+                        <SearchSuggestions v-if="msg.search_suggestions" :html="msg.search_suggestions" />
                     </div>
                     <p class="text-xs text-white/30 mt-1 ml-1">{{ formatTime(msg.time) }}</p>
                 </div>

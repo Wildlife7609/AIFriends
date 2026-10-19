@@ -43,7 +43,7 @@ class FriendChatView(APIView):
             voice_enabled = request.data.get('voice_enabled', False)
             # 输入框 ＋ 菜单为这一条消息选择的功能（单次有效）
             photo_requested = request.data.get('photo') is True
-            search_requested = request.data.get('search') is True
+            search_allowed = request.data.get('search') is True
 
             if not friend_id:
                 return Response({'result': False, 'msg': 'friend_id is required.'}, status=400)
@@ -72,7 +72,7 @@ class FriendChatView(APIView):
                 api_key=api_key,
                 voice_enabled=voice_enabled,
                 photo_requested=photo_requested,
-                search_requested=search_requested,
+                search_allowed=search_allowed,
             )
             initial_messages = agent_service.get_initial_messages()
             
@@ -233,13 +233,13 @@ class FriendChatView(APIView):
                         ai_response_text
                     )
 
-                    # 用户点了联网：告诉用户这条回复到底有没有联网（失败 / 搜了什么 / 不需要搜索）
+                    # 联网开着但搜索不可用（免费 Key 等）：回复已改为不联网生成，提示原因，前端会关掉开关
                     if agent_service.search_failed:
                         unavailable = search_unavailable()
                         yield f"data: {json.dumps({'warning': unavailable.msg, 'code': unavailable.code}, ensure_ascii=False)}\n\n"
-                    elif search_requested:
-                        search_info = {'queries': agent_service.search_queries[:3], 'sources': agent_service.search_sources[:5]}
-                        yield f"data: {json.dumps({'search': search_info}, ensure_ascii=False)}\n\n"
+                    # 模型真的搜索了：Google 条款要求在这条回复旁原样显示搜索建议（只在本次显示，不保存）
+                    if agent_service.search_suggestions_html:
+                        yield f"data: {json.dumps({'search_suggestions': agent_service.search_suggestions_html}, ensure_ascii=False)}\n\n"
 
                     # Save main text message to DB early (so we have its ID for reply_to)
                     new_message = save_to_db()

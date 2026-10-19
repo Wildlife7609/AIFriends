@@ -25,9 +25,9 @@ def _service(friend, **flags):
 def test_prompt_follows_toggles():
     """
     测试照片 / 联网开关如何影响给 AI 的指令：
-    - 默认（纯聊天）：不能发照片、不能联网，用户要求时提示点 ＋。
+    - 默认（纯聊天）：不能发照片、不能联网；用户要求时角色用自己的方式说明，不提界面按钮（不出戏）。
     - 点了 📷：必须调用 generate_selfie。
-    - 点了 🌐：先搜索再回答；搜索不可用时改为说明没能查到。
+    - 开着 🌐：可以搜索，只在需要现实信息时用；搜索不可用时和没开联网一样，不编造。
     """
     print("=== Testing Prompt Follows Toggles ===")
 
@@ -37,20 +37,21 @@ def test_prompt_follows_toggles():
         friend = Friend.objects.create(me=user.userprofile, character=character)
 
         prompt = _service(friend).build_prompt()
-        assert 'You cannot send photos' in prompt and 'You cannot browse the internet' in prompt
-        print("✅ 纯聊天: 不能发照片、不能联网，并会提示用户点 ＋")
+        assert 'You cannot send a photo' in prompt and 'You cannot look anything up' in prompt
+        assert '＋' not in prompt and 'button' not in prompt
+        print("✅ 纯聊天: 不能发照片、不能联网，也不会让角色提界面按钮")
 
         prompt = _service(friend, photo_requested=True).build_prompt()
         assert 'Call generate_selfie exactly once' in prompt
         print("✅ 点了照片: 要求调用 generate_selfie")
 
-        prompt = _service(friend, search_requested=True).build_prompt()
-        assert 'Use google_search' in prompt
-        print("✅ 点了联网: 要求先搜索")
+        prompt = _service(friend, search_allowed=True).build_prompt()
+        assert 'You can use google_search' in prompt
+        print("✅ 开着联网: 可以搜索，需要时才用")
 
-        prompt = _service(friend, search_requested=True).build_prompt(search_failed=True)
-        assert "couldn't look it up" in prompt and 'Use google_search' not in prompt
-        print("✅ 联网不可用: 改为说明没能查到")
+        prompt = _service(friend, search_allowed=True).build_prompt(search_failed=True)
+        assert 'You cannot look anything up' in prompt and 'google_search' not in prompt
+        print("✅ 联网不可用: 不编造实时信息")
 
         transaction.set_rollback(True)
 
