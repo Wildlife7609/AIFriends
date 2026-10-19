@@ -1,6 +1,7 @@
 <script setup>
 import { ref, nextTick, onMounted, onBeforeUnmount, watch } from 'vue'
 import { marked } from 'marked'
+import DOMPurify from 'dompurify'
 import api from '@/js/http/api.js'
 import CONFIG_API from '@/js/config/config.js'
 import SearchSuggestions from './SearchSuggestions.vue'
@@ -171,11 +172,19 @@ function scrollToBottom() {
     })
 }
 
+// 开场白由角色作者填写，回复由模型生成（角色设定可以诱导模型输出任意内容），都不可信：
+// marked 会原样保留其中的 HTML，必须先用 DOMPurify 去掉脚本、事件属性等再交给 v-html。
+// 另外禁止表单、内嵌框架和 style，防止伪造登录框或盖住整个页面
+const SANITIZE_OPTIONS = {
+    FORBID_TAGS: ['style', 'form', 'input', 'button', 'textarea', 'select', 'iframe', 'object', 'embed'],
+    FORBID_ATTR: ['style'],
+}
+
 const renderMarkdown = (text) => {
     if (!text) return ''
     // 仅清理中括号音频/情绪标签，保留括号()或（）表示的动作/心情，排除 Markdown 链接形式
     const cleaned = text.replace(/\[[^\]]+\](?!\()/g, '')
-    return marked.parse(cleaned)
+    return DOMPurify.sanitize(marked.parse(cleaned), SANITIZE_OPTIONS)
 }
 
 const formatTime = (dateStr) => {
