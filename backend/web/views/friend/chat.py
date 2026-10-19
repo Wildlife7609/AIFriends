@@ -308,7 +308,11 @@ class FriendChatView(APIView):
 
                     yield "data: [DONE]\n\n"
                 finally:
-                    if not saved:
+                    # 用户中途打断（发下一条、关窗口）时连接断开，这里保存已经生成的部分；
+                    # 一个字都没有就不保存，否则会留下一条空回复，下一轮模型会回头去答它
+                    if not saved and not ai_response_text.strip():
+                        agent_service.notify_parent_saved(None)
+                    elif not saved:
                         try:
                             fallback_msg = save_to_db()
                             agent_service.notify_parent_saved(fallback_msg)

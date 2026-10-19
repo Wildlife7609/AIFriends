@@ -33,7 +33,8 @@ const emit = defineEmits([
     'imagePending',
     'systemNotice',
     'searchSuggestions',
-    'searchUnavailable'
+    'searchUnavailable',
+    'replyInterrupted'
 ])
 
 const inputText = ref('')
@@ -63,8 +64,10 @@ function focus() {
 
 const handleStop = () => {
     if (currentAbortController) {
+        // 角色还在回复时被打断（发下一条、开始说话、关闭窗口）
         currentAbortController.abort()
         currentAbortController = null
+        emit('replyInterrupted')
     }
     emit('stopAudio')
 }

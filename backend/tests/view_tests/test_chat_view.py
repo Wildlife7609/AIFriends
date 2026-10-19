@@ -181,6 +181,28 @@ def test_chat_errors_are_reported_not_saved():
             transaction.set_rollback(True)
 
 
+def test_interrupted_reply_keeps_what_was_generated():
+    """
+    用户中途打断（发下一条、关窗口）：浏览器断开连接，服务器在发送下一段时停止。
+    已经生成的部分要保存（刷新后能看到），而不是整条丢掉或存一条空回复。
+    """
+    print("=== Testing Interrupted Reply ===")
+    with transaction.atomic():
+        user, friend = _setup('tmp_chat_interrupted')
+        with patch('web.services.agent_service._create_base_llm', lambda key: FakeGemini(reply='one two three four')):
+            response = call_view(FriendChatView, 'post', user, {'friend_id': friend.id, 'message': 'hi'})
+            chunks = iter(response.streaming_content)
+            first = next(chunks).decode()
+            assert 'one' in first, first
+            # 相当于浏览器断开：服务器关闭回复的数据流（不用 response.close()，它还会关闭测试用的数据库连接）
+            for close_stream in response._resource_closers:
+                close_stream()
+        message = Message.objects.get(friend=friend)
+        assert message.output.strip() == 'one', repr(message.output)
+        print(f"✅ 收到第一段后断开：保存了已生成的部分 {message.output.strip()!r}")
+        transaction.set_rollback(True)
+
+
 def test_chat_without_key():
     """没有保存 Key：直接返回 400 gemini_key_missing，不调用模型、不保存消息。"""
     print("=== Testing Chat Without Key ===")
@@ -205,4 +227,5 @@ if __name__ == '__main__':
     test_search_suggestions_only_when_searched()
     test_voice_failure_is_reported()
     test_chat_errors_are_reported_not_saved()
+    test_interrupted_reply_keeps_what_was_generated()
     test_chat_without_key()

@@ -258,6 +258,18 @@ function toggleAutoplay() {
         : 'Voice autoplay off — tap Play Voice on a reply to listen', 'success')
 }
 
+// 回复被打断：还没出字的空气泡直接移除；已经有字的，隐藏会一直卡在"Generating Voice..."的语音按钮
+// （服务器会保存已生成的部分，刷新后照常显示，可以播放）
+function handleReplyInterrupted() {
+    const last = history.value[history.value.length - 1]
+    if (!last || last.role !== 'assistant' || last.message_type === 'image' || last.id) return
+    if (!last.content) {
+        history.value.pop()
+    } else {
+        last.interrupted = true
+    }
+}
+
 // 🌐 联网开关：每个对话单独记住，默认关闭。开着时角色需要现实信息才会搜索（不是每条都搜）
 const webSearch = ref(false)
 
@@ -583,6 +595,7 @@ defineExpose({ showModal })
                             :webSearch="webSearch"
                             @systemNotice="handleSystemNotice"
                             @searchSuggestions="handleSearchSuggestions" @searchUnavailable="handleSearchUnavailable"
+                            @replyInterrupted="handleReplyInterrupted"
                             @stopAudio="stopCurrentMessageAudio" @audioChunk="handleAudioChunk" @initAudioStream="initAudioStream"
                             @imagePending="handleImagePending" />
                     </div>

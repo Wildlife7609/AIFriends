@@ -264,7 +264,7 @@ defineExpose({ scrollToBottom })
                     </div>
                     <div v-else>
                         <!-- Voice Play Button (shows as disabled placeholder during generation, active when completed) -->
-                        <div v-if="msg.content" class="flex justify-start mb-1.5">
+                        <div v-if="msg.content && !msg.interrupted" class="flex justify-start mb-1.5">
                             <button @click="msg.id ? $emit('playAudio', msg) : null"
                                 class="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold backdrop-blur-md transition-all duration-300 shadow-sm border"
                                 :class="[
