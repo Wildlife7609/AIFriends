@@ -3,8 +3,10 @@ import { ref, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import streamApi from '@/js/http/streamApi.js'
 import api from '@/js/http/api.js'
 import { useGeminiKeyStore, isGeminiKeyError } from '@/stores/geminiKey.js'
+import { useToastStore } from '@/stores/toast'
 
 const geminiKey = useGeminiKeyStore()
+const toast = useToastStore()
 
 const props = defineProps({
     friendId: {
@@ -126,6 +128,7 @@ const startRecordingManual = async () => {
         console.log("🎙️ Recording started with mime type:", recordedMimeType)
     } catch (e) {
         console.error("🎤 Failed to start recording:", e)
+        toast.show('Voice input needs microphone access. Please allow it in your browser and try again.', 'error', 4000)
     }
 }
 
@@ -161,9 +164,11 @@ const sendToBackend = async (blob) => {
             await handleSend()
         } else {
             console.warn("ASR returned empty text")
+            toast.show("Didn't catch that. Please try speaking again.", 'error')
         }
     } catch (e) {
         console.error("ASR Error:", e)
+        toast.show(e.response?.data?.msg || 'Speech recognition failed. Please try again.', 'error', 4000)
     }
 }
 

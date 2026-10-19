@@ -1,6 +1,9 @@
 <script setup>
 import { ref, computed, watch, onUnmounted } from 'vue'
 import api from '@/js/http/api.js'
+import { useToastStore } from '@/stores/toast'
+
+const toast = useToastStore()
 
 const modelValue = defineModel()
 const props = defineProps({
@@ -158,6 +161,7 @@ async function togglePreview(voice) {
     } catch (e) {
         if (e.name !== 'CanceledError' && e.name !== 'AbortError') {
             console.error('Preview failed:', e)
+            toast.show(e.response?.data?.msg || "Couldn't play the voice preview. Please try again.", 'error', 4000)
         }
         stopPreview()
     }

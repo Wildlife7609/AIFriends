@@ -6,6 +6,7 @@ import CharacterPhotoField from '@/components/character/chat_field/character_pho
 import api from '@/js/http/api.js'
 import CONFIG_API from '@/js/config/config.js'
 import { useGeminiKeyStore, isGeminiKeyError } from '@/stores/geminiKey.js'
+import { useToastStore } from '@/stores/toast'
 
 function resolveMediaUrl(url) {
     if (!url) return url
@@ -15,6 +16,7 @@ function resolveMediaUrl(url) {
 
 const props = defineProps(['friend'])
 const geminiKey = useGeminiKeyStore()
+const toast = useToastStore()
 
 const inputRef = useTemplateRef('input-ref')
 const chatHistoryRef = useTemplateRef('chat-history-ref')
@@ -399,6 +401,7 @@ const playMessageAudio = async (msg) => {
 
     } catch (err) {
         console.error("Failed to play message audio:", err)
+        toast.show(err.response?.data?.msg || err.message || "Couldn't play this message. Please try again.", 'error', 4000)
         stopCurrentMessageAudio()
     }
 }
