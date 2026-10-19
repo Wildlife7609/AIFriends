@@ -11,8 +11,9 @@ services:
     volumes:
       - ${STAGING_DIR}/data:/app/data
       - ${STAGING_DIR}/lancedb:/app/lancedb
+      # 上传的图片和数据库一起保存在 STAGING_DIR，重启不会丢失（--reset 才会清空）
+      - ${STAGING_DIR}/media:/app/media
       - staticfiles:/app/staticfiles
-      - media:/app/media
 
   caddy:
     image: caddy:2.11
@@ -23,11 +24,10 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - staticfiles:/srv/static:ro
-      - media:/srv/media:ro
+      - ${STAGING_DIR}/media:/srv/media:ro
     depends_on:
       - web
 
 volumes:
-  # start.sh 每次启动前会删除这两个卷，保证静态文件来自最新镜像
+  # start.sh 每次启动前会删除这个卷，保证静态文件来自最新镜像
   staticfiles:
-  media:

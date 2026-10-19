@@ -6,11 +6,11 @@ set -e
 cd "$(dirname "$0")"
 
 export STAGING_DIR="${STAGING_DIR:-$HOME/.aifriends-staging}"
-mkdir -p "$STAGING_DIR/data" "$STAGING_DIR/lancedb"
+mkdir -p "$STAGING_DIR/data" "$STAGING_DIR/lancedb" "$STAGING_DIR/media"
 
 if [ "$1" = "--reset" ]; then
     echo "🧹 清空预发环境数据: $STAGING_DIR"
-    rm -rf "$STAGING_DIR/data"/* "$STAGING_DIR/lancedb"/*
+    rm -rf "$STAGING_DIR/data"/* "$STAGING_DIR/lancedb"/* "$STAGING_DIR/media"/*
 fi
 
 # 首次启动时生成独立的配置：随机密钥、本地存储，与线上和本地开发的 .env 都无关
