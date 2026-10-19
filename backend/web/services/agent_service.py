@@ -40,7 +40,7 @@ def _create_base_llm(api_key: str) -> ChatGoogleGenerativeAI:
         google_api_key=api_key,
         thinking_level="minimal",
         timeout=GEMINI_TIMEOUT_SECONDS,
-        max_retries=GEMINI_MAX_RETRIES,  # 默认重试 6 次，额度用完时会长时间占用线程
+        max_retries=GEMINI_MAX_RETRIES,  # 改为 2 次：LangChain 默认重试 6 次，额度用完时会长时间占用线程
     )
 
 
