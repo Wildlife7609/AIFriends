@@ -230,13 +230,9 @@ const handleSend = async () => {
                 } else if (json.warning) {
                     // 文字已回复，但联网或语音没成功：在对话里提示原因
                     emit('systemNotice', `⚠️ ${json.warning}`)
-                    if (json.code === 'gemini_search_unavailable') {
-                        // 联网用不了（免费 Key 等）：关掉这个对话的联网开关，避免每条消息都重复失败
-                        geminiKey.reportSearchUnavailable()
-                        emit('searchUnavailable')
-                    } else if (isGeminiKeyError(json.code)) {
-                        geminiKey.reportProblem(json.code, json.warning)
-                    }
+                    if (isGeminiKeyError(json.code)) geminiKey.reportProblem(json.code, json.warning)
+                    // 联网用不了（免费 Key 等）：关掉这个对话的联网开关，避免每条消息都重复失败
+                    if (json.code === 'gemini_search_unavailable') emit('searchUnavailable')
                 } else if (json.search_suggestions) {
                     // 模型真的联网搜索了：Google 要求在这条回复下原样显示搜索建议
                     emit('searchSuggestions', json.search_suggestions)

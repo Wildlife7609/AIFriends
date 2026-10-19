@@ -55,7 +55,8 @@ function dismiss() {
             <span class="text-sm">{{ message }}</span>
             <div class="flex gap-2">
                 <router-link :to="{ name: 'profile', hash: '#gemini-key' }" class="btn btn-sm">
-                    {{ geminiKey.hasKey ? 'Update key' : 'Set up key' }}
+                    {{ geminiKey.problemCode === 'gemini_quota_exceeded' ? 'Usage & limits'
+                        : geminiKey.hasKey ? 'Update key' : 'Set up key' }}
                 </router-link>
                 <button class="btn btn-sm btn-ghost" aria-label="Dismiss" @click="dismiss">✕</button>
             </div>

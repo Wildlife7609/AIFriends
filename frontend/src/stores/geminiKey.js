@@ -6,7 +6,8 @@ export const useGeminiKeyStore = defineStore('geminiKey', () => {
     const hasKey = ref(null)      // null = 尚未查询
     const keyHint = ref('')
     const updateTime = ref(null)
-    const problem = ref('')       // 最近一次 AI 功能因 Key 出错时的提示
+    const problem = ref('')       // 最近一次 AI 功能因 Key 出错时的提示（显示在顶部黄色提示条）
+    const problemCode = ref('')
     const photoUnavailable = ref(false)  // 当前 Key 无法生成照片（免费版不提供），禁用 📷
     const searchUnavailable = ref(false) // 当前 Key 无法联网搜索（免费版不提供或额度用完），禁用 🌐
 
@@ -20,18 +21,26 @@ export const useGeminiKeyStore = defineStore('geminiKey', () => {
     }
 
     function reportProblem(code, msg) {
+        // 免费版不包含照片 / 联网：Key 本身没问题，换 Key 也解决不了，
+        // 只在对应按钮上变暗并说明原因，不显示顶部的"更新 Key"提示条。
+        // 只在本次打开网站期间记住：开通结算后刷新页面就能重试
+        if (code === 'gemini_paid_required') {
+            photoUnavailable.value = true
+            return
+        }
+        if (code === 'gemini_search_unavailable') {
+            searchUnavailable.value = true
+            return
+        }
+        // 其余是 Key 本身的问题（没有、无效、没有权限、额度用完），所有 AI 功能都受影响
         if (code === 'gemini_key_missing') hasKey.value = false
-        if (code === 'gemini_paid_required') photoUnavailable.value = true
         problem.value = msg || ''
-    }
-
-    // 联网失败只在本次打开网站期间记住：Google 分不清"免费版不支持"和"额度暂时用完"
-    function reportSearchUnavailable() {
-        searchUnavailable.value = true
+        problemCode.value = code || ''
     }
 
     function clearProblem() {
         problem.value = ''
+        problemCode.value = ''
     }
 
     function reset() {
@@ -39,11 +48,12 @@ export const useGeminiKeyStore = defineStore('geminiKey', () => {
         keyHint.value = ''
         updateTime.value = null
         problem.value = ''
+        problemCode.value = ''
         photoUnavailable.value = false
         searchUnavailable.value = false
     }
 
-    return { hasKey, keyHint, updateTime, problem, photoUnavailable, searchUnavailable, setStatus, reportProblem, reportSearchUnavailable, clearProblem, reset }
+    return { hasKey, keyHint, updateTime, problem, problemCode, photoUnavailable, searchUnavailable, setStatus, reportProblem, clearProblem, reset }
 })
 
 export function isGeminiKeyError(code) {
