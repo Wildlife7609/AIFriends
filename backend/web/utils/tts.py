@@ -8,12 +8,22 @@ from web.utils.gemini_key import gemini_client
 
 tts_logger = logging.getLogger('chat')
 
-# 模块级常量与单例
-VALID_EMOTION_TAGS = frozenset({
-    'sighs', 'laughs', 'whispers', 'screams', 'cries', 'groans', 'amazed',
-    'crying', 'curious', 'excited', 'gasp', 'giggles', 'mischievously', 'panicked', 
-    'sarcastic', 'serious', 'shouting', 'tired', 'trembling'
+TTS_MODEL = 'gemini-3.8-flash-lite-tts'
+
+# Gemini 3.8 TTS 支持的行内声音标签（尖括号，如 <laugh>），从官方推荐列表中选出适合聊天的部分。
+# 3.8 只有声音类标签，没有 [serious]、[curious] 这类语气标签；语气由 speech_metadata 的 style 控制
+VALID_AUDIO_TAGS = frozenset({
+    'laugh', 'chuckle', 'giggle', 'snicker', 'sigh', 'gasp', 'groan', 'whispers',
+    'cry', 'sob', 'whimper', 'scream', 'shout', 'yawn', 'breath', 'exhales', 'phew', 'tsk',
+    'short pause', 'long pause',
 })
+
+# 旧版（3.1）方括号标签 → 3.8 的尖括号标签。旧聊天记录点"播放"时会用 3.8 重新生成语音；
+# 3.8 没有对应的语气标签（[serious] 等）直接去掉
+LEGACY_TAG_MAP = {
+    'laughs': 'laugh', 'giggles': 'giggle', 'sighs': 'sigh', 'gasp': 'gasp', 'groans': 'groan',
+    'whispers': 'whispers', 'cries': 'cry', 'crying': 'cry', 'screams': 'scream', 'shouting': 'shout',
+}
 
 VALID_GEMINI_VOICES = {
     v.lower(): v for v in [
@@ -40,7 +50,7 @@ def pcm_to_wav(pcm_bytes: bytes, sample_rate: int = 24000) -> bytes:
 def clean_text_for_tts(text: str) -> str:
     """
     Filter out action descriptions in brackets/parentheses and asterisks.
-    Keep valid Gemini emotion tags in brackets.
+    Keep valid Gemini 3.8 audio tags (<laugh>), convert old [laughs]-style tags, drop all other tags.
     """
     if not text:
         return ""
@@ -48,14 +58,18 @@ def clean_text_for_tts(text: str) -> str:
     text = re.sub(r'（[^）]*）', '', text)
     text = re.sub(r'\([^)]*\)', '', text)
     text = re.sub(r'\*[^*]*\*', '', text)
-    
-    # 仅保留 gemini 官方支持的情绪标签
-    def keep_valid_tags(match):
-        tag_content = match.group(1).lower().strip()
-        if tag_content in VALID_EMOTION_TAGS:
-            return match.group(0)
-        return ""
-    text = re.sub(r'\[([^\]]+)\]', keep_valid_tags, text)
+
+    # 旧聊天记录里的 [laughs] 转成 <laugh>，其余方括号内容去掉
+    def convert_legacy_tag(match):
+        new_tag = LEGACY_TAG_MAP.get(match.group(1).lower().strip())
+        return f"<{new_tag}>" if new_tag else ""
+    text = re.sub(r'\[([^\]]+)\]', convert_legacy_tag, text)
+
+    # 只保留 3.8 支持的声音标签（统一小写），其余尖括号内容去掉（TTS 会逐字朗读正文）
+    def keep_valid_tag(match):
+        tag = re.sub(r'\s+', ' ', match.group(1).lower().strip())
+        return f"<{tag}>" if tag in VALID_AUDIO_TAGS else ""
+    text = re.sub(r'<([^<>]+)>', keep_valid_tag, text)
         
     # ── 标点与省略号净化（彻底解决 Gemini TTS 遇到省略号直接截断停止朗读的问题）────
     # 1. 统一将所有形式的省略号（…… 或 ... 或 。。。 或 --）转为自然停顿逗号
@@ -75,18 +89,33 @@ def clean_text_for_tts(text: str) -> str:
     text = re.sub(r'[，,、\s]+$', '。', text)
     
     # Check if there is at least one letter, number, or CJK character (verbal content)
-    # excluding the Gemini emotion tags
-    text_no_tags = re.sub(r'\[[^\]]+\]', '', text)
+    # excluding the audio tags
+    text_no_tags = re.sub(r'<[^<>]+>', '', text)
     if not re.search(r'[a-zA-Z0-9\u4e00-\u9fff\u3040-\u309f\u30a0-\u30ff]', text_no_tags):
         return ""
         
     return text.strip()
 
 
+def build_tts_style(tts_config: Optional[dict]) -> str:
+    """The character's voice preset as one style instruction, e.g. "warm and expressive; slow pace; British accent"."""
+    if not tts_config:
+        return ""
+    def active(value):
+        value = str(value or '').strip()
+        return value if value.lower() not in ('none', 'null', 'normal', '') else ''
+    parts = [
+        active(tts_config.get('style')),
+        f"{active(tts_config.get('pace'))} pace" if active(tts_config.get('pace')) else '',
+        f"{active(tts_config.get('accent'))} accent" if active(tts_config.get('accent')) else '',
+    ]
+    return "; ".join(p for p in parts if p)
+
+
 def call_google_tts_stream(text: str, voice_name: Optional[str] = None, tts_config: Optional[dict] = None, *, api_key: str):
     """
-    Call Gemini TTS API using GenAI SDK's generate_content_stream.
-    Yields raw PCM chunks as they are generated.
+    Call Gemini 3.8 TTS with generate_content_stream and yield raw PCM chunks
+    (24 kHz, 16-bit little-endian, mono) as they arrive.
     api_key is the Gemini key of the user the audio is generated for.
     """
     gemini_voice = "Aoede"
@@ -97,31 +126,16 @@ def call_google_tts_stream(text: str, voice_name: Optional[str] = None, tts_conf
 
     client = gemini_client(api_key)
 
-    if tts_config:
-        traits = {
-            "Style": tts_config.get('style'),
-            "Pacing": tts_config.get('pace'),
-            "Accent": tts_config.get('accent'),
-        }
-        active_traits = {
-            k: v for k, v in traits.items()
-            if v and str(v).strip().lower() not in ('none', 'null', 'normal', '')
-        }
-        if active_traits:
-            note = "\n\n".join(f"{k}: {v}" for k, v in active_traits.items())
-            director_note = f"### DIRECTOR'S NOTES\n\n{note}\n\n"
-        else:
-            director_note = ""
-        prompt_content = director_note + text
-    else:
-        prompt_content = text
+    # 3.8 把正文逐字朗读，语气 / 语速 / 口音放在 speech_metadata.style 里（不再写在正文前的"导演备注"中）
+    style = build_tts_style(tts_config)
+    part = types.Part(text=text, speech_metadata=types.SpeechMetadata(style=style) if style else None)
 
-    tts_logger.info("\n📡 [TTS STREAM API SEND] voice=%s\n    prompt=%r", gemini_voice, prompt_content)
+    tts_logger.info("\n📡 [TTS STREAM API SEND] model=%s voice=%s style=%r\n    text=%r", TTS_MODEL, gemini_voice, style, text)
 
     try:
         response_stream = client.models.generate_content_stream(
-            model='gemini-3.1-flash-tts-preview',
-            contents=prompt_content,
+            model=TTS_MODEL,
+            contents=[types.Content(role='user', parts=[part])],
             config=types.GenerateContentConfig(
                 response_modalities=["AUDIO"],
                 speech_config=types.SpeechConfig(
@@ -148,16 +162,16 @@ def call_google_tts_stream(text: str, voice_name: Optional[str] = None, tts_conf
             tts_logger.warning("No audio data returned in Gemini TTS stream.")
 
     except Exception as ex:
-        if tts_config:
+        if style:
             tts_logger.warning(
-                "\n⚠️ [TTS STREAM FALLBACK] Failed/Blocked with traits: %s. Error: %s.\nRetrying without style notes on text: %r",
-                tts_config, ex, text
+                "\n⚠️ [TTS STREAM FALLBACK] Failed/Blocked with style %r. Error: %s.\nRetrying without style on text: %r",
+                style, ex, text
             )
             yield from call_google_tts_stream(text, voice_name=voice_name, tts_config=None, api_key=api_key)
         else:
             tts_logger.error(
                 "\n❌ [TTS STREAM API ERROR] voice=%s  text=%r\n%s",
-                gemini_voice, prompt_content, ex,
+                gemini_voice, text, ex,
                 exc_info=True
             )
             raise ex

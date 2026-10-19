@@ -26,24 +26,59 @@ class TTSUtilsTestCase(TestCase):
         self.assertEqual(res, {"style": "", "pace": "", "accent": ""})
 
     def test_clean_text_for_tts(self):
-        # Retains valid emotion tags [...] but cleans other action brackets
-        raw_text = "（整了整衣襟）你好啊 [laughs] *微笑* (叹气) 今天天气真好。"
-        cleaned = clean_text_for_tts(raw_text)
-        self.assertEqual(cleaned, "你好啊 [laughs] 今天天气真好。")
+        # Keeps valid Gemini 3.8 audio tags <...> but cleans action descriptions
+        raw_text = "（整了整衣襟）你好啊 <laugh> *微笑* (叹气) 今天天气真好。"
+        self.assertEqual(clean_text_for_tts(raw_text), "你好啊 <laugh> 今天天气真好。")
+
+    def test_clean_text_for_tts_tags(self):
+        # Old [laughs]-style tags from earlier chats become 3.8 tags; tone tags 3.8 doesn't have are dropped
+        self.assertEqual(clean_text_for_tts("你好啊 [laughs] 今天 [serious] 天气真好。"), "你好啊 <laugh> 今天 天气真好。")
+        # Unknown tags are removed (TTS would read them aloud); valid ones are normalised
+        self.assertEqual(clean_text_for_tts("<smile>嗨<LAUGH>，<short   pause>走吧。"), "嗨<laugh>，<short pause>走吧。")
 
     def test_clean_text_for_tts_pure_punctuation(self):
-        # Check that sentences with only punctuation or only emotion tags are skipped (returns empty string)
+        # Check that sentences with only punctuation or only audio tags are skipped (returns empty string)
         self.assertEqual(clean_text_for_tts("。"), "")
         self.assertEqual(clean_text_for_tts("」"), "")
+        self.assertEqual(clean_text_for_tts("」 <laugh>"), "")
         self.assertEqual(clean_text_for_tts("」 [laughs]"), "")
         self.assertEqual(clean_text_for_tts("  !!!  "), "")
 
     def test_clean_text_for_tts_ellipses(self):
-        # Middle ellipses become gentle pauses (commas), trailing ellipses become periods
+        # Ellipses become a natural comma pause
         self.assertEqual(clean_text_for_tts("我知道了……其实我一直都在。"), "我知道了，其实我一直都在。")
-        self.assertEqual(clean_text_for_tts("好吧... [laughs] 听你的..."), "好吧， [laughs] 听你的。")
+        self.assertEqual(clean_text_for_tts("好吧... <laugh> 听你的..."), "好吧， <laugh> 听你的。")
         self.assertEqual(clean_text_for_tts("这个嘛。。。 怎么说呢？"), "这个嘛。 怎么说呢？")
         self.assertEqual(clean_text_for_tts("……好的！"), "好的！")
+
+    def test_build_tts_style(self):
+        from web.utils.tts import build_tts_style
+        self.assertEqual(build_tts_style({"style": "warm", "pace": "slow", "accent": "British"}),
+                         "warm; slow pace; British accent")
+        self.assertEqual(build_tts_style({"style": "", "pace": "none", "accent": ""}), "")
+        self.assertEqual(build_tts_style(None), "")
+
+    def test_call_google_tts_stream_request(self):
+        # The request uses the 3.8 model, the chosen voice, and the preset as speech_metadata.style
+        from types import SimpleNamespace
+        from unittest.mock import MagicMock, patch
+        from web.utils.tts import TTS_MODEL, call_google_tts_stream
+
+        audio_part = SimpleNamespace(inline_data=SimpleNamespace(data=b"pcm"))
+        chunk = SimpleNamespace(candidates=[SimpleNamespace(content=SimpleNamespace(parts=[audio_part]))])
+        client = MagicMock()
+        client.models.generate_content_stream.return_value = iter([chunk])
+        with patch("web.utils.tts.gemini_client", return_value=client):
+            chunks = list(call_google_tts_stream("你好<laugh>", "kore", {"style": "cheerful"}, api_key="k"))
+        self.assertEqual(chunks, [b"pcm"])
+        kwargs = client.models.generate_content_stream.call_args.kwargs
+        self.assertEqual(kwargs["model"], TTS_MODEL)
+        self.assertTrue(TTS_MODEL.startswith("gemini-3.8"))
+        part = kwargs["contents"][0].parts[0]
+        self.assertEqual(part.text, "你好<laugh>")
+        self.assertEqual(part.speech_metadata.style, "cheerful")
+        voice = kwargs["config"].speech_config.voice_config.prebuilt_voice_config.voice_name
+        self.assertEqual(voice, "Kore")
 
     def test_synthesize_audio_empty_text(self):
         from web.utils.tts import synthesize_audio

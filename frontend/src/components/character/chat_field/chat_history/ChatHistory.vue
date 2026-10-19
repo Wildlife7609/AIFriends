@@ -180,10 +180,13 @@ const SANITIZE_OPTIONS = {
     FORBID_ATTR: ['style'],
 }
 
+// 语音用的声音标签（Gemini 3.8 TTS，如 <laugh>），与后端 web/utils/tts.py 的 VALID_AUDIO_TAGS 一致；只给语音用，不显示
+const AUDIO_TAG_RE = /<\s*(laugh|chuckle|giggle|snicker|sigh|gasp|groan|whispers|cry|sob|whimper|scream|shout|yawn|breath|exhales|phew|tsk|short\s+pause|long\s+pause)\s*>/gi
+
 const renderMarkdown = (text) => {
     if (!text) return ''
-    // 仅清理中括号音频/情绪标签，保留括号()或（）表示的动作/心情，排除 Markdown 链接形式
-    const cleaned = text.replace(/\[[^\]]+\](?!\()/g, '')
+    // 去掉声音标签和旧版的中括号情绪标签，保留括号()或（）表示的动作/心情，排除 Markdown 链接形式
+    const cleaned = text.replace(AUDIO_TAG_RE, '').replace(/\[[^\]]+\](?!\()/g, '')
     return DOMPurify.sanitize(marked.parse(cleaned), SANITIZE_OPTIONS)
 }
 

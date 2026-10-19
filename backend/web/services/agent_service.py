@@ -22,7 +22,7 @@ from langgraph.prebuilt import ToolNode, tools_condition
 from web.models.friend import Friend, Message
 from web.services.chat_history_service import ChatHistoryService
 from web.utils.vector_db import query_character_lore
-from web.utils.tts import VALID_EMOTION_TAGS
+from web.utils.tts import VALID_AUDIO_TAGS
 from web.utils.gemini_key import gemini_client, classify_gemini_error, GEMINI_TIMEOUT_SECONDS, GEMINI_MAX_RETRIES
 
 logger = logging.getLogger('chat')
@@ -134,16 +134,18 @@ class AgentService:
         if self.character_detail and self.character_detail.prompt:
             parts.append(self.character_detail.prompt.strip())
 
-        # 2. 音频情绪标签指引（仅在启用语音时注入，并严格限定在 TTS 支持的白名单内）
+        # 2. 声音标签指引（仅在启用语音时注入，并严格限定在 Gemini 3.8 TTS 支持的白名单内）
         if self.voice_enabled:
-            supported_tags_str = ", ".join(f"[{tag}]" for tag in sorted(VALID_EMOTION_TAGS))
+            supported_tags_str = ", ".join(f"<{tag}>" for tag in sorted(VALID_AUDIO_TAGS))
             parts.append(
-                "[Audio Emotion Tag Guidance]\n"
-                "You can naturally insert appropriate audio emotion tags in your replied text based on current emotion.\n"
+                "[Voice Sound Tags]\n"
+                "Your reply is read aloud. You can insert a sound tag where you would naturally make that sound, "
+                "e.g. \"You came back <laugh> I knew you would.\"\n"
                 f"ALLOWED TAGS ONLY: {supported_tags_str}\n"
                 "Rules:\n"
-                "- You MUST ONLY use tags from the allowed list above. Do NOT invent other tags (e.g., do NOT use [smiles], [chuckles], [blushes]).\n"
-                "- Use them sparingly and only when appropriate to convey authentic emotion."
+                "- Use only tags from the list, in angle brackets, written in English. Do NOT invent others (no <smile>, <blush>).\n"
+                "- Use them sparingly, at most one or two per reply, only when they fit the emotion.\n"
+                "- Older messages may contain square-bracket tags like [serious] or [laughs]; never write those."
             )
 
         # 3. 长期记忆（仅在有记忆内容时拼接）
