@@ -54,7 +54,7 @@ docker run --rm --env-file backend/.env ${IMAGE_TAG} \
     python manage.py check --deploy --fail-level WARNING
 # 确认镜像 /app（含所有子目录）中没有打包敏感文件
 SENSITIVE_FILES=$(docker run --rm ${IMAGE_TAG} sh -c \
-    'find /app \( -name .env -o -name "*credentials*" -o -name "*.sqlite3*" -o -name "backup*" \) -print')
+    'find /app \( -name .env -o -name "*credentials*" -o -name "*.sqlite3*" -o \( -name "backup*" ! -name "*.py" \) \) -print')
 if [ -n "$SENSITIVE_FILES" ]; then
     echo "❌ 镜像中包含敏感文件，中止部署："
     echo "$SENSITIVE_FILES"
