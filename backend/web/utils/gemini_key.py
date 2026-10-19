@@ -77,6 +77,16 @@ def paid_required() -> GeminiKeyError:
     )
 
 
+def service_unavailable() -> GeminiKeyError:
+    # Google 服务器自身的临时错误（如 503 high demand），与用户的 Key 无关，所以 code 不以 gemini_ 开头，
+    # 前端不会提示用户去更新 Key
+    return GeminiKeyError(
+        'service_unavailable',
+        "Google's Gemini service is busy right now. Please try again in a moment.",
+        status=503,
+    )
+
+
 def search_unavailable() -> GeminiKeyError:
     # Google 对此只返回笼统的 429，无法区分"免费版不提供"和"付费额度用完"，所以两种原因都说明
     return GeminiKeyError(
@@ -144,6 +154,8 @@ def classify_gemini_error(exc: BaseException) -> GeminiKeyError | None:
         seen.add(id(current))
         if isinstance(current, genai_errors.APIError):
             text = f"{current.status} {current.message}"
+            if current.code and current.code >= 500:
+                return service_unavailable()
             if current.code == 429:
                 return paid_required() if _is_free_tier_unavailable(text) else quota_exceeded()
             if current.code == 400 and ('API_KEY_INVALID' in str(current.details) or 'API key not valid' in text):

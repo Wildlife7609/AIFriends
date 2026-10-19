@@ -27,6 +27,13 @@ def quota_error(message: str = "You exceeded your current quota.") -> genai_erro
     )
 
 
+def server_busy_error() -> genai_errors.ServerError:
+    return genai_errors.ServerError(503, {'error': {
+        'code': 503, 'status': 'UNAVAILABLE',
+        'message': 'This model is currently experiencing high demand. Please try again later.',
+    }})
+
+
 def free_tier_image_error() -> genai_errors.ClientError:
     return quota_error(
         "Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, "
@@ -44,6 +51,7 @@ class FakeGemini(BaseChatModel):
     """
     reply: str = "Hello from the fake model"
     search_fails: bool = False
+    fail_with: Any = None  # 设置后每次调用都抛出这个异常（模拟 Google 服务器错误等）
     tool_choice: Optional[str] = None
     with_search: bool = False
     calls: list = []
@@ -59,6 +67,8 @@ class FakeGemini(BaseChatModel):
     def _respond(self, messages) -> AIMessage:
         system = next((m.content for m in messages if isinstance(m, SystemMessage)), '')
         self.calls.append({'tool_choice': self.tool_choice, 'with_search': self.with_search, 'system': system})
+        if self.fail_with is not None:
+            raise self.fail_with
         if self.with_search and self.search_fails:
             raise quota_error()
         if self.tool_choice == 'generate_selfie':

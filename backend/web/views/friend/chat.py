@@ -142,14 +142,16 @@ class FriendChatView(APIView):
                             ai_response_text = fallback_reply
                             break
                         except Exception as e:
-                            key_error = classify_gemini_error(e)
-                            if key_error is None:
-                                raise
-                            logger.warning("Gemini key problem during chat: user=%s code=%s", request.user.id, key_error.code)
-                            # 不保存这轮失败的对话：用户更新 Key 后可以直接重新发送
+                            error = classify_gemini_error(e)
+                            if error:
+                                logger.warning("Gemini problem during chat: user=%s code=%s", request.user.id, error.code)
+                            else:
+                                logger.error("Unexpected error during chat: user=%s", request.user.id, exc_info=True)
+                                error = GeminiKeyError('chat_failed', "Something went wrong while replying. Please try again.", status=500)
+                            # 不保存这轮失败的对话（否则会留下一条空回复），用户可以直接重新发送
                             saved = True
                             agent_service.notify_parent_saved(None)
-                            yield f"data: {json.dumps({'error': key_error.msg, 'code': key_error.code}, ensure_ascii=False)}\n\n"
+                            yield f"data: {json.dumps({'error': error.msg, 'code': error.code}, ensure_ascii=False)}\n\n"
                             yield "data: [DONE]\n\n"
                             return
 

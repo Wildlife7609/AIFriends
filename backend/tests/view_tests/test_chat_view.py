@@ -18,7 +18,8 @@ from web.utils.gemini_key import save_user_gemini_key
 from web.views.friend.chat import FriendChatView
 from web.views.friend.message.check_image import CheckImageView
 from tests.helpers import (
-    FAKE_KEY, FAKE_IMAGE_BYTES, FakeGemini, FakeGenaiClient, free_tier_image_error, call_view, sse_events,
+    FAKE_KEY, FAKE_IMAGE_BYTES, FakeGemini, FakeGenaiClient, free_tier_image_error, server_busy_error,
+    call_view, sse_events,
 )
 
 
@@ -116,6 +117,27 @@ def test_search_falls_back_without_search():
         transaction.set_rollback(True)
 
 
+def test_chat_errors_are_reported_not_saved():
+    """
+    Google 服务器繁忙（503）或其他意外错误：前端收到明确的错误事件，数据流正常结束，
+    且不保存这轮失败的对话（以前会留下一条空回复）。
+    """
+    print("=== Testing Chat Errors ===")
+    cases = [
+        ('Google 服务器繁忙 503', server_busy_error(), 'service_unavailable'),
+        ('其他意外错误', ValueError('boom'), 'chat_failed'),
+    ]
+    for label, error, expected_code in cases:
+        with transaction.atomic():
+            user, friend = _setup('tmp_chat_errors')
+            response, events = _chat(user, friend, FakeGemini(fail_with=error))
+            error_event = next((e for e in events if 'error' in e), None)
+            assert error_event and error_event['code'] == expected_code, events
+            assert not Message.objects.filter(friend=friend).exists()
+            print(f"✅ {label}: 收到 {expected_code}，没有保存空回复")
+            transaction.set_rollback(True)
+
+
 def test_chat_without_key():
     """没有保存 Key：直接返回 400 gemini_key_missing，不调用模型、不保存消息。"""
     print("=== Testing Chat Without Key ===")
@@ -137,4 +159,5 @@ if __name__ == '__main__':
     test_photo_free_key_fails_with_reason()
     test_photo_success_saves_image()
     test_search_falls_back_without_search()
+    test_chat_errors_are_reported_not_saved()
     test_chat_without_key()
