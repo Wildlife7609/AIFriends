@@ -5,6 +5,7 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from web.models.character import Character, CharacterDetail
 from web.utils.vector_db import index_character_lore_for_author
+from web.utils.uploads import AVATAR_SIDE, BACKGROUND_SIDE, PREVIEW_SIDE, InvalidUpload, cleaned_upload
 
 logger = logging.getLogger('django')
 
@@ -33,6 +34,11 @@ class CharacterUpdateView(APIView):
                     'result': False,
                     'msg': 'Character not found or you do not have permission to edit it.'
                 }, status=404)
+
+            # 只接受真正的图片，重新保存为 JPEG/PNG（见 web/utils/uploads.py）。在改动任何数据之前检查
+            new_photo = cleaned_upload(request, 'photo', 'Photo', AVATAR_SIDE)
+            new_background = cleaned_upload(request, 'background_image', 'Background image', BACKGROUND_SIDE)
+            new_preview = cleaned_upload(request, 'preview_image', 'Preview image', PREVIEW_SIDE)
 
             # 3. Get-or-create the detail row (safe for older characters without a detail record)
             detail = getattr(character, 'detail', None)
@@ -74,15 +80,15 @@ class CharacterUpdateView(APIView):
             old_preview = None
 
             # Update File Fields (only if new files are uploaded)
-            if 'photo' in request.FILES:
+            if new_photo:
                 if character.photo:
                     old_photo = character.photo.name
-                character.photo = request.FILES.get('photo')
+                character.photo = new_photo
 
-            if 'background_image' in request.FILES:
+            if new_background:
                 if character.background_image:
                     old_background = character.background_image.name
-                character.background_image = request.FILES.get('background_image')
+                character.background_image = new_background
 
             # 5. Update CharacterDetail fields (batched into a single save)
             detail_fields_to_update = []
@@ -95,10 +101,10 @@ class CharacterUpdateView(APIView):
                 detail.image_prompt = request.data.get('image_prompt', '').strip()
                 detail_fields_to_update.append('image_prompt')
 
-            if 'preview_image' in request.FILES:
+            if new_preview:
                 if detail.preview_image:
                     old_preview = detail.preview_image.name
-                detail.preview_image = request.FILES.get('preview_image')
+                detail.preview_image = new_preview
                 detail_fields_to_update.append('preview_image')
 
             lore_changed = False
@@ -141,6 +147,8 @@ class CharacterUpdateView(APIView):
                 }
             })
 
+        except InvalidUpload as e:
+            return Response({'result': False, 'msg': e.msg}, status=400)
         except Exception as e:
             logger.error("UpdateCharacter exception: %s", e, exc_info=True)
             return Response({

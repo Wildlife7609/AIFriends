@@ -21,6 +21,11 @@
 
     # 其余所有请求（API、SSE 流式对话、SPA 页面）代理到 Gunicorn
     handle {
+        # 请求体上限：单张图片最多 10 MB（Django 会再检查），创建角色时最多 3 张；
+        # 超大的请求在这里直接拒绝（413），不占用 Django 的内存和磁盘
+        request_body {
+            max_size 32MB
+        }
         reverse_proxy localhost:8000
     }
 }

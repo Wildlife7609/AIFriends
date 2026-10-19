@@ -107,6 +107,9 @@
 | 7.2 | 访问一个不存在的接口 `http://localhost:8080/api/not-exist/` | 不显示 Django 的黄色调试页 | |
 | 7.3 | 查看日志 `docker compose -f staging/docker-compose.yml logs web` | 每个请求都有一行访问记录，**任何地方都没有出现完整的 Gemini Key** | |
 
+| 7.4 | 在个人资料页把一个 `.txt` 文件改名成 `photo.png` 后上传为头像 | 提示 "Profile photo must be a JPEG, PNG, WebP or GIF image."，头像不变 | |
+| 7.5 | 上传一张手机拍的照片做头像 / 背景图 | 正常显示；方向正确（没有横躺） | |
+
 ## 8. 收尾
 
 | # | 操作 | 预期结果 | ✓ |
