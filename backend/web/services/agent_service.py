@@ -181,7 +181,8 @@ class AgentService:
             parts.append(
                 "[Web Search]\n"
                 "You cannot browse the internet in this turn. If the user asks about recent news, live scores, prices, "
-                "weather or other real-time facts, say you're not sure and suggest they tap ＋ and choose Web search."
+                "weather or other real-time facts, don't guess or make them up. Say you'd need to look it up, and tell "
+                "them to tap ＋ next to the message box and choose Web search, then ask again."
             )
 
         return "\n\n".join(parts)
