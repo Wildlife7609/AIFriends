@@ -8,9 +8,10 @@ django.setup()
 
 from web.models.character import Character
 from web.utils.vector_db import query_character_lore, index_character_lore
+from tests.diagnostics.diag_utils import load_test_key, refuse_if_shared_storage
 
-# 诊断脚本手动运行时使用：GEMINI_API_KEY=你的Key python -m tests.diagnostics.test_lancedb_rag
-API_KEY = os.environ.get("GEMINI_API_KEY", "")
+# 用法：USE_GCS=False python -m tests.diagnostics.test_lancedb_rag
+#（Key 读取方式见 diag_utils.load_test_key）
 
 def run_lancedb_rag_test():
     """
@@ -24,7 +25,10 @@ def run_lancedb_rag_test():
     6. 测试完毕后还原角色的原始数据状态。
     """
     print("=== Testing LanceDB Character Lore RAG System ===")
-    
+    # 测试会写入索引但结束后不会删除，不能写进与线上共用的存储
+    refuse_if_shared_storage("test_lancedb_rag")
+    API_KEY = load_test_key()
+
     # 1. 获取一个角色
     character = Character.objects.first()
     if not character:

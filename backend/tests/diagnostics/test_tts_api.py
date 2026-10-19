@@ -15,14 +15,9 @@ def test_tts_api():
     """
     print("=== Diagnostic: Gemini Native Audio TTS Streaming API ===")
     
-    api_key = os.environ.get("GEMINI_API_KEY")
-    if not api_key:
-        print("⚠️ Warning: GEMINI_API_KEY is not set. Run with: GEMINI_API_KEY=your-key python -m tests.diagnostics.test_tts_api")
-        print("Please configure your Gemini API Key to verify functionality.")
-        return
-        
-    print(f"Using Gemini API Key: {api_key[:6]}...{api_key[-4:] if len(api_key) > 10 else ''}")
-    
+    from tests.diagnostics.diag_utils import load_test_key
+    api_key = load_test_key()
+
     from web.utils.tts import call_google_tts_stream, pcm_to_wav
     test_text = "你好！很高兴遇见你，这是一段完整的原生流式语音合成测试音频。"
     
