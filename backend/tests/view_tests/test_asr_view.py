@@ -5,56 +5,57 @@ import django
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "backend.settings")
 django.setup()
 
-def test_asr_view():
-    """
-    测试 ASR 语音转文字接口视图 (ASRView)
-    
-    1. 获取或创建测试用户，进行接口认证。
-    2. 创建一个大小为 32000 字节的 1秒静音 PCM 缓存数据。
-    3. 使用 RequestFactory 以 application/octet-stream 发送 POST 请求。
-    4. 调用 ASRView 检查是否能够成功调用 Gemini 3.1 Flash-Lite 模型并获取语音识别结果。
-    """
-    print("=== Testing Gemini ASR View ===")
-    
-    from django.test import RequestFactory
-    from django.contrib.auth.models import User
-    from rest_framework.test import force_authenticate
-    from web.views.friend.message.asr.asr import ASRView
-    
-    # 获取或者临时创建一个测试用户
-    user = User.objects.first()
-    created_temp_user = False
-    if not user:
-        print("⚠️ No users found in database, creating a temporary test user...")
-        user = User.objects.create_user(username="tmp_audio_tester", password="testpassword")
-        created_temp_user = True
-    else:
-        print(f"Using existing user: '{user.username}' for authenticated request.")
-        
-    try:
-        # 1秒静音 PCM 数据 (16000Hz, 16bit, 1 channel = 32000 bytes)
-        silent_pcm = bytes(32000)
-        
-        factory = RequestFactory()
-        request = factory.post("/api/friend/message/asr/", data=silent_pcm, content_type="application/octet-stream")
-        force_authenticate(request, user=user)
-        
-        view = ASRView.as_view()
-        response = view(request)
-        
-        print(f"ASR View Response Status: {response.status_code}")
-        print(f"ASR View Response Data: {response.data}")
-        
-        if response.status_code == 200:
-            print("✅ ASR View executed successfully on Gemini ASR!")
-            assert response.data['result'] is True
-        else:
-            print(f"❌ ASR View returned error: {response.data}")
-            
-    finally:
-        if created_temp_user:
-            user.delete()
-            print("Cleaned up temporary user.")
+from unittest.mock import patch
+from django.contrib.auth.models import User
+from django.db import transaction
+from web.models.character import Character
+from web.models.friend import Friend
+from web.utils.gemini_key import save_user_gemini_key
+from web.views.friend.message.asr.asr import ASRView
+from tests.helpers import FAKE_KEY, FakeGenaiClient, call_view, quota_error
 
-if __name__ == "__main__":
-    test_asr_view()
+FAKE_AUDIO = b'\x00' * 32000  # 1 秒静音
+GEMINI = 'web.views.friend.message.asr.asr.gemini_client'
+
+
+def _post(user, body, friend=None):
+    query = {'friend_id': friend.id} if friend else None
+    return call_view(ASRView, 'post', user, raw_body=body, query=query, content_type='audio/webm')
+
+
+def test_asr():
+    """
+    测试语音识别 ASRView：
+    - 正常识别，返回文字。
+    - 空音频返回 400。
+    - 没有 Key 返回 gemini_key_missing；Key 额度用完返回 429 gemini_quota_exceeded。
+    """
+    print("=== Testing ASR View ===")
+    with transaction.atomic():
+        user = User.objects.create_user(username='tmp_asr_user', password='x')
+        character = Character.objects.create(author=user.userprofile, name='tmp_character')
+        friend = Friend.objects.create(me=user.userprofile, character=character)
+
+        response = _post(user, FAKE_AUDIO, friend)
+        assert response.status_code == 400 and response.data['code'] == 'gemini_key_missing', response.data
+        print("✅ 没有 Key: 400 gemini_key_missing")
+
+        save_user_gemini_key(user, FAKE_KEY)
+        with patch(GEMINI, lambda key: FakeGenaiClient(text='  你好呀  ')):
+            response = _post(user, FAKE_AUDIO, friend)
+        assert response.status_code == 200 and response.data['text'] == '你好呀', response.data
+        print("✅ 正常识别: 返回去掉首尾空白的文字")
+
+        assert _post(user, b'', friend).status_code == 400
+        print("✅ 空音频: 400")
+
+        with patch(GEMINI, lambda key: FakeGenaiClient(error=quota_error())):
+            response = _post(user, FAKE_AUDIO, friend)
+        assert response.status_code == 429 and response.data['code'] == 'gemini_quota_exceeded', response.data
+        print("✅ 额度用完: 429 gemini_quota_exceeded")
+
+        transaction.set_rollback(True)
+
+
+if __name__ == '__main__':
+    test_asr()
