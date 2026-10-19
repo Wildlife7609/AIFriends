@@ -3,8 +3,8 @@ import wave
 import re
 import logging
 from typing import Optional, Tuple
-from google import genai
 from google.genai import types
+from web.utils.gemini_key import gemini_client
 
 tts_logger = logging.getLogger('chat')
 
@@ -95,7 +95,7 @@ def call_google_tts_stream(text: str, voice_name: Optional[str] = None, tts_conf
         if voice_clean in VALID_GEMINI_VOICES:
             gemini_voice = VALID_GEMINI_VOICES[voice_clean]
 
-    client = genai.Client(api_key=api_key)
+    client = gemini_client(api_key)
 
     if tts_config:
         traits = {

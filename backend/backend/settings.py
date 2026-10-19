@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
 import os
+import tempfile
 from datetime import timedelta
 from pathlib import Path
 from django.db.backends.signals import connection_created
@@ -85,6 +86,8 @@ DATABASES = {
         'NAME': DATA_DIR / 'db.sqlite3',
         'OPTIONS': {
             'timeout': 20,  # 提高忙碌等待超时，防止并发写入报 database is locked
+            # 事务开始时就排队拿写锁：避免"先读后写"的事务在并发时无视 timeout 直接报 database is locked
+            'transaction_mode': 'IMMEDIATE',
         },
     }
 }
@@ -124,7 +127,12 @@ CACHES = {
         'OPTIONS': {
             'MAX_ENTRIES': 5000,
         }
-    }
+    },
+    # 限流计数：存在文件里，所有 gunicorn 进程共用（见 web/utils/throttling.py）
+    'throttle': {
+        'BACKEND': 'django.core.cache.backends.filebased.FileBasedCache',
+        'LOCATION': os.path.join(tempfile.gettempdir(), 'aifriends-throttle'),
+    },
 }
 
 # ── 6. 静态文件与 GCS 媒体存储 (Cached Storage) ────────────────────────────
@@ -163,9 +171,10 @@ REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'rest_framework_simplejwt.authentication.JWTAuthentication',
     ),
+    # 按 Cloudflare 提供的真实访客 IP 计数（见 web/utils/throttling.py）
     'DEFAULT_THROTTLE_CLASSES': [
-        'rest_framework.throttling.AnonRateThrottle',
-        'rest_framework.throttling.UserRateThrottle'
+        'web.utils.throttling.RealIPAnonRateThrottle',
+        'web.utils.throttling.RealIPUserRateThrottle'
     ],
     'DEFAULT_THROTTLE_RATES': {
         'anon': '20/minute',

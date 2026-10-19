@@ -1,6 +1,6 @@
 import logging
 from django.conf import settings
-from rest_framework.throttling import ScopedRateThrottle
+from web.utils.throttling import RealIPScopedRateThrottle
 from rest_framework_simplejwt.tokens import RefreshToken
 from django.contrib.auth import authenticate
 from rest_framework.views import APIView
@@ -10,7 +10,7 @@ logger = logging.getLogger('django')
 
 
 class LoginView(APIView):
-    throttle_classes = [ScopedRateThrottle]
+    throttle_classes = [RealIPScopedRateThrottle]
     throttle_scope = 'login'
 
     def post(self, request, *arg, **kwargs):

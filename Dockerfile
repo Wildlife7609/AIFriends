@@ -44,4 +44,5 @@ RUN SECRET_KEY=placeholder-for-build \
 EXPOSE 8000
 
 # 启动：先跑迁移（对已迁移的库是无操作），再启动 Gunicorn
-CMD ["sh", "-c", "python manage.py migrate --noinput && gunicorn backend.wsgi:application --bind 0.0.0.0:8000 --workers 2 --timeout 120"]
+# 进程数、线程数、超时等设置见 backend/gunicorn.conf.py
+CMD ["sh", "-c", "python manage.py migrate --noinput && gunicorn backend.wsgi:application"]

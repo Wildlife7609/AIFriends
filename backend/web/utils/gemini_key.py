@@ -10,6 +10,7 @@ from cryptography.fernet import Fernet, InvalidToken
 from django.conf import settings
 from google import genai
 from google.genai import errors as genai_errors
+from google.genai import types as genai_types
 from rest_framework.response import Response
 
 from web.models.user import UserGeminiKey
@@ -17,6 +18,16 @@ from web.models.user import UserGeminiKey
 logger = logging.getLogger('django')
 
 SETUP_HINT = "Add your Gemini API key in Profile → Gemini API Key."
+
+# 单次 Gemini 请求最长等待时间。gunicorn 多线程模式不会强制结束慢请求，
+# 没有超时的话，卡住的调用会一直占用线程。
+GEMINI_TIMEOUT_SECONDS = 60
+GEMINI_MAX_RETRIES = 2
+
+
+def gemini_client(api_key: str, timeout_seconds: int = GEMINI_TIMEOUT_SECONDS) -> genai.Client:
+    """Create a Gemini client for one user's key. Keep it in a variable before calling .models."""
+    return genai.Client(api_key=api_key, http_options=genai_types.HttpOptions(timeout=timeout_seconds * 1000))
 
 
 class GeminiKeyError(Exception):
@@ -132,7 +143,7 @@ def classify_gemini_error(exc: BaseException) -> GeminiKeyError | None:
 
 def validate_gemini_key(raw_key: str) -> None:
     """Check the key with a free API call (listing models). Raises GeminiKeyError if it does not work."""
-    client = genai.Client(api_key=raw_key)
+    client = gemini_client(raw_key, timeout_seconds=15)
     try:
         next(iter(client.models.list(config={'page_size': 1})), None)
     except Exception as e:

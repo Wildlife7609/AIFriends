@@ -2,10 +2,9 @@ import logging
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from google import genai
 from google.genai import types
 from web.models.friend import Friend, Message
-from web.utils.gemini_key import GeminiKeyError, get_user_gemini_key, classify_gemini_error
+from web.utils.gemini_key import GeminiKeyError, get_user_gemini_key, classify_gemini_error, gemini_client
 
 logger = logging.getLogger('chat')
 
@@ -71,7 +70,7 @@ class ASRView(APIView):
                 instruction += "\n\n[CONTEXT CLUES]\n" + "\n".join(context_clues)
 
             # 3. 调用 Gemini 进行 ASR 转录
-            client = genai.Client(api_key=api_key)
+            client = gemini_client(api_key)
             response = client.models.generate_content(
                 model='gemini-3.5-flash-lite',
                 # pyrefly: ignore [bad-argument-type]

@@ -5,9 +5,8 @@ import traceback
 import lancedb
 import pyarrow as pa
 from django.conf import settings
-from google import genai
 import logging
-from web.utils.gemini_key import classify_gemini_error
+from web.utils.gemini_key import classify_gemini_error, gemini_client
 
 logger = logging.getLogger('chat')
 
@@ -88,7 +87,7 @@ class LoreVectorService:
     def get_embeddings(self, texts: list[str], api_key: str) -> list[list[float]]:
         """Call GenAI embedding API to convert texts list into high-dimensional vector list."""
         # 客户端必须存进变量：直接链式调用时它会在请求发出前被回收并关闭连接
-        client = genai.Client(api_key=api_key)
+        client = gemini_client(api_key)
         response = client.models.embed_content(
             model="gemini-embedding-2",
             contents=texts,  # type: ignore[arg-type]

@@ -2,7 +2,7 @@ import logging
 from django.conf import settings
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework.throttling import ScopedRateThrottle
+from web.utils.throttling import RealIPScopedRateThrottle
 from rest_framework_simplejwt.tokens import RefreshToken
 from django.contrib.auth.models import User
 
@@ -13,7 +13,7 @@ ALLOW_REGISTRATION = False
 
 
 class RegisterView(APIView):
-    throttle_classes = [ScopedRateThrottle]
+    throttle_classes = [RealIPScopedRateThrottle]
     throttle_scope = 'login'
 
     def post(self, request):

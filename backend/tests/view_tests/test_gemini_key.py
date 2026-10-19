@@ -7,6 +7,7 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "backend.settings")
 django.setup()
 
 from unittest.mock import patch
+from django.core.cache import caches
 from django.contrib.auth.models import User
 from django.db import transaction
 from django.test import RequestFactory
@@ -24,6 +25,8 @@ FAKE_KEY = "AIzaSy" + "TestOnlyKey0000000000000000abcd"
 
 
 def _call(view, method, user, data=None):
+    # 限流计数存在文件里、跨运行保留；回滚后用户 ID 会被复用，所以每次请求前清空，避免测试互相影响
+    caches['throttle'].clear()
     factory = RequestFactory()
     if method == 'post':
         request = factory.post('/x/', data=json.dumps(data or {}), content_type='application/json')

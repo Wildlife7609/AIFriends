@@ -9,7 +9,6 @@ from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.db import close_old_connections
 
-from google import genai
 from google.genai import types as google_types
 
 from langchain_core.messages import BaseMessage, HumanMessage, AIMessage, SystemMessage
@@ -23,6 +22,7 @@ from web.models.friend import Friend, Message
 from web.services.chat_history_service import ChatHistoryService
 from web.utils.vector_db import query_character_lore
 from web.utils.tts import VALID_EMOTION_TAGS
+from web.utils.gemini_key import gemini_client, GEMINI_TIMEOUT_SECONDS, GEMINI_MAX_RETRIES
 
 logger = logging.getLogger('chat')
 
@@ -32,7 +32,9 @@ def _create_base_llm(api_key: str) -> ChatGoogleGenerativeAI:
     return ChatGoogleGenerativeAI(
         model="gemini-3.6-flash",
         google_api_key=api_key,
-        thinking_level="minimal"
+        thinking_level="minimal",
+        timeout=GEMINI_TIMEOUT_SECONDS,
+        max_retries=GEMINI_MAX_RETRIES,  # 默认重试 6 次，额度用完时会长时间占用线程
     )
 
 
@@ -180,7 +182,7 @@ class AgentService:
     def _async_generate_and_save_image(self, scene_desc: str):
         """后台线程方法：执行实际图片生成，并在主消息保存后存入数据库。"""
         try:
-            client = genai.Client(api_key=self.api_key)
+            client = gemini_client(self.api_key)
             # Load the character's pre-configured stable image prompt
             stable_visual_prompt = self.character_detail.image_prompt.strip() if self.character_detail else ""
 

@@ -3,9 +3,8 @@ import logging
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from google import genai
 from google.genai import types as google_types
-from web.utils.gemini_key import GeminiKeyError, get_user_gemini_key, classify_gemini_error
+from web.utils.gemini_key import GeminiKeyError, get_user_gemini_key, classify_gemini_error, gemini_client
 
 logger = logging.getLogger('django')
 
@@ -29,7 +28,7 @@ class CharacterPreviewImageView(APIView):
             prompt = f"{image_prompt}, smiling at the camera, portrait photo."
             logger.info("📸 [Image Preview API] Starting preview generation for prompt: '%s'", prompt)
 
-            client = genai.Client(api_key=api_key)
+            client = gemini_client(api_key)
             response = client.models.generate_content(
                 model='gemini-3.1-flash-lite-image',
                 contents=prompt,

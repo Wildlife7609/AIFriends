@@ -2,9 +2,9 @@ import logging
 from typing import Optional
 from pydantic import BaseModel, Field
 from django.db import close_old_connections
-from google import genai
 from google.genai import types
 from web.models.friend import Message
+from web.utils.gemini_key import gemini_client
 
 logger = logging.getLogger('chat')
 
@@ -43,7 +43,7 @@ def update_memory(friend, api_key: str):
         )
 
         # 4. 调用 Gemini 进行结构化事实提取
-        client = genai.Client(api_key=api_key)
+        client = gemini_client(api_key)
         response = client.models.generate_content(
             model="gemini-3.6-flash",
             contents=prompt,
