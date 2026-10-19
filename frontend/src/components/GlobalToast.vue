@@ -5,7 +5,9 @@ const toast = useToastStore()
 </script>
 
 <template>
-    <div v-if="toast.visible" class="toast toast-top mt-16 z-50 left-1/2 -translate-x-1/2">
+    <!-- 放到 body 下、层级最高：聊天窗口（z-[9999]）和图片放大（z-[100000]）打开时也能看到 -->
+    <Teleport to="body">
+    <div v-if="toast.visible" class="toast toast-top mt-16 z-[200000] left-1/2 -translate-x-1/2">
         <div class="alert shadow-2xl flex items-center gap-3 px-6 py-4 rounded-full"
             :class="toast.type === 'success' ? 'alert-success text-success-content' : 'alert-error text-error-content'">
             <svg v-if="toast.type === 'success'" xmlns="http://www.w3.org/2000/svg"
@@ -21,4 +23,5 @@ const toast = useToastStore()
             <span class="font-bold text-sm">{{ toast.message }}</span>
         </div>
     </div>
+    </Teleport>
 </template>
