@@ -1,0 +1,69 @@
+<script setup>
+import { ref } from 'vue'
+import { useRouter } from 'vue-router'
+import api from '@/js/http/api'
+import { useUserStore } from '@/stores/user'
+import { useConfirmStore } from '@/stores/confirm'
+import { useToastStore } from '@/stores/toast'
+
+const emit = defineEmits(['toast'])
+const router = useRouter()
+const user = useUserStore()
+const confirmDialog = useConfirmStore()
+const toast = useToastStore()
+
+const password = ref('')
+const isDeleting = ref(false)
+
+async function handleDelete() {
+    if (!password.value) {
+        emit('toast', 'Please enter your password', false)
+        return
+    }
+    try {
+        isDeleting.value = true
+        // 先查清楚会删掉什么：自己的角色会一起删除，别人和这些角色的聊天也会消失
+        const { characters, others_chats } = (await api.get('/api/user/account/delete/')).data.data
+        let message = 'Your profile, chats, Gemini API key and everything else in your account will be permanently deleted.'
+        if (characters > 0) {
+            message += `\n\nThe ${characters} character${characters > 1 ? 's' : ''} you created will be deleted too`
+            message += others_chats > 0
+                ? `, along with ${others_chats} chat${others_chats > 1 ? 's' : ''} other people have with them.`
+                : '.'
+        }
+        message += "\n\nThis can't be undone."
+        const ok = await confirmDialog.ask({ title: 'Delete your account?', message, confirmText: 'Delete account' })
+        if (!ok) return
+
+        const res = await api.post('/api/user/account/delete/', { password: password.value })
+        if (res.data.result) {
+            user.logout()
+            toast.show('Your account has been deleted')
+            router.push({ name: 'homepage' })
+        } else {
+            emit('toast', res.data.msg || "Couldn't delete your account", false)
+        }
+    } catch (err) {
+        emit('toast', err.response?.data?.msg || err.message || "Couldn't delete your account", false)
+    } finally {
+        isDeleting.value = false
+        password.value = ''
+    }
+}
+</script>
+
+<template>
+    <form @submit.prevent="handleDelete">
+        <p class="text-base-content/70">
+            Permanently delete your account, your characters and all your chats. Enter your password to continue.
+        </p>
+        <div class="flex flex-col sm:flex-row gap-4 mt-4">
+            <input v-model="password" type="password" autocomplete="current-password" placeholder="Your password"
+                class="input input-bordered w-full sm:max-w-xs" />
+            <button type="submit" :disabled="isDeleting" class="btn btn-error btn-outline px-6">
+                <span v-if="isDeleting" class="loading loading-spinner loading-xs"></span>
+                Delete Account
+            </button>
+        </div>
+    </form>
+</template>

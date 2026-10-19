@@ -155,7 +155,8 @@ async function removeKey() {
                         <li>Other people chatting with your characters use their own keys, never yours.</li>
                         <li>Your key is stored <b>encrypted</b> and is never shown again; we only display its last 4
                             characters.</li>
-                        <li>On Google's free tier, Google may use your prompts to improve its products. See the
+                        <li>On Google's free tier, Google may use your chats to improve its products, and human
+                            reviewers may read them. Use a key with billing enabled for private conversations. See the
                             <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener noreferrer"
                                 class="link link-primary">Gemini API terms</a>.</li>
                     </ul>

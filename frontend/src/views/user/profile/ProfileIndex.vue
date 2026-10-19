@@ -9,6 +9,7 @@ import Photo from '@/components/photo/Photo.vue'
 import Profile from './components/Profile.vue'
 import Password from './components/Password.vue'
 import GeminiKey from './components/GeminiKey.vue'
+import DeleteAccount from './components/DeleteAccount.vue'
 
 // Track active timeouts to prevent memory leaks
 const activeTimeouts = []
@@ -163,6 +164,17 @@ async function saveChanges() {
                 </div>
 
                 <Password @toast="showToast" />
+            </div>
+        </div>
+
+        <!-- Card 4: Delete Account -->
+        <div class="card bg-base-100 shadow-2xl shadow-base-300/50 w-full max-w-4xl border border-error/30 mb-8">
+            <div class="card-body p-8 sm:p-10">
+                <div class="border-b border-base-200 pb-4 mb-6">
+                    <h2 class="text-2xl font-extrabold text-error">Delete Account</h2>
+                </div>
+
+                <DeleteAccount @toast="showToast" />
             </div>
         </div>
     </div>
