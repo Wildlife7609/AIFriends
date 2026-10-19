@@ -45,10 +45,11 @@ def test_asr():
         with patch(GEMINI, lambda key: fake):
             response = _post(user, FAKE_AUDIO, friend)
         assert response.status_code == 200 and response.data['text'] == '你好呀', response.data
-        # 指令放在 system_instruction 里，并明确要求中文用简体（放在内容里时实测偶尔会输出繁体）
-        instruction = fake.calls[0]['config'].system_instruction
-        assert 'Simplified Chinese characters' in instruction and 'never Traditional' in instruction
-        print("✅ 识别指令在 system_instruction 中，要求中文一律输出简体")
+        # 识别指令放在 system_instruction 里（放在内容里时模型不够遵守，实测偶尔会输出繁体）
+        call = fake.calls[0]
+        assert 'LANGUAGE MATCHING' in call['config'].system_instruction
+        assert all(not isinstance(c, str) for c in call['contents']), '内容里只放录音'
+        print("✅ 识别指令在 system_instruction 中，内容里只有录音")
         print("✅ 正常识别: 返回去掉首尾空白的文字")
 
         assert _post(user, b'', friend).status_code == 400
