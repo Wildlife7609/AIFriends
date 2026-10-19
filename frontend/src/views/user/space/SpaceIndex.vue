@@ -2,6 +2,8 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useUserStore } from '@/stores/user';
+import { useConfirmStore } from '@/stores/confirm';
+import { useToastStore } from '@/stores/toast';
 import api from '@/js/http/api';
 import Character from '@/components/character/Character.vue';
 import UserInfoField from './components/UserInfoField.vue';
@@ -14,6 +16,8 @@ const sentinelRef = useTemplateRef('sentinel-ref')
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
+const confirmDialog = useConfirmStore()
+const toast = useToastStore()
 
 const isSpaceOwner = computed(() => {
     return userStore.id && String(userStore.id) === String(route.params.user_id);
@@ -102,20 +106,27 @@ const handleUpdate = (id) => {
 }
 
 const handleDelete = async (id) => {
-    if (confirm('Are you sure you want to delete this character?')) {
-        try {
-            const res = await api.post('/api/create/character/remove/', {
-                character_id: id
-            });
-            if (res.data.result) {
-                removeCharacter(id);
-            } else {
-                alert(res.data.msg || 'Failed to delete character');
-            }
-        } catch (err) {
-            console.error(err);
-            alert('Network error while deleting character');
+    const name = characters.value.find(c => c.id === id)?.name || 'this character'
+    // 删除角色会连同所有人和它的聊天一起删掉
+    const ok = await confirmDialog.ask({
+        title: `Delete ${name}?`,
+        message: `${name} and every chat with them, including other people's, will be permanently deleted. This can't be undone.`,
+        confirmText: 'Delete character',
+    })
+    if (!ok) return
+    try {
+        const res = await api.post('/api/create/character/remove/', {
+            character_id: id
+        });
+        if (res.data.result) {
+            removeCharacter(id);
+            toast.show(`${name} deleted`)
+        } else {
+            toast.show(res.data.msg || "Couldn't delete the character. Please try again.", 'error', 4000)
         }
+    } catch (err) {
+        console.error(err);
+        toast.show(err.response?.data?.msg || "Couldn't delete the character. Please try again.", 'error', 4000)
     }
 }
 

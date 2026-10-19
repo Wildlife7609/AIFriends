@@ -6,6 +6,7 @@ import api from '@/js/http/api'
 import NavBar from './components/navbar/NavBar.vue'
 import GeminiKeyBanner from './components/GeminiKeyBanner.vue'
 import GlobalToast from './components/GlobalToast.vue'
+import GlobalConfirm from './components/GlobalConfirm.vue'
 
 const user = useUserStore()
 const route = useRoute()
@@ -35,4 +36,5 @@ onMounted(async () => {
         <router-view />
     </NavBar>
     <GlobalToast />
+    <GlobalConfirm />
 </template>

@@ -31,6 +31,8 @@ class FriendGetListView(APIView):
                     'message_count': friend.message_count,
                     'create_time': friend.create_time,
                     'character': friend.character.to_card_dict(),
+                    # 删除这个聊天后能否重新开始：私密角色只有作者本人能重新添加（与 get_or_create 的规则一致）
+                    'can_restart': friend.character.is_public or friend.character.author_id == friend.me_id,
                 }
                 for friend in friends_raw
             ]

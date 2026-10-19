@@ -2,9 +2,11 @@
 import { ref, computed, onMounted } from 'vue'
 import api from '@/js/http/api'
 import { useGeminiKeyStore } from '@/stores/geminiKey'
+import { useConfirmStore } from '@/stores/confirm'
 
 const emit = defineEmits(['toast'])
 const geminiKey = useGeminiKeyStore()
+const confirmDialog = useConfirmStore()
 
 const newKey = ref('')
 const isSaving = ref(false)
@@ -46,7 +48,12 @@ async function saveKey() {
 }
 
 async function removeKey() {
-    if (!confirm('Remove your Gemini API key from AIFriends? AI features will stop working until you add a key again.')) return
+    const ok = await confirmDialog.ask({
+        title: 'Remove your Gemini API key?',
+        message: 'AI features will stop working until you add a key again. The key itself stays active in Google AI Studio — delete it there if you no longer need it.',
+        confirmText: 'Remove key',
+    })
+    if (!ok) return
     try {
         isRemoving.value = true
         const res = await api.delete('/api/user/gemini_key/')

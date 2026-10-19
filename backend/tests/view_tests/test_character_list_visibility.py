@@ -12,6 +12,8 @@ from rest_framework.test import force_authenticate
 from web.models.character import Character
 from web.views.create.character.get_list import CharacterGetListView
 from web.views.friend.get_or_create import FriendGetOrCreateView
+from web.views.friend.get_list import FriendGetListView
+from tests.helpers import call_view
 
 
 def _request_list(viewer, author):
@@ -100,6 +102,14 @@ def test_private_character_friendship():
         response = _add_friend(other, public)
         assert response.status_code == 200 and response.data['created'] is False
         print("✅ 角色改为未公开后，已有好友关系仍可访问: 200")
+
+        # 好友列表告诉前端：删除这个聊天后能否重新开始（删除确认框据此提醒用户）
+        def can_restart(user):
+            data = call_view(FriendGetListView, 'get', user).data['data']
+            return {f['character']['name']: f['can_restart'] for f in data}
+        assert can_restart(other) == {'tmp_public': False}
+        assert can_restart(author) == {'tmp_private': True}
+        print("✅ 好友列表: 别人的私密角色 can_restart=False，作者自己的 can_restart=True")
 
         transaction.set_rollback(True)
 

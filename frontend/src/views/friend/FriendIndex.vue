@@ -3,8 +3,12 @@ import { ref, nextTick, onMounted, onBeforeUnmount, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
 import api from '@/js/http/api'
 import Character from '@/components/character/Character.vue'
+import { useConfirmStore } from '@/stores/confirm'
+import { useToastStore } from '@/stores/toast'
 
 const router = useRouter()
+const confirmDialog = useConfirmStore()
+const toast = useToastStore()
 const friends = ref([])
 const isLoading = ref(false)
 const hasMore = ref(true)
@@ -43,18 +47,26 @@ async function loadMore() {
     }
 }
 
-const handleRemoveFriend = async (friendId) => {
-    if (!confirm('Remove this character from your friends?')) return
+const handleRemoveFriend = async (friend) => {
+    const name = friend.character.name
+    // 删除会连同聊天记录一起删掉；角色已改为私密时，删除后就不能再和它聊天了
+    let message = `Your chat history with ${name} will be permanently deleted.`
+    message += friend.can_restart
+        ? ` You can start a new chat with ${name} anytime.`
+        : `\n\n${name} is private now, so you won't be able to chat with them again.`
+    const ok = await confirmDialog.ask({ title: `Delete your chat with ${name}?`, message, confirmText: 'Delete chat' })
+    if (!ok) return
     try {
-        const res = await api.post('/api/friend/remove/', { friend_id: friendId })
+        const res = await api.post('/api/friend/remove/', { friend_id: friend.friend_id })
         if (res.data.result) {
-            friends.value = friends.value.filter(f => f.friend_id !== friendId)
+            friends.value = friends.value.filter(f => f.friend_id !== friend.friend_id)
+            toast.show(`Chat with ${name} deleted`)
         } else {
-            alert(res.data.msg || 'Failed to remove friend')
+            toast.show(res.data.msg || "Couldn't delete the chat. Please try again.", 'error', 4000)
         }
     } catch (err) {
         console.error(err)
-        alert('Network error while removing friend')
+        toast.show(err.response?.data?.msg || "Couldn't delete the chat. Please try again.", 'error', 4000)
     }
 }
 
@@ -123,9 +135,9 @@ onBeforeUnmount(() => {
                     @author-click="handleAuthorClick" class="w-72 shrink-0">
                     <!-- Delete friend button in the actions slot -->
                     <template #actions>
-                        <button @click.stop="handleRemoveFriend(friend.friend_id)"
+                        <button @click.stop="handleRemoveFriend(friend)"
                             class="btn btn-circle btn-sm bg-red-500/80 hover:bg-red-500 text-white border-white/30 backdrop-blur-md shadow-sm transition-colors"
-                            title="Remove Friend">
+                            title="Delete chat" aria-label="Delete chat">
                             <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 drop-shadow-md" fill="none"
                                 viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
