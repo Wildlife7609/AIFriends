@@ -48,5 +48,6 @@ watch(() => props.html, render)
 </script>
 
 <template>
-    <div ref="host" class="mt-2 max-w-full overflow-x-auto"></div>
+    <!-- 宽度占满可用空间；搜索词太多时，Google 自己的内容可以左右滑动 -->
+    <div ref="host" class="w-full overflow-x-auto"></div>
 </template>

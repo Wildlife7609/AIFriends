@@ -306,11 +306,14 @@ defineExpose({ scrollToBottom })
                         <div class="bg-white/15 backdrop-blur-md text-white rounded-2xl rounded-bl-sm px-4 py-2.5 text-base leading-relaxed shadow-md border border-white/10 markdown-content"
                             v-html="renderMarkdown(msg.content)">
                         </div>
-                        <!-- 这条回复用了联网搜索：Google 要求显示的搜索建议 -->
-                        <SearchSuggestions v-if="msg.search_suggestions" :html="msg.search_suggestions" />
                     </div>
                     <p class="text-xs text-white/30 mt-1 ml-1">{{ formatTime(msg.time) }}</p>
                 </div>
+            </div>
+            <!-- 这条回复用了联网搜索：Google 要求显示的搜索建议。放在气泡外、占满聊天宽度
+                 （放在气泡里会被短回复的宽度挤住，显示不全）；左边和气泡对齐（头像 48px + 间距 8px） -->
+            <div v-if="msg.role === 'assistant' && msg.search_suggestions" class="pl-14 -mt-1">
+                <SearchSuggestions :html="msg.search_suggestions" />
             </div>
         </template>
     </div>
