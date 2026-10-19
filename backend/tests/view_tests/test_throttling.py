@@ -28,12 +28,13 @@ def _homepage(cf_ip=None, xff=None):
     return HomepageIndexView.as_view()(request).status_code
 
 
-def _login(cf_ip):
+def _login(cf_ip, full=False):
     request = RequestFactory().post(
         '/api/user/account/login/', data=json.dumps({'username': 'nobody', 'password': 'wrong'}),
         content_type='application/json', HTTP_CF_CONNECTING_IP=cf_ip,
     )
-    return LoginView.as_view()(request).status_code
+    response = LoginView.as_view()(request)
+    return response if full else response.status_code
 
 
 def test_anon_throttle_uses_real_ip():
@@ -67,6 +68,11 @@ def test_login_throttle_uses_real_ip():
     assert 429 not in codes[:LOGIN_LIMIT], codes
     assert codes[LOGIN_LIMIT] == 429, codes
     print(f"✅ 同一真实 IP 登录: 前 {LOGIN_LIMIT} 次正常处理，第 {LOGIN_LIMIT + 1} 次 429")
+
+    data = _login('203.0.113.9', full=True).data
+    assert data['result'] is False and data['code'] == 'throttled' and data['wait'] > 0, data
+    assert f"wait {data['wait']} seconds" in data['msg'], data['msg']
+    print(f"✅ 被限流时返回前端能显示的提示: {data['msg']}")
 
     assert _login('203.0.113.10') != 429
     print("✅ 另一个真实 IP 登录: 不受影响")

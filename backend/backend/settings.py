@@ -179,6 +179,8 @@ REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'rest_framework_simplejwt.authentication.JWTAuthentication',
     ),
+    # DRF 自动生成的错误也返回前端统一读取的 msg 字段（见 web/utils/exception_handler.py）
+    'EXCEPTION_HANDLER': 'web.utils.exception_handler.api_exception_handler',
     # 按 Cloudflare 提供的真实访客 IP 计数（见 web/utils/throttling.py）
     'DEFAULT_THROTTLE_CLASSES': [
         'web.utils.throttling.RealIPAnonRateThrottle',
