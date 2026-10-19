@@ -80,6 +80,7 @@ fi
 # 3. 远端执行：更新 Caddy、提取静态资源并平滑重启容器（单次 SSH 会话完成）
 echo "🔄 [3/4] 在 VM 上拉取最新镜像、更新静态资源并重启服务..."
 ssh ${SSH_OPTS} ${VM_USER}@${VM_IP} bash << EOF
+    set -e  # 任何一步失败就停止，并让本机的部署脚本也报错退出
     # 覆盖并加载最新 Caddyfile
     if [ -f ~/Caddyfile ]; then
         sudo mv ~/Caddyfile /etc/caddy/Caddyfile
@@ -89,7 +90,9 @@ ssh ${SSH_OPTS} ${VM_USER}@${VM_IP} bash << EOF
 
     # 部署前先备份数据库：新版本的数据库迁移出问题时可以恢复
     if [ -n "${DB_BACKUP_BUCKET}" ]; then
-        if ${COMPOSE} exec -T -e DB_BACKUP_BUCKET=${DB_BACKUP_BUCKET} web python manage.py backup_db; then
+        # < /dev/null：这段脚本是通过标准输入交给远端 bash 的，exec 会读取标准输入，
+        # 不加的话会把后面所有命令"吃掉"，导致后面的步骤悄悄不执行
+        if ${COMPOSE} exec -T -e DB_BACKUP_BUCKET=${DB_BACKUP_BUCKET} web python manage.py backup_db < /dev/null; then
             echo "✅ 部署前数据库备份完成"
         else
             echo "⚠️  部署前数据库备份失败（见上方信息），继续部署"
@@ -122,6 +125,16 @@ ssh ${SSH_OPTS} ${VM_USER}@${VM_IP} bash << EOF
         echo "🗄️  每日数据库备份已安装（gs://${DB_BACKUP_BUCKET}/db/，日志: ${REMOTE_PATH}/backup.log）"
     fi
 EOF
+
+# 确认服务器上运行的就是刚推送的镜像（避免远端步骤没执行却显示部署完成）
+LOCAL_DIGEST=$(docker image inspect -f '{{index .RepoDigests 0}}' ${IMAGE_TAG} | cut -d@ -f2)
+REMOTE_DIGEST=$(ssh ${SSH_OPTS} ${VM_USER}@${VM_IP} \
+    "docker image inspect -f '{{index .RepoDigests 0}}' \$(docker inspect -f '{{.Image}}' \$(${COMPOSE} ps -q web))" | cut -d@ -f2)
+if [ -z "$LOCAL_DIGEST" ] || [ "$LOCAL_DIGEST" != "$REMOTE_DIGEST" ]; then
+    echo "❌ 服务器上运行的不是刚推送的镜像（本机 ${LOCAL_DIGEST:-未知}，服务器 ${REMOTE_DIGEST:-未知}），请检查上面的输出"
+    exit 1
+fi
+echo "✅ 服务器正在运行刚推送的镜像 (${LOCAL_DIGEST:0:19}...)"
 
 echo "=================================================="
 echo "🎉 [4/4] 全自动化部署完成！"
