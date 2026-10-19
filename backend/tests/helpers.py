@@ -112,8 +112,10 @@ class FakeGenaiClient:
     def __init__(self, text: str = '', image: Optional[bytes] = None, error: Optional[Exception] = None):
         self._text, self._image, self._error = text, image, error
         self.models = self
+        self.calls: list = []  # 每次 generate_content 的参数，供测试检查
 
     def generate_content(self, **kwargs) -> Any:
+        self.calls.append(kwargs)
         if self._error:
             raise self._error
         parts = []

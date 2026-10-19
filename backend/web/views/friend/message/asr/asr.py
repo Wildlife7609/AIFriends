@@ -15,6 +15,7 @@ Transcribe the attached audio exactly as spoken. You MUST auto-detect the spoken
 
 RULES:
 1. LANGUAGE MATCHING: DO NOT TRANSLATE. Output the exact language spoken. (e.g., Output Japanese characters for Japanese speech, English for English speech, and Simplified Chinese for Chinese speech).
+   CHINESE SCRIPT: Always write Chinese speech in Simplified Chinese characters (简体中文), never Traditional Chinese, whatever the speaker's accent.
 2. CODE-SWITCHING: If the speaker mixes multiple languages in a single sentence (e.g., Chinese mixed with English terms), transcribe the mixed languages exactly as spoken.
 3. PUNCTUATION: Insert standard punctuation (.,?!) based on audio pauses and intonation.
 4. VOCABULARY BIASING: Use the provided [CONTEXT CLUES] (including character name, tags, and settings context) to bias and correct homophones, proper nouns, specialized terminology, and character names. If a spoken phrase sounds phonetically similar to any name or term mentioned in the context cues, you MUST prioritize transcribing it as that specific proper noun instead of a common word or homophone.
@@ -71,16 +72,16 @@ class ASRView(APIView):
 
             # 3. 调用 Gemini 进行 ASR 转录
             client = gemini_client(api_key)
+            # 指令放在 system_instruction 里：放在内容里时，模型偶尔会把普通话转写成繁体（实测）
             response = client.models.generate_content(
                 model='gemini-3.5-flash-lite',
-                # pyrefly: ignore [bad-argument-type]
                 contents=[
                     types.Part.from_bytes(
                         data=audio_data,
                         mime_type=mime_type
                     ),
-                    instruction,
-                ]
+                ],
+                config=types.GenerateContentConfig(system_instruction=instruction),
             )
 
             transcription = (response.text or "").strip()

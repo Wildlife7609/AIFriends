@@ -41,9 +41,14 @@ def test_asr():
         print("✅ 没有 Key: 400 gemini_key_missing")
 
         save_user_gemini_key(user, FAKE_KEY)
-        with patch(GEMINI, lambda key: FakeGenaiClient(text='  你好呀  ')):
+        fake = FakeGenaiClient(text='  你好呀  ')
+        with patch(GEMINI, lambda key: fake):
             response = _post(user, FAKE_AUDIO, friend)
         assert response.status_code == 200 and response.data['text'] == '你好呀', response.data
+        # 指令放在 system_instruction 里，并明确要求中文用简体（放在内容里时实测偶尔会输出繁体）
+        instruction = fake.calls[0]['config'].system_instruction
+        assert 'Simplified Chinese characters' in instruction and 'never Traditional' in instruction
+        print("✅ 识别指令在 system_instruction 中，要求中文一律输出简体")
         print("✅ 正常识别: 返回去掉首尾空白的文字")
 
         assert _post(user, b'', friend).status_code == 400
