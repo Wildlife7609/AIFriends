@@ -133,6 +133,12 @@ CACHES = {
         'BACKEND': 'django.core.cache.backends.filebased.FileBasedCache',
         'LOCATION': os.path.join(tempfile.gettempdir(), 'aifriends-throttle'),
     },
+    # 需要跨 gunicorn 进程共享的短期状态，如后台生图失败的原因（轮询请求可能落在另一个进程）
+    'shared': {
+        'BACKEND': 'django.core.cache.backends.filebased.FileBasedCache',
+        'LOCATION': os.path.join(tempfile.gettempdir(), 'aifriends-shared'),
+        'TIMEOUT': 600,
+    },
 }
 
 # ── 6. 静态文件与 GCS 媒体存储 (Cached Storage) ────────────────────────────

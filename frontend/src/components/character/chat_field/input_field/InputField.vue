@@ -31,6 +31,22 @@ const inputRef = ref(null)
 
 // Audio / Recording states
 const inputMode = ref('text') // 'text' or 'voice'
+
+// ＋ 菜单：为下一条消息要一张照片 / 联网搜索。单次有效，发送后自动关闭（大多数时候都是纯聊天）
+const showToolMenu = ref(false)
+const photoOn = ref(false)
+const searchOn = ref(false)
+
+function choosePhoto() {
+    if (geminiKey.photoUnavailable) return
+    photoOn.value = true
+    showToolMenu.value = false
+}
+
+function chooseSearch() {
+    searchOn.value = true
+    showToolMenu.value = false
+}
 const isSpeaking = ref(false)
 let currentAbortController = null
 // MediaRecorder 录音状态
@@ -151,8 +167,14 @@ const sendToBackend = async (blob) => {
 }
 
 const handleSend = async () => {
-    const text = inputText.value.trim()
+    // 要照片时可以不写文字，角色会根据聊天内容自己选场景
+    const text = inputText.value.trim() || (photoOn.value ? '📷' : '')
     if (!text) return
+
+    const photo = photoOn.value
+    const search = searchOn.value
+    photoOn.value = false
+    searchOn.value = false
 
     handleStop()
 
@@ -185,7 +207,9 @@ const handleSend = async () => {
             body: {
                 friend_id: props.friendId,
                 message: text,
-                voice_enabled: props.voiceEnabled
+                voice_enabled: props.voiceEnabled,
+                photo,
+                search
             },
             onmessage(json, isDone) {
                 if (isDone) return
@@ -273,11 +297,55 @@ defineExpose({ focus, close })
 </script>
 
 <template>
-    <div class="flex items-center gap-3 px-4 py-3 bg-black/50 backdrop-blur-md border-t border-white/10">
+    <div class="relative px-4 py-3 bg-black/50 backdrop-blur-md border-t border-white/10">
+        <!-- Selected one-shot tools for the next message -->
+        <div v-if="photoOn || searchOn" class="flex gap-2 mb-2">
+            <span v-if="photoOn" class="badge badge-primary gap-1 py-3">
+                📷 Photo
+                <button type="button" class="opacity-70 hover:opacity-100" aria-label="Remove photo"
+                    @click="photoOn = false">✕</button>
+            </span>
+            <span v-if="searchOn" class="badge badge-secondary gap-1 py-3">
+                🌐 Web search
+                <button type="button" class="opacity-70 hover:opacity-100" aria-label="Remove web search"
+                    @click="searchOn = false">✕</button>
+            </span>
+        </div>
+
+        <div class="flex items-center gap-3">
+        <!-- ＋ Tools menu -->
+        <div class="relative shrink-0">
+            <button type="button" @click="showToolMenu = !showToolMenu"
+                class="w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200 border bg-white/5 border-white/10 text-white/70 hover:bg-white/10 hover:text-white"
+                title="Photo or web search for the next message">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2"
+                    stroke="currentColor" class="w-5 h-5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                </svg>
+            </button>
+            <div v-if="showToolMenu" class="fixed inset-0 z-10" @click="showToolMenu = false"></div>
+            <ul v-if="showToolMenu"
+                class="menu absolute bottom-12 left-0 z-20 w-56 rounded-box bg-base-100 text-base-content shadow-xl">
+                <li :class="{ 'menu-disabled': geminiKey.photoUnavailable }">
+                    <button type="button" @click="choosePhoto"
+                        :title="geminiKey.photoUnavailable ? 'Photos need a Gemini API key with billing enabled' : ''">
+                        📷 Photo
+                        <span class="text-xs opacity-60">{{ geminiKey.photoUnavailable ? 'needs paid key' : 'this message' }}</span>
+                    </button>
+                </li>
+                <li>
+                    <button type="button" @click="chooseSearch">
+                        🌐 Web search
+                        <span class="text-xs opacity-60">this message</span>
+                    </button>
+                </li>
+            </ul>
+        </div>
+
         <!-- Text area (Text Mode) -->
         <div v-if="inputMode === 'text'" class="flex-1 relative">
             <textarea ref="inputRef" autofocus v-model="inputText" @keydown="handleKeydown"
-                placeholder="Type a message..." rows="1"
+                :placeholder="photoOn ? 'Describe the photo (optional)...' : searchOn ? 'What should I look up?' : 'Type a message...'" rows="1"
                 class="w-full resize-none rounded-2xl px-4 py-2.5 text-base leading-relaxed bg-white/10 border border-white/20 text-white placeholder-white/40 focus:outline-none focus:border-white/40 transition-all duration-200 max-h-32 overflow-y-auto backdrop-blur-sm"
                 style="field-sizing: content;" />
         </div>
@@ -316,7 +384,7 @@ defineExpose({ focus, close })
 
         <!-- Send Button -->
         <button @click="handleSend"
-            :disabled="!inputText.trim() || inputMode === 'voice'"
+            :disabled="(!inputText.trim() && !photoOn) || inputMode === 'voice'"
             class="w-10 h-10 rounded-full flex items-center justify-center bg-primary hover:bg-primary/80 border-0 text-primary-content hover:scale-105 active:scale-95 transition-all duration-200 shrink-0 shadow-lg shadow-primary/40 disabled:opacity-40 disabled:cursor-not-allowed"
             title="Send (Enter)">
             <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
@@ -324,6 +392,7 @@ defineExpose({ focus, close })
                     d="M3.478 2.405a.75.75 0 00-.926.94l2.432 7.905H13.5a.75.75 0 010 1.5H4.984l-2.432 7.905a.75.75 0 00.926.94 60.519 60.519 0 0018.445-8.986.75.75 0 000-1.218A60.517 60.517 0 003.478 2.405z" />
             </svg>
         </button>
+        </div>
     </div>
 </template>
 

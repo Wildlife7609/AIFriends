@@ -69,6 +69,29 @@ def quota_exceeded() -> GeminiKeyError:
     )
 
 
+def paid_required() -> GeminiKeyError:
+    return GeminiKeyError(
+        'gemini_paid_required',
+        "Photos need a Gemini API key with billing enabled — Google's free tier doesn't include image generation.",
+        status=402,
+    )
+
+
+def search_unavailable() -> GeminiKeyError:
+    # Google 对此只返回笼统的 429，无法区分"免费版不提供"和"付费额度用完"，所以两种原因都说明
+    return GeminiKeyError(
+        'gemini_search_unavailable',
+        "Web search isn't available with your Gemini API key — Google's free tier doesn't include it, "
+        "or your search quota is used up. This reply was answered without searching.",
+        status=402,
+    )
+
+
+def _is_free_tier_unavailable(text: str) -> bool:
+    # 免费版不提供某个模型时，Google 返回 429，并注明 free_tier 的额度为 0（等多久都不会成功）
+    return 'free_tier' in text and 'limit: 0' in text
+
+
 def _fernet() -> Fernet:
     return Fernet(settings.GEMINI_KEY_ENCRYPTION_KEY)
 
@@ -122,7 +145,7 @@ def classify_gemini_error(exc: BaseException) -> GeminiKeyError | None:
         if isinstance(current, genai_errors.APIError):
             text = f"{current.status} {current.message}"
             if current.code == 429:
-                return quota_exceeded()
+                return paid_required() if _is_free_tier_unavailable(text) else quota_exceeded()
             if current.code == 400 and ('API_KEY_INVALID' in str(current.details) or 'API key not valid' in text):
                 return key_invalid()
             if current.code == 401:
@@ -135,7 +158,7 @@ def classify_gemini_error(exc: BaseException) -> GeminiKeyError | None:
     if 'API_KEY_INVALID' in text or 'API key not valid' in text or 'API key expired' in text:
         return key_invalid()
     if 'RESOURCE_EXHAUSTED' in text:
-        return quota_exceeded()
+        return paid_required() if _is_free_tier_unavailable(text) else quota_exceeded()
     if 'PERMISSION_DENIED' in text:
         return key_forbidden()
     return None

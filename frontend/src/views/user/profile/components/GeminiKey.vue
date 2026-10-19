@@ -114,7 +114,10 @@ async function removeKey() {
                 <div class="collapse-content text-base-content/80">
                     <ul class="list-disc pl-5 space-y-1">
                         <li><b>Free tier:</b> without billing enabled, Google limits how many requests you can make and
-                            does not charge you. When you hit the limit, AIFriends will tell you to try again later.</li>
+                            does not charge you. Chatting, voice replies, voice input and character lore all work.</li>
+                        <li><b>Photos and web search need billing:</b> Google's free tier doesn't include image
+                            generation or Google Search. Without billing, 📷 Photo won't work and 🌐 Web search replies
+                            are answered without searching.</li>
                         <li><b>Paid tier:</b> if you enable billing on the key's Google Cloud project, set a
                             <b>budget alert</b> in Google Cloud Console → Billing → Budgets &amp; alerts.</li>
                         <li><b>Restrict the key:</b> in Google Cloud Console → APIs &amp; Services → Credentials,

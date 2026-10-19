@@ -5,13 +5,14 @@ from typing import Annotated, Sequence, Any
 from dataclasses import dataclass, field
 
 from django.utils.timezone import localtime, now
+from django.core.cache import caches
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.db import close_old_connections
 
 from google.genai import types as google_types
 
-from langchain_core.messages import BaseMessage, HumanMessage, AIMessage, SystemMessage
+from langchain_core.messages import BaseMessage, HumanMessage, AIMessage, SystemMessage, ToolMessage
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langgraph.graph import StateGraph, START
 from langgraph.graph.message import add_messages
@@ -22,9 +23,14 @@ from web.models.friend import Friend, Message
 from web.services.chat_history_service import ChatHistoryService
 from web.utils.vector_db import query_character_lore
 from web.utils.tts import VALID_EMOTION_TAGS
-from web.utils.gemini_key import gemini_client, GEMINI_TIMEOUT_SECONDS, GEMINI_MAX_RETRIES
+from web.utils.gemini_key import gemini_client, classify_gemini_error, GEMINI_TIMEOUT_SECONDS, GEMINI_MAX_RETRIES
 
 logger = logging.getLogger('chat')
+
+
+def image_failure_cache_key(parent_message_id) -> str:
+    """后台生图失败原因在共享缓存中的键，CheckImageView 用同一个键读取。"""
+    return f"image_failed:{parent_message_id}"
 
 
 def _create_base_llm(api_key: str) -> ChatGoogleGenerativeAI:
@@ -52,56 +58,27 @@ def get_current_time() -> str:
         return "System Notification: Failed to get current time. Do NOT call this tool again. Please tell the user you cannot check the time right now."
 
 
-# ── 1. 生图意图触发规则常量 ──────────────────────────────────────────────
-SELFIE_NEGATIVE_PATTERNS = frozenset([
-    "怎么老", "为什么老", "别发", "不要发", "别再发", "不要再发",
-    "又发", "还发", "老发", "总是发", "为什么发", "干嘛老发",
-    "stop sending", "don't send", "why do you keep sending", "why are you sending"
-])
-
-SELFIE_STRONG_REQUESTS = frozenset([
-    "自拍", "发照片", "发张照片", "发个照片", "来张照片", "发一张照片",
-    "看照片", "看看照片", "看看你", "看你长", "你长什么样", "你的长相",
-    "发个照", "来张照", "爆照", "发张图", "来张图", "发个图",
-    "send me a photo", "send a photo", "send a selfie", "take a selfie",
-    "show me a photo", "show me a picture", "your picture", "your photo",
-    "picture of you", "photo of you"
-])
-
-SELFIE_PHOTO_WORDS = frozenset(["照", "自拍", "相片", "photo", "selfie", "picture", "portrait"])
-SELFIE_ACTION_WORDS = frozenset(["发", "看", "给", "来张", "拍", "想看", "要", "send", "show", "give", "share", "see", "want"])
-
-# ── 2. 联网搜索意图触发规则常量 ──────────────────────────────────────────
-SEARCH_PERSONAL_NEGATIVES = frozenset([
-    "你知道我", "你知道你", "你知道自己的", "你觉得我", "我今天", "我昨天",
-    "do you know me", "what do you think of me"
-])
-
-SEARCH_DOMAIN_KEYWORDS = frozenset([
-    # 体育与赛事
-    "世界杯", "欧冠", "奥运", "nba", "英超", "西甲", "欧锦赛", "亚运", "比分", "谁赢了", "夺冠", "决赛", "半决赛",
-    # 科技、财经与重大事件
-    "发布会", "股价", "大盘", "汇率", "天气", "台风", "地震", "大选",
-    # 娱乐与文化热点
-    "热搜", "票房", "奥斯卡", "金球奖", "格莱美", "新番", "新电影", "新专辑", "演唱会",
-    # 旅游与生活实用查询
-    "怎么去", "门票", "附近美食", "好吃的", "营业时间", "攻略", "路线"
-])
-
-SEARCH_TIME_WORDS = frozenset(["最近", "今天", "昨天", "前天", "今年", "最新", "这几天", "刚刚", "recently", "today", "yesterday", "latest"])
-SEARCH_EVENT_WORDS = frozenset(["你知道", "听说", "看了", "发生", "出事", "新闻", "大瓜", "八卦", "比赛", "消息", "did you hear", "do you know about"])
-SEARCH_EXPLICIT_COMMANDS = frozenset(["查一下", "搜一下", "查查", "搜搜", "搜索", "search", "lookup"])
-
-
 @dataclass
 class AgentState:
     messages: Annotated[Sequence[BaseMessage], add_messages] = field(default_factory=list)
 
 
 class AgentService:
-    def __init__(self, friend: Friend, user_message_text: str, api_key: str, voice_enabled: bool = False):
+    def __init__(
+        self,
+        friend: Friend,
+        user_message_text: str,
+        api_key: str,
+        voice_enabled: bool = False,
+        photo_requested: bool = False,
+        search_requested: bool = False,
+    ):
         self.friend = friend
         self.api_key = api_key  # 聊天用户自己的 Gemini Key
+        # 用户在输入框 ＋ 菜单里为这一条消息选择的功能（单次有效，默认都是纯聊天）
+        self.photo_requested = photo_requested
+        self.search_requested = search_requested
+        self.search_failed = False  # 联网搜索不可用（免费 Key 不支持或额度用完）时改为不联网回答
         self.character = friend.character
         self.character_detail = getattr(friend.character, 'detail', None)
         self.user_message_text = user_message_text
@@ -147,7 +124,7 @@ class AgentService:
         initial_messages.append(HumanMessage(content=self.user_message_text))
         return initial_messages
 
-    def build_prompt(self) -> str:
+    def build_prompt(self, search_failed: bool = False) -> str:
         parts = []
 
         # 1. 角色人设 (Load prompt from CharacterDetail)
@@ -170,12 +147,42 @@ class AgentService:
         if self.friend.memory and self.friend.memory.strip():
             parts.append(f"[Long-term Memory]\n{self.friend.memory.strip()}")
 
-        # 4. 图像生成与历史规则
-        parts.append(
-            "[Photo Sharing Rules]\n"
-            "- '[System Context: You shared a photo in this turn]' in chat history is only an objective record of past events. NEVER mimic or repeat this text.\n"
-            "- NEVER send a photo or call the selfie tool unprompted. Only send a photo when the user explicitly requests one in the current turn."
-        )
+        # 4. 照片：只有用户为这一条消息点了 📷 才能发
+        photo_rules = [
+            "[Photo Sharing Rules]",
+            "- '[System Context: You shared a photo in this turn]' in chat history is only an objective record of past events. NEVER mimic or repeat this text.",
+        ]
+        if self.photo_requested:
+            photo_rules.append(
+                "- The user tapped the photo button for this message. Call generate_selfie exactly once, choosing the scene "
+                "from their message and the recent conversation, then reply naturally as if you are sending them the photo."
+            )
+        else:
+            photo_rules.append(
+                "- You cannot send photos in this turn. If the user asks for a photo or selfie, tell them in character to tap "
+                "＋ next to the message box and choose Photo. Never claim that you sent a photo."
+            )
+        parts.append("\n".join(photo_rules))
+
+        # 5. 联网：只有用户为这一条消息点了 🌐 才能搜索
+        if self.search_requested and search_failed:
+            parts.append(
+                "[Web Search]\n"
+                "The user asked for a web search, but it isn't available with their Gemini API key. "
+                "Answer from what you know, and briefly mention in character that you couldn't look it up."
+            )
+        elif self.search_requested:
+            parts.append(
+                "[Web Search]\n"
+                "The user turned on web search for this message. Use google_search to look up current real-world "
+                "information relevant to their message before answering, then answer in character."
+            )
+        else:
+            parts.append(
+                "[Web Search]\n"
+                "You cannot browse the internet in this turn. If the user asks about recent news, live scores, prices, "
+                "weather or other real-time facts, say you're not sure and suggest they tap ＋ and choose Web search."
+            )
 
         return "\n\n".join(parts)
 
@@ -238,40 +245,34 @@ class AgentService:
                     close_old_connections()
             else:
                 logger.warning("⚠️ [照片生成 ASYNC] API 未返回图片数据")
+                self._record_image_failure(
+                    'image_not_generated',
+                    "I couldn't take that photo this time. Try describing a different scene.",
+                )
 
         except Exception as e:
             logger.error("❌ [照片生成 ASYNC] 生图失败: %s", e, exc_info=True)
+            key_error = classify_gemini_error(e)
+            if key_error:
+                self._record_image_failure(key_error.code, key_error.msg)
+            else:
+                self._record_image_failure('image_failed', "Something went wrong while taking the photo. Please try again.")
 
-    def _should_enable_selfie_tool(self) -> bool:
-        """仅在用户本轮消息明确索要照片/自拍时，才给 LLM 挂载发图工具"""
-        text = self.user_message_text.lower().strip()
-        if any(p in text for p in SELFIE_NEGATIVE_PATTERNS):
-            return False
-        if any(r in text for r in SELFIE_STRONG_REQUESTS):
-            return True
-        return any(w in text for w in SELFIE_PHOTO_WORDS) and any(w in text for w in SELFIE_ACTION_WORDS)
-
-    def _should_enable_search_tool(self) -> bool:
-        """智能识别用户是否在询问/分享现实世界事件、时事新闻、比赛或查询类信息"""
-        text = self.user_message_text.lower().strip()
-        if any(p in text for p in SEARCH_PERSONAL_NEGATIVES):
-            return False
-        if any(k in text for k in SEARCH_DOMAIN_KEYWORDS):
-            return True
-        if any(t in text for t in SEARCH_TIME_WORDS) and any(e in text for e in SEARCH_EVENT_WORDS):
-            return True
-        return any(c in text for c in SEARCH_EXPLICIT_COMMANDS)
+    def _record_image_failure(self, code: str, msg: str):
+        """记录生图失败的原因，前端轮询 check_image 时据此停止等待并显示原因。"""
+        # 失败原因按主消息 ID 记录，需要等主消息存入数据库
+        if not self.parent_msg_ready.wait(timeout=30.0) or not self.parent_message:
+            logger.warning("⚠️ [照片生成 ASYNC] 主消息未保存，无法记录失败原因")
+            return
+        # 轮询请求可能落在另一个 gunicorn 进程，所以存在共享的文件缓存里
+        caches['shared'].set(image_failure_cache_key(self.parent_message.id), {'code': code, 'msg': msg})
 
     def generate_selfie(self, scene_description: str) -> str:
-        """Generate and send a visual photo, portrait, illustration, or selfie of the character to the user.
-        
-        CRITICAL CALLING RULES:
-        1. ONLY call this tool if the user's CURRENT message EXPLICITLY and CLEARLY asks to see a photo, picture, or selfie (e.g., '给我发张照片', '发自拍', '看看你', 'show me a photo').
-        2. NEVER call this tool spontaneously when the user did NOT ask for a photo (e.g. answering '你在干嘛', '你好', or general chatting).
-        3. NEVER call this tool when the user is questioning, complaining, or asking WHY you sent photos (e.g., '怎么老发图片', '为什么发照片').
-        4. NEVER call this tool repeatedly just because past messages had photos.
-        5. When in doubt, DO NOT call this tool. Reply with text only.
-        
+        """Generate and send a photo or selfie of the character to the user.
+
+        This tool is only available when the user tapped the photo button for this message. Call it exactly once.
+        If the user's message doesn't describe a scene, pick one that fits the recent conversation and the character.
+
         Guidelines for the `scene_description` parameter:
         1. Must be written in detailed English.
         2. Do NOT describe the character's core facial/hair features or stable art style, as those are already pre-configured by the system.
@@ -313,31 +314,57 @@ class AgentService:
         else:
             logger.debug("🚫 [工具按需过滤] 角色 '%s' 未配置设定库，不暴露 query_my_lore 工具", self.character.name)
 
-        # 仅在用户本轮明确表达看照片意图时，才挂载发图工具
-        if self._should_enable_selfie_tool():
+        # 只有用户为这一条消息点了 📷 才挂载发图工具
+        if self.photo_requested:
             tools.append(tool(self.generate_selfie))
-            logger.info("📸 [工具按需挂载] 用户本轮索要照片，已挂载 generate_selfie 工具")
-        else:
-            logger.info("🚫 [工具按需过滤] 本轮对话未检测到索要照片意图，不暴露 generate_selfie 工具")
+            logger.info("📸 [工具挂载] 用户点了照片按钮，挂载并强制调用 generate_selfie")
 
         tool_node = ToolNode(tools)
 
-        # 仅在检测到查询或实时事件意图时，才挂载 google_search
+        # 只有用户为这一条消息点了 🌐 才挂载 google_search
         bound_tools: list[Any] = list(tools)
-        if self._should_enable_search_tool():
+        if self.search_requested:
             bound_tools.append({"google_search": {}})
-            logger.info("🌐 [工具按需挂载] 用户本轮涉及实时话题/查询，已挂载 google_search")
-        else:
-            logger.info("🚫 [工具按需过滤] 本轮对话无需联网，不挂载 google_search")
+            logger.info("🌐 [工具挂载] 用户点了联网按钮，挂载 google_search")
 
         base_llm = _create_base_llm(self.api_key)
         llm_with_tools = base_llm.bind_tools(
             bound_tools,
             tool_config={"include_server_side_tool_invocations": True}
         )
+        # 用户点了 📷 时照片必须生成：第一轮强制调用 generate_selfie，之后照常回复文字。
+        # 强制调用只能用于函数工具，所以这一轮不带 google_search
+        llm_must_take_photo = base_llm.bind_tools(tools, tool_choice="generate_selfie") if self.photo_requested else None
+        # Gemini 3+ 的免费版不提供联网搜索（Google 只返回笼统的 429），失败时改用不带搜索的模型回答
+        llm_without_search = base_llm.bind_tools(tools) if self.search_requested else None
 
         def call_model(state: AgentState):
-            response = llm_with_tools.invoke(state.messages)
+            messages = list(state.messages)
+            if self.search_failed:
+                messages[0] = SystemMessage(content=self.build_prompt(search_failed=True))
+
+            photo_taken = any(isinstance(m, ToolMessage) and m.name == "generate_selfie" for m in messages)
+            if llm_must_take_photo and not photo_taken:
+                llm = llm_must_take_photo
+            elif self.search_failed:
+                llm = llm_without_search
+            else:
+                llm = llm_with_tools
+
+            try:
+                response = llm.invoke(messages)
+            except Exception as e:
+                error = classify_gemini_error(e)
+                search_unavailable = (
+                    llm is llm_with_tools and self.search_requested
+                    and error and error.code in ('gemini_quota_exceeded', 'gemini_paid_required')
+                )
+                if not search_unavailable:
+                    raise
+                logger.warning("🌐 [联网搜索不可用] %s，改为不联网回答", error.code)
+                self.search_failed = True
+                messages[0] = SystemMessage(content=self.build_prompt(search_failed=True))
+                response = llm_without_search.invoke(messages)
             return {"messages": [response]}
 
         workflow = StateGraph(AgentState)

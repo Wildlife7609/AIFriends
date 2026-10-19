@@ -1,0 +1,109 @@
+import os
+import django
+
+# Initialize Django environment
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "backend.settings")
+django.setup()
+
+from django.contrib.auth.models import User
+from django.core.cache import caches
+from django.db import transaction
+from django.test import RequestFactory
+from google.genai import errors as genai_errors
+from rest_framework.test import force_authenticate
+from web.models.character import Character
+from web.models.friend import Friend, Message
+from web.services.agent_service import AgentService, image_failure_cache_key
+from web.utils.gemini_key import classify_gemini_error
+from web.views.friend.message.check_image import CheckImageView
+
+
+def _service(friend, **flags):
+    return AgentService(friend=friend, user_message_text='hi', api_key='test-key', **flags)
+
+
+def test_prompt_follows_toggles():
+    """
+    测试照片 / 联网开关如何影响给 AI 的指令：
+    - 默认（纯聊天）：不能发照片、不能联网，用户要求时提示点 ＋。
+    - 点了 📷：必须调用 generate_selfie。
+    - 点了 🌐：先搜索再回答；搜索不可用时改为说明没能查到。
+    """
+    print("=== Testing Prompt Follows Toggles ===")
+
+    with transaction.atomic():
+        user = User.objects.create_user(username='tmp_tools_user', password='x')
+        character = Character.objects.create(author=user.userprofile, name='tmp_character')
+        friend = Friend.objects.create(me=user.userprofile, character=character)
+
+        prompt = _service(friend).build_prompt()
+        assert 'You cannot send photos' in prompt and 'You cannot browse the internet' in prompt
+        print("✅ 纯聊天: 不能发照片、不能联网，并会提示用户点 ＋")
+
+        prompt = _service(friend, photo_requested=True).build_prompt()
+        assert 'Call generate_selfie exactly once' in prompt
+        print("✅ 点了照片: 要求调用 generate_selfie")
+
+        prompt = _service(friend, search_requested=True).build_prompt()
+        assert 'Use google_search' in prompt
+        print("✅ 点了联网: 要求先搜索")
+
+        prompt = _service(friend, search_requested=True).build_prompt(search_failed=True)
+        assert "couldn't look it up" in prompt and 'Use google_search' not in prompt
+        print("✅ 联网不可用: 改为说明没能查到")
+
+        transaction.set_rollback(True)
+
+    print("=== All prompt checks passed ===")
+
+
+def test_check_image_reports_failure():
+    """后台生图失败后，CheckImageView 返回 failed 和原因；别人的消息查不到这个失败记录。"""
+    print("=== Testing Image Failure Reporting ===")
+
+    with transaction.atomic():
+        owner = User.objects.create_user(username='tmp_image_owner', password='x')
+        other = User.objects.create_user(username='tmp_image_other', password='x')
+        character = Character.objects.create(author=owner.userprofile, name='tmp_character')
+        friend = Friend.objects.create(me=owner.userprofile, character=character)
+        parent = Message.objects.create(friend=friend, user_message='📷', output='here you go')
+        caches['shared'].set(image_failure_cache_key(parent.id), {'code': 'gemini_paid_required', 'msg': 'needs billing'})
+
+        def check(user):
+            request = RequestFactory().get('/api/friend/message/check_image/', {'parent_message_id': parent.id})
+            force_authenticate(request, user=user)
+            return CheckImageView.as_view()(request).data
+
+        data = check(owner)
+        assert data['status'] == 'failed' and data['code'] == 'gemini_paid_required', data
+        print("✅ 本人查询: failed，原因 gemini_paid_required")
+
+        assert check(other)['status'] == 'pending'
+        print("✅ 其他用户查询同一条消息: 看不到失败记录")
+
+        caches['shared'].delete(image_failure_cache_key(parent.id))
+        transaction.set_rollback(True)
+
+    print("=== All image failure checks passed ===")
+
+
+def test_classify_free_tier_errors():
+    """免费版不提供的功能（limit: 0）和普通的额度用完要区分开。"""
+    print("=== Testing Free Tier Error Classification ===")
+
+    def quota_error(message):
+        return genai_errors.ClientError(429, {'error': {'code': 429, 'status': 'RESOURCE_EXHAUSTED', 'message': message, 'details': []}})
+
+    not_in_free_tier = quota_error('Quota exceeded for metric: generate_content_free_tier_requests, limit: 0, model: gemini-3.1-flash-lite-image')
+    daily_limit = quota_error('Quota exceeded for metric: generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash')
+    assert classify_gemini_error(not_in_free_tier).code == 'gemini_paid_required'
+    assert classify_gemini_error(daily_limit).code == 'gemini_quota_exceeded'
+    print("✅ 免费版不提供（limit: 0）→ gemini_paid_required；每日额度用完 → gemini_quota_exceeded")
+
+    print("=== All classification checks passed ===")
+
+
+if __name__ == '__main__':
+    test_prompt_follows_toggles()
+    test_check_image_reports_failure()
+    test_classify_free_tier_errors()

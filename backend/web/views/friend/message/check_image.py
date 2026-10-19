@@ -2,7 +2,9 @@ import logging
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
+from django.core.cache import caches
 from web.models.friend import Message
+from web.services.agent_service import image_failure_cache_key
 from web.utils.storage import resolve_image_url
 
 logger = logging.getLogger('chat')
@@ -24,6 +26,15 @@ class CheckImageView(APIView):
             ).first()
 
             if not image_msg:
+                # 后台生图失败时会记录原因，前端据此停止轮询并告诉用户
+                failure = caches['shared'].get(image_failure_cache_key(parent_message_id))
+                if failure and Message.objects.filter(id=parent_message_id, friend__me__user=request.user).exists():
+                    return Response({
+                        'result': 'success',
+                        'status': 'failed',
+                        'code': failure['code'],
+                        'msg': failure['msg'],
+                    })
                 return Response({
                     'result': 'success',
                     'status': 'pending'

@@ -17,7 +17,7 @@ from web.models.friend import Friend
 from web.services.agent_service import AgentService
 from web.services.chat_history_service import ChatHistoryService
 from web.utils.tts import synthesize_audio_stream, pcm_to_wav
-from web.utils.gemini_key import GeminiKeyError, get_user_gemini_key, classify_gemini_error
+from web.utils.gemini_key import GeminiKeyError, get_user_gemini_key, classify_gemini_error, search_unavailable
 
 logger = logging.getLogger('chat')
 
@@ -41,6 +41,9 @@ class FriendChatView(APIView):
             friend_id = request.data.get('friend_id')
             user_message_text = request.data.get('message', '').strip()
             voice_enabled = request.data.get('voice_enabled', False)
+            # 输入框 ＋ 菜单为这一条消息选择的功能（单次有效）
+            photo_requested = request.data.get('photo') is True
+            search_requested = request.data.get('search') is True
 
             if not friend_id:
                 return Response({'result': False, 'msg': 'friend_id is required.'}, status=400)
@@ -67,7 +70,9 @@ class FriendChatView(APIView):
                 friend=friend,
                 user_message_text=user_message_text,
                 api_key=api_key,
-                voice_enabled=voice_enabled
+                voice_enabled=voice_enabled,
+                photo_requested=photo_requested,
+                search_requested=search_requested,
             )
             initial_messages = agent_service.get_initial_messages()
             
@@ -225,6 +230,11 @@ class FriendChatView(APIView):
                         (t_first_token - t0) if t_first_token else -1,
                         ai_response_text
                     )
+
+                    # 用户要求联网但搜索不可用时，回复已改为不联网生成，这里提示原因
+                    if agent_service.search_failed:
+                        unavailable = search_unavailable()
+                        yield f"data: {json.dumps({'warning': unavailable.msg, 'code': unavailable.code}, ensure_ascii=False)}\n\n"
 
                     # Save main text message to DB early (so we have its ID for reply_to)
                     new_message = save_to_db()

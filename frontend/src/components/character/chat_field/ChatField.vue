@@ -5,6 +5,7 @@ import ChatHistory from '@/components/character/chat_field/chat_history/ChatHist
 import CharacterPhotoField from '@/components/character/chat_field/character_photo_field/CharacterPhotoField.vue'
 import api from '@/js/http/api.js'
 import CONFIG_API from '@/js/config/config.js'
+import { useGeminiKeyStore, isGeminiKeyError } from '@/stores/geminiKey.js'
 
 function resolveMediaUrl(url) {
     if (!url) return url
@@ -13,6 +14,7 @@ function resolveMediaUrl(url) {
 
 
 const props = defineProps(['friend'])
+const geminiKey = useGeminiKeyStore()
 
 const inputRef = useTemplateRef('input-ref')
 const chatHistoryRef = useTemplateRef('chat-history-ref')
@@ -116,7 +118,7 @@ function handleImagePending(parentMessageId) {
     console.log("📸 [handleImagePending] Background image generation started for parent text message:", parentMessageId)
 
     let attempts = 0
-    const maxAttempts = 40 // Poll every 3s, total 120s (2 minutes) max wait
+    const maxAttempts = 40 // Poll every 1s, up to 40s (images usually take ~2s; failures are reported immediately)
 
     const pollInterval = setInterval(async () => {
         attempts++
@@ -146,6 +148,16 @@ function handleImagePending(parentMessageId) {
                     message_type: 'image',
                     time: res.data.message.create_time
                 })
+            } else if (res.data.result === 'success' && res.data.status === 'failed') {
+                // 生图失败（如免费 Key 不支持）：停止等待，在对话里说明原因
+                clearInterval(pollInterval)
+                activePollIntervals.value = activePollIntervals.value.filter(i => i !== pollInterval)
+                handlePushBackMessage({
+                    role: 'assistant',
+                    content: `⚠️ ${res.data.msg}`,
+                    time: new Date().toISOString()
+                })
+                if (isGeminiKeyError(res.data.code)) geminiKey.reportProblem(res.data.code, res.data.msg)
             } else {
                 console.log(`📸 [handleImagePending] Image still generating... (Attempt ${attempts}/${maxAttempts})`)
             }

@@ -7,16 +7,19 @@ export const useGeminiKeyStore = defineStore('geminiKey', () => {
     const keyHint = ref('')
     const updateTime = ref(null)
     const problem = ref('')       // 最近一次 AI 功能因 Key 出错时的提示
+    const photoUnavailable = ref(false)  // 当前 Key 无法生成照片（免费版不提供），禁用 📷
 
     function setStatus(data) {
         hasKey.value = !!data.has_key
         keyHint.value = data.key_hint || ''
         updateTime.value = data.update_time || null
         if (hasKey.value) problem.value = ''
+        photoUnavailable.value = false  // 换了 Key 后重新允许尝试
     }
 
     function reportProblem(code, msg) {
         if (code === 'gemini_key_missing') hasKey.value = false
+        if (code === 'gemini_paid_required') photoUnavailable.value = true
         problem.value = msg || ''
     }
 
@@ -29,9 +32,10 @@ export const useGeminiKeyStore = defineStore('geminiKey', () => {
         keyHint.value = ''
         updateTime.value = null
         problem.value = ''
+        photoUnavailable.value = false
     }
 
-    return { hasKey, keyHint, updateTime, problem, setStatus, reportProblem, clearProblem, reset }
+    return { hasKey, keyHint, updateTime, problem, photoUnavailable, setStatus, reportProblem, clearProblem, reset }
 })
 
 export function isGeminiKeyError(code) {
