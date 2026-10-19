@@ -5,6 +5,7 @@ import { useUserStore } from '@/stores/user'
 import api from '@/js/http/api'
 import NavBar from './components/navbar/NavBar.vue'
 import GeminiKeyBanner from './components/GeminiKeyBanner.vue'
+import GlobalToast from './components/GlobalToast.vue'
 
 const user = useUserStore()
 const route = useRoute()
@@ -33,4 +34,5 @@ onMounted(async () => {
         <GeminiKeyBanner />
         <router-view />
     </NavBar>
+    <GlobalToast />
 </template>

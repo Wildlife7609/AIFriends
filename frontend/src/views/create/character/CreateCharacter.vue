@@ -2,6 +2,7 @@
 import { ref, onBeforeUnmount, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
+import { useToastStore } from '@/stores/toast'
 import api from '@/js/http/api.js'
 
 import Photo from '@/components/photo/Photo.vue'
@@ -20,6 +21,7 @@ import ImagePrompt from './components/ImagePrompt.vue'
 
 const router = useRouter()
 const userStore = useUserStore()
+const globalToast = useToastStore()
 
 // Track active timeouts to prevent memory leaks
 const activeTimeouts = []
@@ -91,10 +93,9 @@ const submitCharacter = async () => {
         const data = res.data
 
         if (data.result === true) {
-            showToast('Character created successfully!', true)
-            safeSetTimeout(() => {
-                router.push(`/space/${userStore.id}`)
-            }, 1000)
+            // 全局提示：跳转到个人空间后仍然显示
+            globalToast.show('Character created successfully!')
+            router.push(`/space/${userStore.id}`)
         } else {
             showToast(data.msg || 'Creation failed', false)
         }

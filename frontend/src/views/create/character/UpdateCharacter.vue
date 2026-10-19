@@ -2,6 +2,7 @@
 import { ref, onMounted, onBeforeUnmount, useTemplateRef, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import api from '@/js/http/api.js'
+import { useToastStore } from '@/stores/toast'
 
 import Photo from '@/components/photo/Photo.vue'
 import BackgroundImage from './components/BackgroundImage.vue'
@@ -18,6 +19,7 @@ import Gender from './components/Gender.vue'
 import ImagePrompt from './components/ImagePrompt.vue'
 
 const router = useRouter()
+const globalToast = useToastStore()
 const route = useRoute()
 
 // Track active timeouts to prevent memory leaks
@@ -173,10 +175,9 @@ const submitCharacter = async () => {
         const data = res.data
 
         if (data.result === true) {
-            showToast('Character updated successfully!', true)
-            safeSetTimeout(() => {
-                router.push('/')
-            }, 1000)
+            // 全局提示：跳转后仍然显示
+            globalToast.show('Character updated successfully!')
+            router.push('/')
         } else {
             showToast(data.msg || 'Update failed', false)
         }
