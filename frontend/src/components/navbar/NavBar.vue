@@ -35,7 +35,6 @@ const themes = [
     'light',
     'fantasy',
     'garden',
-    'winter',
     'nord',
     'forest',
     'sunset',
