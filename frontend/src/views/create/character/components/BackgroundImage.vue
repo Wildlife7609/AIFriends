@@ -61,7 +61,7 @@ defineExpose({
             <!-- Upload Placeholder (if no image) -->
             <div v-else
                 class="flex flex-col items-center gap-3 text-base-content/50 group-hover:text-primary transition-colors p-4">
-                <Camera class="h-10 w-10 mb-2" />
+                <Camera class="h-8 w-8 mb-2" />
                 <span class="font-semibold text-center text-sm">Upload Background</span>
                 <span class="text-xs opacity-75">General Size (9:16)</span>
             </div>

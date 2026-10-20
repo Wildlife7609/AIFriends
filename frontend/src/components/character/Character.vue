@@ -107,7 +107,7 @@ const tagList = computed(() => {
         <!-- Private Badge (Top Left) -->
         <div v-if="!character.is_public"
             class="absolute top-4 left-4 z-20 badge bg-black/40 backdrop-blur-md text-white border-white/10 px-3 py-2 text-xs font-bold tracking-wide shadow-md">
-            <Lock class="w-3 h-3 mr-1" />
+            <Lock class="w-3.5 h-3.5 mr-1" />
             Private
         </div>
 

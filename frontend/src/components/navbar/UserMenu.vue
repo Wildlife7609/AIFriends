@@ -55,7 +55,7 @@ async function handleLogout() {
             <li class="mt-1">
                 <RouterLink @click="closeMenu" :to="{ name: 'profile' }"
                     class="group text-base font-medium py-3 px-3 flex items-center gap-4 hover:bg-primary/10 hover:text-primary rounded-field transition-colors">
-                    <UserRound class="w-[22px] h-[22px] opacity-70 group-hover:opacity-100 transition-opacity" />
+                    <UserRound class="w-5 h-5 opacity-70 group-hover:opacity-100 transition-opacity" />
                     Profile
                 </RouterLink>
             </li>
@@ -63,7 +63,7 @@ async function handleLogout() {
             <li class="mb-1">
                 <a @click="handleLogout"
                     class="group text-base font-medium py-3 px-3 flex items-center gap-4 text-error hover:bg-error/10 hover:text-error rounded-field transition-colors">
-                    <LogOut class="w-[22px] h-[22px] opacity-80 group-hover:opacity-100 transition-opacity" />
+                    <LogOut class="w-5 h-5 opacity-80 group-hover:opacity-100 transition-opacity" />
                     Logout
                 </a>
             </li>

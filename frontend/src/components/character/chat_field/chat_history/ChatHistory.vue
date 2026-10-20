@@ -262,7 +262,7 @@ defineExpose({ scrollToBottom })
                     <!-- Photo still being taken: a camera-shaped placeholder, replaced by the photo or a notice -->
                     <div v-if="msg.pending" role="status" aria-label="Taking a photo"
                         class="flex items-center justify-center w-48 aspect-[3/4] rounded-box rounded-bl-sm shadow-md border border-white/10 bg-white/10 backdrop-blur-md animate-pulse">
-                        <Camera class="w-10 h-10 text-white/60" />
+                        <Camera class="w-8 h-8 text-white/60" />
                     </div>
                     <!-- Typing dots: only when content is empty -->
                     <div v-else-if="!msg.content && index === history.length - 1"

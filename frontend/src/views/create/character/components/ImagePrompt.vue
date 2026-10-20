@@ -77,7 +77,7 @@ defineExpose({
     <div class="form-control w-full">
         <label class="label mb-2">
             <span class="label-text font-bold text-base-content/85 flex items-center gap-1.5">
-                <ImageIcon class="h-4.5 w-4.5 text-secondary" />
+                <ImageIcon class="h-4 w-4 text-secondary" />
                 Image Prompt Settings
             </span>
             <span class="label-text-alt text-base-content/50">Optional</span>

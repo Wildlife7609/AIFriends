@@ -45,3 +45,8 @@
 svg.lucide {
   stroke-width: 1.75;
 }
+
+/* Keep the stroke at the same screen thickness at every icon size (stroke-width alone scales with the icon) */
+svg.lucide :is(path, circle, rect, line, polyline, polygon, ellipse) {
+  vector-effect: non-scaling-stroke;
+}

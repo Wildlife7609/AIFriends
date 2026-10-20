@@ -141,7 +141,7 @@ const showTipsModal = ref(false)
                 Character Lore
                 <button type="button" @click="showTipsModal = true"
                     class="btn btn-xs btn-outline btn-primary px-2.5 ml-1.5 flex items-center gap-1 font-semibold text-[10px]">
-                    <Info class="h-3 w-3" />
+                    <Info class="h-3.5 w-3.5" />
                     Writing Guide
                 </button>
             </h3>
@@ -294,7 +294,7 @@ const showTipsModal = ref(false)
                 <div class="flex flex-col gap-4">
                     <div class="bg-success/5 p-4 rounded-box border border-success/10">
                         <h4 class="font-bold text-success flex items-center gap-1.5 mb-2 text-sm">
-                            <Check class="h-4.5 w-4.5 text-success align-text-bottom" />
+                            <Check class="h-4 w-4 text-success align-text-bottom" />
                             Recommended Content:
                         </h4>
                         <ul class="list-disc pl-5 space-y-1.5 text-xs leading-relaxed text-base-content/80">
@@ -305,7 +305,7 @@ const showTipsModal = ref(false)
                     </div>
                     <div class="bg-error/5 p-4 rounded-box border border-error/10">
                         <h4 class="font-bold text-error flex items-center gap-1.5 mb-2 text-sm">
-                            <X class="h-4.5 w-4.5 text-error align-text-bottom" />
+                            <X class="h-4 w-4 text-error align-text-bottom" />
                             Content to Avoid:
                         </h4>
                         <ul class="list-disc pl-5 space-y-1.5 text-xs leading-relaxed text-base-content/80">

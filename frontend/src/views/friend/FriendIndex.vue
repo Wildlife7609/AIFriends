@@ -101,7 +101,7 @@ onBeforeUnmount(() => {
             <!-- Header -->
             <div class="flex items-center gap-3 border-b border-base-300 pb-6">
                 <div class="p-3 rounded-box bg-primary/10 text-primary">
-                    <MessagesSquare class="h-7 w-7" />
+                    <MessagesSquare class="h-6 w-6" />
                 </div>
                 <div>
                     <h1 class="text-3xl font-extrabold text-base-content tracking-tight">My Friends</h1>
@@ -112,7 +112,7 @@ onBeforeUnmount(() => {
             <!-- Empty state -->
             <div v-if="!isLoading && friends.length === 0 && !hasMore"
                 class="flex flex-col items-center justify-center py-24 gap-5 text-base-content/40">
-                <MessagesSquare class="h-20 w-20 opacity-30" />
+                <MessagesSquare class="h-12 w-12 opacity-30" />
                 <p class="text-xl font-semibold">No friends yet</p>
                 <p class="text-sm">Browse the homepage and click a character to start chatting!</p>
                 <RouterLink :to="{ name: 'homepage' }" class="btn btn-primary px-6 mt-2">
