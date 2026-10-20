@@ -3,15 +3,26 @@
   themes: all;
 }
 
-/* The default theme's own corners are nearly square (0.25rem buttons); keep the app's softer look.
-   Components use rounded-box / rounded-field / rounded-selector, so every other theme brings its own radii.
+/* One shape for every theme: switching themes changes colors only (nord would otherwise be square, cupcake pill-shaped).
+   Components use rounded-box / rounded-field / rounded-selector, which read these.
    Deliberately outside any @layer: daisyUI's theme rules sit in @layer base behind a high-specificity :has()
    selector, and unlayered CSS always wins over layered CSS. */
-:root:not([data-theme]),
-[data-theme="light"] {
+:root,
+[data-theme] {
   --radius-selector: 1rem;
   --radius-field: 0.75rem;
   --radius-box: 1rem;
+}
+
+/* Every solid primary button gets the same soft glow and a slight lift on hover, instead of per-button classes. */
+.btn-primary:not(.btn-outline, .btn-ghost, .btn-link, .btn-soft, .btn-dash, .join-item) {
+  box-shadow: 0 10px 15px -3px color-mix(in oklab, var(--color-primary) 30%, transparent),
+    0 4px 6px -4px color-mix(in oklab, var(--color-primary) 30%, transparent);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.btn-primary:not(.btn-outline, .btn-ghost, .btn-link, .btn-soft, .btn-dash, .join-item, :disabled):hover {
+  transform: scale(1.02);
 }
 
 @keyframes pop-in {

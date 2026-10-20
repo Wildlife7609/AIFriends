@@ -8,7 +8,7 @@ defineProps({
 </script>
 
 <template>
-    <div class="relative bg-base-100 rounded-box shadow-sm border border-base-200/60 overflow-hidden">
+    <div class="relative bg-base-100 rounded-box shadow-xl border border-base-200/60 overflow-hidden">
         <!-- Abstract Header Background -->
         <div
             class="h-32 md:h-48 w-full bg-gradient-to-br from-primary/20 via-secondary/20 to-accent/20 relative flex items-center justify-center overflow-hidden">

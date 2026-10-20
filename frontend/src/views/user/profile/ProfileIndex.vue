@@ -103,7 +103,7 @@ async function saveChanges() {
     <div class="flex flex-col items-center h-full p-6 bg-base-200/30 overflow-y-auto gap-8">
         <!-- Card 1: Personal Profile -->
         <div
-            class="card bg-base-100 shadow-sm w-full max-w-4xl border border-base-200/60 mt-8">
+            class="card bg-base-100 shadow-xl w-full max-w-4xl border border-base-200/60 mt-8">
             <div class="card-body p-8 sm:p-10">
                 <div class="border-b border-base-200 pb-4 mb-8">
                     <h2
@@ -138,7 +138,7 @@ async function saveChanges() {
 
         <!-- Card 2: Gemini API Key (bring your own key) -->
         <div id="gemini-key"
-            class="card bg-base-100 shadow-sm w-full max-w-4xl border border-base-200/60">
+            class="card bg-base-100 shadow-xl w-full max-w-4xl border border-base-200/60">
             <div class="card-body p-8 sm:p-10">
                 <div class="border-b border-base-200 pb-4 mb-8">
                     <h2
@@ -154,7 +154,7 @@ async function saveChanges() {
 
         <!-- Card 3: Photo quality (which image model photos use) -->
         <div
-            class="card bg-base-100 shadow-sm w-full max-w-4xl border border-base-200/60">
+            class="card bg-base-100 shadow-xl w-full max-w-4xl border border-base-200/60">
             <div class="card-body p-8 sm:p-10">
                 <div class="border-b border-base-200 pb-4 mb-8">
                     <h2
@@ -170,7 +170,7 @@ async function saveChanges() {
 
         <!-- Card 4: Account Security / Change Password -->
         <div
-            class="card bg-base-100 shadow-sm w-full max-w-4xl border border-base-200/60 mb-8">
+            class="card bg-base-100 shadow-xl w-full max-w-4xl border border-base-200/60 mb-8">
             <div class="card-body p-8 sm:p-10">
                 <div class="border-b border-base-200 pb-4 mb-8">
                     <h2
@@ -185,7 +185,7 @@ async function saveChanges() {
         </div>
 
         <!-- Card 5: Delete Account -->
-        <div class="card bg-base-100 shadow-sm w-full max-w-4xl border border-error/30 mb-8">
+        <div class="card bg-base-100 shadow-xl w-full max-w-4xl border border-error/30 mb-8">
             <div class="card-body p-8 sm:p-10">
                 <div class="border-b border-base-200 pb-4 mb-6">
                     <h2 class="text-2xl font-extrabold text-error">Delete Account</h2>

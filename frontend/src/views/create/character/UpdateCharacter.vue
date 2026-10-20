@@ -200,7 +200,7 @@ const submitCharacter = async () => {
         </div>
 
         <div v-show="!isFetching"
-            class="card bg-base-100 shadow-sm w-full max-w-5xl border border-base-200/60 mt-4 sm:mt-8">
+            class="card bg-base-100 shadow-xl w-full max-w-5xl border border-base-200/60 mt-4 sm:mt-8">
 
             <div class="card-body p-6 sm:p-10">
                 <div class="border-b border-base-200 pb-4 mb-8">
