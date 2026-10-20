@@ -19,8 +19,10 @@ onMounted(async () => {
         if (data.result) {
             user.setUserInfo(data.data)
         }
-    } catch {
-        // 未登录或 Token 失效在此忽略，由 finally 统一拦截
+    } catch (err) {
+        // 未登录或 Token 失效在此忽略，由 finally 统一拦截。
+        // 换到了新 Token 却仍然 401（账号已删除或停用）：不能停在"已登录但没有用户信息"的状态
+        if (err.response?.status === 401) user.logout()
     } finally {
         user.setHasPulledUserInfo(true)
         if (route.meta.requiresAuth && !user.isLogin()) {
