@@ -315,27 +315,29 @@ defineExpose({ focus, close })
 
 <template>
     <div class="relative px-4 py-3 bg-black/50 backdrop-blur-md border-t border-white/10">
-        <!-- The next message will come with a photo -->
-        <div v-if="photoOn" class="flex gap-2 mb-2">
-            <span class="badge badge-primary gap-1 py-3">
+        <!-- The character will reply to the next message with a photo -->
+        <!-- The hint sits here, not in the placeholder: on a phone the text box only fits ~11 characters per line -->
+        <div v-if="photoOn" class="flex items-center gap-2 mb-2">
+            <span class="badge badge-primary gap-1 py-3 shrink-0">
                 <Camera class="w-3.5 h-3.5" />
-                Photo
-                <button type="button" class="opacity-70 hover:opacity-100" aria-label="Remove photo"
+                Ask for a photo
+                <button type="button" class="opacity-70 hover:opacity-100" aria-label="Don't ask for a photo"
                     @click="photoOn = false"><X class="w-3.5 h-3.5" /></button>
             </span>
+            <span class="text-xs text-white/50 leading-snug">Optional: describe the scene, outfit or style</span>
         </div>
 
         <div class="flex items-center gap-3">
         <!-- 按钮提示统一用 daisyUI tooltip，朝窗口内侧显示（窗口边缘会裁掉超出的部分） -->
-        <!-- 📷 Photo for the next message -->
+        <!-- 📷 Ask the character for a photo with the next message -->
         <div class="tooltip tooltip-right shrink-0" :data-tip="geminiKey.photoUnavailable ? 'Photos need a paid Gemini API key'
-                : photoOn ? 'Photo added to this message' : 'Add a photo to this message'">
+                : photoOn ? 'The reply will come with a photo' : 'Ask for a photo'">
         <button type="button" @click="togglePhoto"
             class="w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200 shrink-0 border"
             :class="photoOn ? 'bg-primary border-primary text-primary-content'
                 : geminiKey.photoUnavailable ? 'bg-white/5 border-white/10 text-white/25'
                 : 'bg-white/5 border-white/10 text-white/50 hover:bg-white/10 hover:text-white/80'"
-            aria-label="Photo">
+            aria-label="Ask for a photo">
             <Camera class="w-5 h-5" />
         </button>
         </div>
@@ -343,7 +345,7 @@ defineExpose({ focus, close })
         <!-- Text area (Text Mode) -->
         <div v-if="inputMode === 'text'" class="flex-1 relative">
             <textarea ref="inputRef" autofocus v-model="inputText" @keydown="handleKeydown"
-                :placeholder="photoOn ? 'Describe the photo (optional)...' : 'Type a message...'" rows="1"
+                :placeholder="photoOn ? 'Describe it…' : 'Type a message...'" rows="1"
                 class="w-full resize-none rounded-field px-4 py-2.5 text-base leading-relaxed bg-white/10 border border-white/20 text-white placeholder-white/40 focus:outline-none focus:border-white/40 transition-all duration-200 max-h-32 overflow-y-auto backdrop-blur-sm"
                 style="field-sizing: content;" />
         </div>
