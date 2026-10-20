@@ -164,8 +164,9 @@ onMounted(() => {
         <div class="drawer-side is-drawer-close:overflow-visible z-50">
             <label for="sidebar-toggle" aria-label="close sidebar" class="drawer-overlay"></label>
             <div
-                class="flex min-h-full flex-col items-start bg-base-200 border-r border-base-300 is-drawer-close:w-14 is-drawer-open:w-64 transition-all duration-300">
-                <!-- Sidebar content here -->
+                class="flex min-h-full flex-col items-start bg-base-200 border-r border-base-300 is-drawer-close:w-16 is-drawer-open:w-64 transition-all duration-300">
+                <!-- Collapsed width w-16: minus the menu padding each item gets 48px = 12px padding + 24px icon + 12px,
+                     so the icon sits centered and the highlight keeps the same gap on both sides -->
                 <ul class="menu w-full grow p-2 gap-1">
                     <!-- List item -->
                     <li>
