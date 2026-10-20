@@ -28,19 +28,25 @@ const handleSearch = () => {
     }
 }
 
-// Gorgeous DaisyUI themes
+// Keep in sync with the themes list in assets/main.css.
+// Every theme's primary and secondary read at least 3:1 on its background (headings use them as text);
+// cupcake was dropped for failing that (1.4:1). nord's secondary is 2.3:1 but only ends the heading gradients.
 const themes = [
     'light',
-    'cupcake',
+    'fantasy',
+    'garden',
+    'winter',
     'valentine',
-    'forest',
     'nord',
+    'forest',
     'sunset',
     'dim',
     'dracula',
 ]
 
-const currentTheme = ref(localStorage.getItem('theme') || 'light')
+// A theme saved before it was removed from the list falls back to light
+const savedTheme = localStorage.getItem('theme')
+const currentTheme = ref(themes.includes(savedTheme) ? savedTheme : 'light')
 
 const changeTheme = (theme) => {
     currentTheme.value = theme
