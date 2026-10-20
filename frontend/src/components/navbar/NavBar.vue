@@ -59,7 +59,7 @@ onMounted(() => {
         <div class="drawer-content flex flex-col min-h-screen">
             <!-- Navbar -->
             <nav
-                class="navbar sticky top-0 z-45 w-full bg-base-100/80 backdrop-blur-md border-b border-base-300 shadow-sm px-4">
+                class="navbar sticky top-0 z-45 w-full bg-base-100/80 backdrop-blur-md border-b border-base-300 shadow-md px-4">
                 <div class="navbar-start">
                     <label for="sidebar-toggle" aria-label="open sidebar" class="btn btn-circle btn-ghost">
                         <!-- Sidebar toggle icon -->
@@ -94,7 +94,7 @@ onMounted(() => {
                             </svg>
                         </div>
                         <ul tabindex="0"
-                            class="dropdown-content menu bg-base-200 rounded-box z-50 w-52 p-2 shadow-xl max-h-80 overflow-y-auto border border-base-300">
+                            class="dropdown-content menu bg-base-200 rounded-box z-50 w-52 p-2 shadow-2xl max-h-80 overflow-y-auto border border-base-300">
                             <li v-for="t in themes" :key="t">
                                 <button :class="{ 'bg-primary text-primary-content': currentTheme === t }"
                                     @click="changeTheme(t)" class="capitalize justify-between">

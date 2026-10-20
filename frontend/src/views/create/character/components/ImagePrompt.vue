@@ -144,7 +144,7 @@ defineExpose({
 
     <!-- Zoom Lightbox Modal (DaisyUI structure) -->
     <dialog id="zoom_preview_modal" class="modal" :class="{ 'modal-open': isModalOpen }">
-        <div class="modal-box p-0 max-w-xl bg-base-100 rounded-box overflow-hidden relative flex flex-col items-center border border-base-200 shadow-xl">
+        <div class="modal-box p-0 max-w-xl bg-base-100 rounded-box overflow-hidden relative flex flex-col items-center border border-base-200 shadow-2xl">
             <button @click="isModalOpen = false" class="btn btn-sm btn-circle absolute right-4 top-4 text-white bg-black/40 border-none hover:bg-black/60 hover:scale-105 active:scale-95 z-20">✕</button>
             <img :src="previewImageUrl" class="max-w-full max-h-[70vh] object-contain" alt="Character Portrait Full View" />
             

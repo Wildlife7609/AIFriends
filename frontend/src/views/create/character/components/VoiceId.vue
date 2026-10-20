@@ -201,7 +201,7 @@ onUnmounted(() => {
         <!-- Voice Selection Modal -->
         <dialog class="modal" :class="{ 'modal-open': isModalOpen }">
             <div
-                class="modal-box max-w-4xl w-11/12 border border-base-300 shadow-xl p-6 flex flex-col h-[75vh]">
+                class="modal-box max-w-4xl w-11/12 border border-base-300 shadow-2xl p-6 flex flex-col h-[75vh]">
                 <h3
                     class="font-extrabold text-xl mb-4 bg-clip-text text-transparent bg-gradient-to-r from-primary to-secondary flex items-center gap-2">
                     🔊 Character Voice Marketplace
@@ -258,7 +258,7 @@ onUnmounted(() => {
                                     <div class="flex items-center justify-end gap-2 pt-2 border-t border-base-200/40">
                                         <!-- Play Sample -->
                                         <button type="button" @click="togglePreview(voice)"
-                                            class="btn btn-circle btn-sm bg-base-100 hover:bg-base-200 border-base-300 shadow-sm"
+                                            class="btn btn-circle btn-sm bg-base-100 hover:bg-base-200 border-base-300 shadow-md"
                                             :title="previewPlayingId === voice.name ? 'Stop' : 'Listen'">
                                             <span v-if="previewLoadingId === voice.name"
                                                 class="loading loading-spinner loading-xs text-primary"></span>

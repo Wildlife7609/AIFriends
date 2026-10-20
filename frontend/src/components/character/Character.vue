@@ -89,7 +89,7 @@ const tagList = computed(() => {
 <template>
     <!-- Card Container -->
     <div @click="openChat"
-        class="card bg-base-300 shadow-xl border border-base-200/20 rounded-box hover:shadow-2xl hover:-translate-y-1 transition-all duration-300 overflow-hidden group h-[32rem] relative cursor-pointer">
+        class="card bg-base-300 shadow-2xl border border-base-200/20 rounded-box hover:-translate-y-1 transition-all duration-300 overflow-hidden group h-[32rem] relative cursor-pointer">
 
         <!-- Full Background Image -->
         <div class="absolute inset-0 w-full h-full z-0">
@@ -105,7 +105,7 @@ const tagList = computed(() => {
 
         <!-- Private Badge (Top Left) -->
         <div v-if="!character.is_public"
-            class="absolute top-4 left-4 z-20 badge bg-black/40 backdrop-blur-md text-white border-white/10 px-3 py-2 text-xs font-bold tracking-wide shadow-sm">
+            class="absolute top-4 left-4 z-20 badge bg-black/40 backdrop-blur-md text-white border-white/10 px-3 py-2 text-xs font-bold tracking-wide shadow-md">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" class="w-3 h-3 mr-1">
                 <path fill-rule="evenodd"
                     d="M8 1a3.5 3.5 0 0 0-3.5 3.5V7A1.5 1.5 0 0 0 3 8.5v5A1.5 1.5 0 0 0 4.5 15h7a1.5 1.5 0 0 0 1.5-1.5v-5A1.5 1.5 0 0 0 11.5 7V4.5A3.5 3.5 0 0 0 8 1Zm2 6V4.5a2 2 0 1 0-4 0V7h4Z"
@@ -126,7 +126,7 @@ const tagList = computed(() => {
             <div class="flex items-end gap-4 mb-3">
                 <!-- Circular Avatar -->
                 <div class="avatar shrink-0">
-                    <div class="w-16 h-16 rounded-full ring-2 ring-white/50 shadow-sm bg-base-300">
+                    <div class="w-16 h-16 rounded-full ring-2 ring-white/50 shadow-md bg-base-300">
                         <img v-if="character.photo" :src="character.photo" alt="Avatar" class="object-cover" />
                         <span v-else
                             class="text-2xl font-bold text-base-content/50 flex items-center justify-center w-full h-full">
@@ -141,7 +141,7 @@ const tagList = computed(() => {
                         {{ character.name }}
                     </h2>
                     <div v-if="isNew"
-                        class="badge badge-error badge-sm mt-1 animate-pulse shadow-sm font-bold border-0 text-white">
+                        class="badge badge-error badge-sm mt-1 animate-pulse shadow-md font-bold border-0 text-white">
                         NEW</div>
                 </div>
             </div>
@@ -154,7 +154,7 @@ const tagList = computed(() => {
             <!-- Tags -->
             <div class="flex flex-wrap gap-2 mb-4">
                 <span v-for="(tag, index) in tagList" :key="index"
-                    class="badge badge-sm bg-white/10 text-white/90 border-white/20 backdrop-blur-md shadow-sm">
+                    class="badge badge-sm bg-white/10 text-white/90 border-white/20 backdrop-blur-md shadow-md">
                     #{{ tag }}
                 </span>
             </div>
@@ -183,7 +183,7 @@ const tagList = computed(() => {
                 </div>
 
                 <!-- Chat Count -->
-                <div class="flex items-center gap-1 text-white/90 bg-white/10 px-2.5 py-1 rounded-selector tooltip tooltip-top tooltip-primary before:text-xs font-semibold backdrop-blur-md shadow-sm border border-white/5"
+                <div class="flex items-center gap-1 text-white/90 bg-white/10 px-2.5 py-1 rounded-selector tooltip tooltip-top tooltip-primary before:text-xs font-semibold backdrop-blur-md shadow-md border border-white/5"
                     :data-tip="countTooltip">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"
                         class="w-3.5 h-3.5 drop-shadow-sm">

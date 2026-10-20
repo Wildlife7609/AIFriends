@@ -217,7 +217,7 @@ defineExpose({ scrollToBottom })
                     </span>
                 </div>
             </div>
-            <div class="max-w-[85%] bg-white/15 backdrop-blur-md text-white rounded-box rounded-bl-sm px-4 py-2.5 text-base leading-relaxed shadow-sm border border-white/10 markdown-content"
+            <div class="max-w-[85%] bg-white/15 backdrop-blur-md text-white rounded-box rounded-bl-sm px-4 py-2.5 text-base leading-relaxed shadow-md border border-white/10 markdown-content"
                 v-html="renderMarkdown(character.greeting)">
             </div>
         </div>
@@ -229,7 +229,7 @@ defineExpose({ scrollToBottom })
             <div v-if="msg.role === 'user'" class="flex items-end gap-2 flex-row-reverse">
                 <div class="max-w-[85%]">
                     <div
-                        class="bg-primary/90 text-primary-content rounded-box rounded-br-sm px-4 py-2.5 text-base leading-relaxed shadow-sm whitespace-pre-wrap">
+                        class="bg-primary/90 text-primary-content rounded-box rounded-br-sm px-4 py-2.5 text-base leading-relaxed shadow-md whitespace-pre-wrap">
                         {{ msg.content }}
                     </div>
                     <p class="text-xs text-white/30 mt-1 mr-1 text-right">{{ formatTime(msg.time) }}</p>
@@ -257,7 +257,7 @@ defineExpose({ scrollToBottom })
                 <div class="max-w-[85%]">
                     <!-- Photo still being taken: a camera-shaped placeholder, replaced by the photo or a notice -->
                     <div v-if="msg.pending" role="status" aria-label="Taking a photo"
-                        class="flex items-center justify-center w-48 aspect-[3/4] rounded-box rounded-bl-sm shadow-sm border border-white/10 bg-white/10 backdrop-blur-md animate-pulse">
+                        class="flex items-center justify-center w-48 aspect-[3/4] rounded-box rounded-bl-sm shadow-md border border-white/10 bg-white/10 backdrop-blur-md animate-pulse">
                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                             stroke-width="1.5" class="w-10 h-10 text-white/60">
                             <path stroke-linecap="round" stroke-linejoin="round"
@@ -268,7 +268,7 @@ defineExpose({ scrollToBottom })
                     </div>
                     <!-- Typing dots: only when content is empty -->
                     <div v-else-if="!msg.content && index === history.length - 1"
-                        class="bg-white/15 backdrop-blur-md border border-white/10 rounded-box rounded-bl-sm px-4 py-2.5 shadow-sm">
+                        class="bg-white/15 backdrop-blur-md border border-white/10 rounded-box rounded-bl-sm px-4 py-2.5 shadow-md">
                         <div class="flex gap-1 items-center h-4">
                             <span class="w-2 h-2 bg-white/60 rounded-full animate-bounce"
                                 style="animation-delay: 0ms"></span>
@@ -280,7 +280,7 @@ defineExpose({ scrollToBottom })
                     </div>
                     <!-- Content when streaming or complete -->
                     <div v-else-if="msg.message_type === 'image'"
-                        class="overflow-hidden rounded-box rounded-bl-sm shadow-sm border border-white/10 max-w-xs sm:max-w-sm cursor-zoom-in"
+                        class="overflow-hidden rounded-box rounded-bl-sm shadow-md border border-white/10 max-w-xs sm:max-w-sm cursor-zoom-in"
                         @click="activeZoomUrl = msg.content">
                         <img :src="msg.content" alt="Selfie"
                             class="object-cover w-full h-auto max-h-80 hover:scale-105 transition-transform duration-300" />
@@ -289,7 +289,7 @@ defineExpose({ scrollToBottom })
                         <!-- Voice Play Button (shows as disabled placeholder during generation, active when completed) -->
                         <div v-if="msg.content && !msg.interrupted" class="flex justify-start mb-1.5">
                             <button @click="msg.id ? $emit('playAudio', msg) : null"
-                                class="flex items-center gap-1.5 px-3 py-1 rounded-selector text-xs font-semibold backdrop-blur-md transition-all duration-300 shadow-sm border"
+                                class="flex items-center gap-1.5 px-3 py-1 rounded-selector text-xs font-semibold backdrop-blur-md transition-all duration-300 shadow-md border"
                                 :class="[
                                     msg.playState === 'playing'
                                         ? 'bg-primary/20 text-primary border-primary/30'
@@ -326,7 +326,7 @@ defineExpose({ scrollToBottom })
                         </div>
 
                         <!-- Text Bubble -->
-                        <div class="bg-white/15 backdrop-blur-md text-white rounded-box rounded-bl-sm px-4 py-2.5 text-base leading-relaxed shadow-sm border border-white/10 markdown-content"
+                        <div class="bg-white/15 backdrop-blur-md text-white rounded-box rounded-bl-sm px-4 py-2.5 text-base leading-relaxed shadow-md border border-white/10 markdown-content"
                             v-html="renderMarkdown(msg.content)">
                         </div>
                     </div>
@@ -344,7 +344,7 @@ defineExpose({ scrollToBottom })
     <!-- Image Zoom Lightbox Modal (Teleported to Body for Viewport-wide Overlays) -->
     <Teleport to="body">
         <dialog id="chat_image_zoom_modal" class="modal z-[100000]" :class="{ 'modal-open': activeZoomUrl }">
-            <div class="modal-box p-0 max-w-2xl bg-base-100 rounded-box overflow-hidden relative flex flex-col items-center border border-base-200/50 shadow-xl">
+            <div class="modal-box p-0 max-w-2xl bg-base-100 rounded-box overflow-hidden relative flex flex-col items-center border border-base-200/50 shadow-2xl">
                 <button @click="activeZoomUrl = null"
                     class="btn btn-sm btn-circle absolute right-4 top-4 text-white bg-black/40 border-none hover:bg-black/60 hover:scale-105 active:scale-95 z-20">✕</button>
                 <img v-if="renderedZoomUrl" :src="renderedZoomUrl"

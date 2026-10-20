@@ -34,7 +34,7 @@ async function handleLogout() {
             </div>
         </div>
         <ul tabindex="-1"
-            class="dropdown-content menu bg-base-100/95 backdrop-blur-xl rounded-box z-1 w-60 p-2 shadow-xl mt-4 border border-base-200/50">
+            class="dropdown-content menu bg-base-100/95 backdrop-blur-xl rounded-box z-1 w-60 p-2 shadow-2xl mt-4 border border-base-200/50">
             <li class="mb-2">
                 <RouterLink @click="closeMenu" :to="{ name: 'user-space', params: { user_id: user.id } }"
                     class="group flex items-center justify-between py-2.5 px-3 hover:bg-base-200/60 rounded-field transition-all">

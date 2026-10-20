@@ -326,7 +326,7 @@ const showTipsModal = ref(false)
 
         <!-- Tips Modal -->
         <dialog class="modal" :class="{ 'modal-open': showTipsModal }">
-            <div class="modal-box max-w-lg border border-base-300 shadow-xl p-6">
+            <div class="modal-box max-w-lg border border-base-300 shadow-2xl p-6">
                 <h3
                     class="font-extrabold text-lg flex items-center gap-2 mb-4 bg-clip-text text-transparent bg-gradient-to-r from-primary to-secondary">
                     💡 Character Lore Writing & Upload Guide

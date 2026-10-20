@@ -50,7 +50,7 @@ function dismiss() {
     <!-- 浮在页面上方，不占用布局，避免挤压聊天页等占满全屏的页面；层级高于聊天窗口（z-[9999]） -->
     <Teleport to="body">
     <div v-if="visible" class="fixed top-20 left-1/2 -translate-x-1/2 z-[10000] w-[min(56rem,calc(100%-2rem))]">
-        <div role="alert" class="alert alert-warning shadow-xl">
+        <div role="alert" class="alert alert-warning shadow-2xl">
             <span class="text-lg">🔑</span>
             <span class="text-sm">{{ message }}</span>
             <div class="flex gap-2">

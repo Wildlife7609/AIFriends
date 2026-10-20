@@ -55,7 +55,7 @@ defineExpose({
                 <div class="avatar">
                     <!-- Premium ring, shadow, and hover effect -->
                     <div @click="triggerFileInput"
-                        class="w-36 h-36 rounded-full ring-4 ring-primary/20 ring-offset-base-100 ring-offset-4 shadow-sm group-hover:ring-primary/50 transition-all duration-300 cursor-pointer overflow-hidden bg-base-200 flex items-center justify-center">
+                        class="w-36 h-36 rounded-full ring-4 ring-primary/20 ring-offset-base-100 ring-offset-4 shadow-md group-hover:ring-primary/50 transition-all duration-300 cursor-pointer overflow-hidden bg-base-200 flex items-center justify-center">
                         <img v-if="myPhoto" :src="myPhoto" alt="Avatar" class="w-full h-full object-cover" />
                         <div v-else
                             class="flex flex-col items-center gap-1 text-base-content/50 group-hover:text-primary transition-colors mt-2">
@@ -66,7 +66,7 @@ defineExpose({
                 </div>
                 <!-- Camera Badge -->
                 <div @click="triggerFileInput"
-                    class="absolute bottom-1 right-2 bg-primary rounded-full p-2 shadow-sm cursor-pointer hover:bg-primary/90 transition-colors z-10 flex items-center justify-center">
+                    class="absolute bottom-1 right-2 bg-primary rounded-full p-2 shadow-md cursor-pointer hover:bg-primary/90 transition-colors z-10 flex items-center justify-center">
                     <Camera class="!w-5 !h-5 text-white" />
                 </div>
             </div>
