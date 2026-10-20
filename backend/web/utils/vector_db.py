@@ -6,6 +6,7 @@ import lancedb
 import pyarrow as pa
 from django.conf import settings
 import logging
+from google.genai import types as google_types
 from web.utils.gemini_key import classify_gemini_error, gemini_client
 
 logger = logging.getLogger('chat')
@@ -90,13 +91,18 @@ class LoreVectorService:
         client = gemini_client(api_key)
         response = client.models.embed_content(
             model="gemini-embedding-2",
-            contents=texts,  # type: ignore[arg-type]
+            # One Content per text: gemini-embedding-2 is multimodal and reads a plain list of strings as the
+            # parts of ONE content, returning a single combined vector for the whole list
+            contents=[google_types.Content(parts=[google_types.Part(text=t)]) for t in texts],
             config={"output_dimensionality": self.dimension}
         )
         if not response or not hasattr(response, 'embeddings'):
             raise RuntimeError("Failed to obtain embeddings from Google GenAI API.")
-        embeddings = response.embeddings or []
-        return [emb.values for emb in embeddings if emb.values is not None]
+        embeddings = [emb.values for emb in (response.embeddings or []) if emb.values is not None]
+        if len(embeddings) != len(texts):
+            # Never pair texts with the wrong vectors; fail the index instead of saving a partial one
+            raise RuntimeError(f"Expected {len(texts)} embeddings, got {len(embeddings)}.")
+        return embeddings
 
     def delete_character_lore_index(self, character_id):
         """Remove all database rows matching the character_id."""
