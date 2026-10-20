@@ -10,6 +10,8 @@
   检查完整性，压缩后上传到私有存储桶 `gs://<DB_BACKUP_BUCKET>/db/db-<UTC 时间>.sqlite3.gz`。
 - 服务器每天 UTC 10:15（太平洋时间凌晨 3 点左右）自动运行一次，结果追加到
   `/home/guoyilin42/aifriends/backup.log`。这个定时任务由 `deploy.sh` 安装。
+- 同一个定时任务在备份之后运行 `python manage.py flushexpiredtokens`，删除已过期的登录 token 记录
+  （每次刷新登录都会新增一条、作废一条，不清理会一直增长）。
 - 每次运行 `deploy.sh` 时，更新之前也会先备份一次。
 - 服务器的账号对备份存储桶**只能新建文件**，不能读取、不能删除：服务器被入侵也删不掉备份。
   30 天前的备份由存储桶的生命周期规则自动删除。

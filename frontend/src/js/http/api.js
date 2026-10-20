@@ -3,14 +3,16 @@
  * 然后拦截请求结果，如果返回结果是身份认证失败（401），
  * 则说明`access_token`过期了，
  * 那么先用`cookie`中的`refresh_token`刷新`access_token`。
- * 如果刷新失败则说明`refreh_token`也过期了，
+ * 如果刷新返回 401，说明`refresh_token`也无效了（过期、已作废或账号已删除），
  * 则调用`user.logout()`在浏览器内存中删除登录状态；
+ * 被限流（429）或网络出错时不退出登录：refresh_token 还有效，稍后重试即可；
  * 如果刷新成功，则重新发送原请求。
 */
 
 import axios from "axios"
 import { useUserStore } from "@/stores/user.js";
 import { useGeminiKeyStore, isGeminiKeyError } from "@/stores/geminiKey.js";
+import { useToastStore } from "@/stores/toast.js";
 import CONFIG_API from "@/js/config/config.js";
 
 const api = axios.create({
@@ -75,7 +77,13 @@ api.interceptors.response.use(
                         user.setAccessToken(res.data.access)
                         onRefreshed(res.data.access)
                     }).catch(error => {
-                        user.logout()
+                        const status = error.response?.status
+                        if (status === 401) {
+                            user.logout()
+                        } else if (status === 429) {
+                            // Many visitors behind one IP share the rate limit; don't log anyone out over it
+                            useToastStore().show(error.response.data?.msg || 'Too many requests. Please wait a moment and try again.', 'warning', 4000)
+                        }
                         onRefreshFailed(error)
                         reject(error)
                     }).finally(() => {

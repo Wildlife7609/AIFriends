@@ -27,8 +27,8 @@ VM_ZONE=${VM_ZONE:-us-west1-a}
 SSH_PORT=${SSH_PORT:-22}   # 若未设置则默认 22
 REMOTE_PATH="/home/${VM_USER}/aifriends"
 COMPOSE="docker compose --project-directory ${REMOTE_PATH} -f ${REMOTE_PATH}/docker-compose.yml"
-# 每天 UTC 10:15（太平洋时间凌晨 3 点左右）备份一次，结果追加到 backup.log
-BACKUP_CRON="15 10 * * * { date -u; ${COMPOSE} exec -T web python manage.py backup_db; } >> ${REMOTE_PATH}/backup.log 2>&1"
+# 每天 UTC 10:15（太平洋时间凌晨 3 点左右）备份一次，再清理过期的登录 token（每次刷新都会新增记录），结果追加到 backup.log
+BACKUP_CRON="15 10 * * * { date -u; ${COMPOSE} exec -T web python manage.py backup_db; ${COMPOSE} exec -T web python manage.py flushexpiredtokens; } >> ${REMOTE_PATH}/backup.log 2>&1"
 IMAGE_TAG="us-west1-docker.pkg.dev/${GCP_PROJECT}/aifriends-repo/aifriends:latest"
 
 # 动态获取 VM 公网 IP（无需硬编码）

@@ -5,11 +5,15 @@ import django
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "backend.settings")
 django.setup()
 
+from datetime import timedelta
 from django.contrib.auth.models import User
 from django.core.cache import caches
+from django.core.management import call_command
 from django.db import transaction
 from django.test import RequestFactory
+from django.utils import timezone
 from rest_framework.test import force_authenticate
+from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 from rest_framework_simplejwt.tokens import RefreshToken
 from web.views.user.account.logout import LogoutView
 from web.views.user.account.refresh_token import RefreshTokenView
@@ -96,5 +100,24 @@ def test_logout_revokes_the_refresh_token():
         response, _ = _refresh(token)
         assert response.status_code == 401, response.data
         print("✅ 退出后再用同一个 refresh token: 401")
+
+        transaction.set_rollback(True)
+
+
+def test_flush_removes_only_expired_tokens():
+    """每天的定时任务运行 flushexpiredtokens：只删除已过期的 token 记录（连同它的黑名单记录），没过期的保留。"""
+    print("=== Testing Expired Token Cleanup ===")
+    with transaction.atomic():
+        user = User.objects.create_user(username='tmp_flush', password='x')
+        live = RefreshToken.for_user(user)
+        expired = RefreshToken.for_user(user)
+        expired.blacklist()
+        OutstandingToken.objects.filter(jti=expired['jti']).update(expires_at=timezone.now() - timedelta(days=1))
+
+        call_command('flushexpiredtokens')
+        assert not OutstandingToken.objects.filter(jti=expired['jti']).exists()
+        assert not BlacklistedToken.objects.filter(token__jti=expired['jti']).exists()
+        assert OutstandingToken.objects.filter(jti=live['jti']).exists()
+        print("✅ 过期的 token 和它的黑名单记录都被删除；没过期的保留")
 
         transaction.set_rollback(True)
