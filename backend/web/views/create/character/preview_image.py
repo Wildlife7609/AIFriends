@@ -3,8 +3,8 @@ import logging
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from google.genai import types as google_types
 from web.utils.gemini_key import GeminiKeyError, get_user_gemini_key, classify_gemini_error, gemini_client
+from web.utils.image_models import get_photo_quality, image_request
 
 logger = logging.getLogger('django')
 
@@ -29,16 +29,8 @@ class CharacterPreviewImageView(APIView):
             logger.info("📸 [Image Preview API] Starting preview generation for prompt: '%s'", prompt)
 
             client = gemini_client(api_key)
-            response = client.models.generate_content(
-                model='gemini-3.1-flash-lite-image',
-                contents=prompt,
-                config=google_types.GenerateContentConfig(
-                    response_modalities=["IMAGE"],
-                    image_config=google_types.ImageConfig(
-                        aspect_ratio="3:4"
-                    )
-                )
-            )
+            model, config = image_request(get_photo_quality(request.user))
+            response = client.models.generate_content(model=model, contents=prompt, config=config)
 
             # Extract image bytes and return immediately
             for candidate in getattr(response, 'candidates', []) or []:

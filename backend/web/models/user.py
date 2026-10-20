@@ -10,6 +10,12 @@ def photo_upload_path(instance, filename):
     return f'user/photos/{instance.user_id}_{filename}'
 
 
+class PhotoQuality(models.TextChoices):
+    # Which image model 📷 photos and character previews use, see web/utils/image_models.py
+    FAST = 'fast', 'Fast'
+    HD = 'hd', 'HD'
+
+
 class UserProfile(models.Model):
     # Links to Django's built-in User (already has username, email, password)
     user = models.OneToOneField(User, on_delete=models.CASCADE)
@@ -17,6 +23,8 @@ class UserProfile(models.Model):
     # Extra profile fields not in User
     photo = models.ImageField(default='user/photos/default.png', upload_to=photo_upload_path)
     profile = models.TextField(default='Welcome to my profile!', max_length=500)
+    # A private setting: deliberately left out of to_dict(), which other users can see
+    photo_quality = models.CharField(max_length=8, choices=PhotoQuality.choices, default=PhotoQuality.FAST)
     create_time = models.DateTimeField(auto_now_add=True)
     update_time = models.DateTimeField(auto_now=True)
 

@@ -9,6 +9,7 @@ import Photo from '@/components/photo/Photo.vue'
 import Profile from './components/Profile.vue'
 import Password from './components/Password.vue'
 import GeminiKey from './components/GeminiKey.vue'
+import PhotoQuality from './components/PhotoQuality.vue'
 import DeleteAccount from './components/DeleteAccount.vue'
 
 // Track active timeouts to prevent memory leaks
@@ -151,7 +152,23 @@ async function saveChanges() {
             </div>
         </div>
 
-        <!-- Card 3: Account Security / Change Password -->
+        <!-- Card 3: Photo quality (which image model photos use) -->
+        <div
+            class="card bg-base-100 shadow-2xl shadow-base-300/50 w-full max-w-4xl border border-base-200/60 transition-shadow transition-transform duration-300 hover:shadow-3xl">
+            <div class="card-body p-8 sm:p-10">
+                <div class="border-b border-base-200 pb-4 mb-8">
+                    <h2
+                        class="text-3xl font-extrabold bg-clip-text text-transparent bg-gradient-to-r from-primary to-secondary">
+                        Photo Quality
+                    </h2>
+                    <p class="text-base-content/60 mt-1">Choose between faster photos and higher quality ones.</p>
+                </div>
+
+                <PhotoQuality @toast="showToast" />
+            </div>
+        </div>
+
+        <!-- Card 4: Account Security / Change Password -->
         <div
             class="card bg-base-100 shadow-2xl shadow-base-300/50 w-full max-w-4xl border border-base-200/60 mb-8 transition-shadow transition-transform duration-300 hover:shadow-3xl">
             <div class="card-body p-8 sm:p-10">
@@ -167,7 +184,7 @@ async function saveChanges() {
             </div>
         </div>
 
-        <!-- Card 4: Delete Account -->
+        <!-- Card 5: Delete Account -->
         <div class="card bg-base-100 shadow-2xl shadow-base-300/50 w-full max-w-4xl border border-error/30 mb-8">
             <div class="card-body p-8 sm:p-10">
                 <div class="border-b border-base-200 pb-4 mb-6">

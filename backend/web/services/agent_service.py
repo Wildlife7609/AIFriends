@@ -10,8 +10,6 @@ from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.db import close_old_connections
 
-from google.genai import types as google_types
-
 from langchain_core.messages import BaseMessage, HumanMessage, AIMessage, SystemMessage, ToolMessage
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langgraph.graph import StateGraph, START
@@ -24,6 +22,8 @@ from web.services.chat_history_service import ChatHistoryService
 from web.utils.vector_db import query_character_lore
 from web.utils.tts import VALID_AUDIO_TAGS
 from web.utils.gemini_key import gemini_client, classify_gemini_error, GEMINI_TIMEOUT_SECONDS, GEMINI_MAX_RETRIES
+from web.utils.image_models import image_request
+from web.models.user import PhotoQuality
 
 logger = logging.getLogger('chat')
 
@@ -72,11 +72,13 @@ class AgentService:
         voice_enabled: bool = False,
         photo_requested: bool = False,
         search_allowed: bool = False,
+        photo_quality: str = PhotoQuality.FAST,
     ):
         self.friend = friend
         self.api_key = api_key  # 聊天用户自己的 Gemini Key
         # 📷：用户为这一条消息点了照片（单次有效，必须生成）
         self.photo_requested = photo_requested
+        self.photo_quality = photo_quality  # 用户设置里选的照片质量：fast / hd
         # 🌐：这个对话开着联网开关，模型需要时才会搜索（挂上工具不等于一定搜索）
         self.search_allowed = search_allowed
         self.search_failed = False  # 联网搜索不可用（免费 Key 不支持或额度用完）时改为不联网回答
@@ -206,16 +208,8 @@ class AgentService:
             else:
                 detailed_prompt = f"{scene_desc}, high quality, detailed."
 
-            response = client.models.generate_content(
-                model='gemini-3.1-flash-lite-image',
-                contents=detailed_prompt,
-                config=google_types.GenerateContentConfig(
-                    response_modalities=["IMAGE"],
-                    image_config=google_types.ImageConfig(
-                        aspect_ratio="3:4"
-                    )
-                )
-            )
+            model, config = image_request(self.photo_quality)
+            response = client.models.generate_content(model=model, contents=detailed_prompt, config=config)
 
             image_bytes = None
             if (response.candidates

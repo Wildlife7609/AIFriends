@@ -18,6 +18,8 @@ from web.services.agent_service import AgentService
 from web.services.chat_history_service import ChatHistoryService
 from web.utils.tts import synthesize_audio_stream, pcm_to_wav
 from web.utils.gemini_key import GeminiKeyError, get_user_gemini_key, classify_gemini_error, search_unavailable
+from web.utils.image_models import get_photo_quality
+from web.models.user import PhotoQuality
 
 logger = logging.getLogger('chat')
 
@@ -73,6 +75,7 @@ class FriendChatView(APIView):
                 voice_enabled=voice_enabled,
                 photo_requested=photo_requested,
                 search_allowed=search_allowed,
+                photo_quality=get_photo_quality(request.user) if photo_requested else PhotoQuality.FAST,
             )
             initial_messages = agent_service.get_initial_messages()
             
