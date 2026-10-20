@@ -3,8 +3,11 @@ import { ref, watch, useTemplateRef } from 'vue'
 import { Camera } from '@lucide/vue'
 import Modal from './Modal.vue'
 
-const props = defineProps(['photo'])
-const emit = defineEmits(['updatePhotoFile'])
+const props = defineProps({
+    photo: { type: String, default: null },
+    label: { type: String, default: 'Photo' },
+})
+const emit = defineEmits(['updatePhotoFile', 'toast'])
 
 const myPhoto = ref(props.photo)
 const fileInput = useTemplateRef('fileInput')
@@ -77,7 +80,8 @@ defineExpose({
             </button>
             <input ref="fileInput" type="file" class="hidden" accept="image/*" @change="handleFileChange" />
 
-            <Modal ref="cropModal" @crop="onCrop" />
+            <Modal ref="cropModal" @crop="onCrop"
+                @invalid="emit('toast', `${label} must be a JPEG, PNG, WebP or GIF image.`, false)" />
         </div>
     </div>
 </template>

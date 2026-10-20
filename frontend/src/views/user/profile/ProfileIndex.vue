@@ -92,7 +92,7 @@ async function saveChanges() {
                 <div class="flex flex-col lg:flex-row gap-12">
                     <!-- Left Column: Photo (1/3 width on large screens) -->
                     <div class="flex flex-col items-center lg:w-1/3">
-                        <Photo ref="photoRef" :photo="user.photo"></Photo>
+                        <Photo ref="photoRef" :photo="user.photo" label="Profile photo" @toast="showToast"></Photo>
                     </div>
 
                     <!-- Right Column: Details (2/3 width on large screens) -->

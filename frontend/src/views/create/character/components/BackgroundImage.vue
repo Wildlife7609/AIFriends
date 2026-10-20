@@ -3,6 +3,8 @@ import { ref, useTemplateRef } from 'vue'
 import Modal from '@/components/photo/Modal.vue'
 import { Camera } from '@lucide/vue'
 
+const emit = defineEmits(['toast'])
+
 const fileInputRef = useTemplateRef('fileInputRef')
 const cropModal = useTemplateRef('cropModal')
 const previewUrl = ref(null)
@@ -69,7 +71,8 @@ defineExpose({
 
         <Modal ref="cropModal" :viewportWidth="180" :viewportHeight="320" viewportType="square" :boundaryWidth="260"
             :boundaryHeight="400" :scaleFactor="6" title="Adjust Background"
-            subtitle="Drag and zoom to frame your background image" @crop="onCrop" />
+            subtitle="Drag and zoom to frame your background image" @crop="onCrop"
+            @invalid="emit('toast', 'Background image must be a JPEG, PNG, WebP or GIF image.', false)" />
     </div>
 </template>
 

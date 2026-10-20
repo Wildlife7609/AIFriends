@@ -14,14 +14,27 @@ const props = defineProps({
     scaleFactor: { type: Number, default: 4 },
 })
 
-const emit = defineEmits(['crop'])
+const emit = defineEmits(['crop', 'invalid'])
 
 const dialog = useTemplateRef('dialog')
 const croppieElement = useTemplateRef('croppieElement')
 let croppieInstance = null
 let initTimer = null
 
-const showModal = (url) => {
+// 浏览器读不出的文件（如改了扩展名的 .txt）不能交给 Croppie：它不报错，裁出来是一张空白 PNG，
+// 后端看到的是合法图片，会照常保存
+const canLoadImage = (url) => new Promise(resolve => {
+    const img = new Image()
+    img.onload = () => resolve(true)
+    img.onerror = () => resolve(false)
+    img.src = url
+})
+
+const showModal = async (url) => {
+    if (!await canLoadImage(url)) {
+        emit('invalid')
+        return
+    }
     dialog.value.showModal()
 
     clearTimeout(initTimer)

@@ -119,7 +119,7 @@ const submitCharacter = async () => {
                                 <UserRound class="h-5 w-5 text-primary" />
                                 Avatar Photo <span class="text-error">*</span>
                             </h3>
-                            <Photo ref="photoRef"></Photo>
+                            <Photo ref="photoRef" @toast="showToast"></Photo>
                         </div>
                         <!-- Identity Details Column (2/3) -->
                         <div class="w-full lg:w-2/3 flex flex-col gap-4">
@@ -144,7 +144,7 @@ const submitCharacter = async () => {
                                 <ImageIcon class="h-5 w-5 text-primary" />
                                 Background Image <span class="text-error">*</span>
                             </h3>
-                            <BackgroundImage ref="bgRef" class="min-h-[525px] max-h-[525px]"></BackgroundImage>
+                            <BackgroundImage ref="bgRef" class="min-h-[525px] max-h-[525px]" @toast="showToast"></BackgroundImage>
                         </div>
                         <!-- Configuration Details Column (2/3) -->
                         <div class="w-full lg:w-2/3 flex flex-col gap-4">
