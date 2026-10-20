@@ -83,7 +83,7 @@ def test_login_throttle_uses_real_ip():
 
 def test_throttle_shared_across_processes():
     """
-    模拟线上的 2 个 gunicorn 进程：两个独立的 Python 进程用同一个真实 IP 请求，
+    模拟多个 gunicorn 进程（线上目前 1 个，以后可能加）：两个独立的 Python 进程用同一个真实 IP 请求，
     计数应该合在一起，总共只放行上限那么多次。
     """
     print("=== Testing Throttle Shared Across Processes ===")

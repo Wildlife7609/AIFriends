@@ -111,13 +111,14 @@ ssh ${SSH_OPTS} ${VM_USER}@${VM_IP} bash << EOF
     # 启动/更新容器
     docker compose up -d
 
-    # 4. 服务自动预热（针对 1核2G 机器：在后台内部执行热身请求，预热 2 个 Gunicorn Workers 与 SQLite 内存数据）
+    # 每次部署都会留下一个约 1 GB 的旧镜像，删掉所有没在运行的
+    docker image prune -af > /dev/null
+
+    # 4. 服务自动预热：先发一个请求，让 Gunicorn 进程加载好 Django 应用，第一个真实用户不用等冷启动
     echo "⏳ 正在等待容器就绪并执行服务预热 (Warm-up)..."
     sleep 3
-    for i in 1 2; do
-        curl -s -f http://127.0.0.1:8000/api/homepage/index/ > /dev/null || true
-    done
-    echo "🔥 服务预热完成 (All workers hot)！"
+    curl -s -f http://127.0.0.1:8000/api/homepage/index/ > /dev/null || true
+    echo "🔥 服务预热完成！"
 
     # 安装（或更新）每日数据库备份的定时任务；同一条任务只保留一份
     if [ -n "${DB_BACKUP_BUCKET}" ]; then
