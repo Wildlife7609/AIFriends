@@ -90,17 +90,16 @@ const stopPollingLoreStatus = () => {
     }
 }
 
-// Loading & Toast State
+// Loading State
 const isFetching = ref(true)
 const isSubmitting = ref(false)
-const toast = ref({ show: false, msg: '', type: 'success' })
 
 const characterId = ref(route.params.character_id)
 const initialPhoto = ref(null)
 
+// Child components report through emit('toast', msg, isSuccess); all of it goes to the one global toast
 const showToast = (msg, isSuccess = true) => {
-    toast.value = { show: true, msg, type: isSuccess ? 'success' : 'error' }
-    safeSetTimeout(() => { toast.value.show = false }, isSuccess ? 2000 : 3000)
+    globalToast.show(msg, isSuccess ? 'success' : 'error', isSuccess ? 2000 : 3000)
 }
 
 onMounted(async () => {
@@ -314,25 +313,6 @@ const submitCharacter = async () => {
             </div>
         </div>
 
-        <!-- DaisyUI Toast Notification -->
-        <div v-if="toast.show" class="toast toast-top mt-16 z-50 left-1/2 -translate-x-1/2">
-            <div class="alert shadow-2xl flex items-center gap-3 px-6 py-4 rounded-full"
-                :class="toast.type === 'success' ? 'alert-success text-success-content' : 'alert-error text-error-content'">
-                <!-- Success Icon -->
-                <svg v-if="toast.type === 'success'" xmlns="http://www.w3.org/2000/svg"
-                    class="stroke-current shrink-0 h-6 w-6" fill="none" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <!-- Error Icon -->
-                <svg v-else xmlns="http://www.w3.org/2000/svg" class="stroke-current shrink-0 h-6 w-6" fill="none"
-                    viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <span class="font-bold text-sm">{{ toast.msg }}</span>
-            </div>
-        </div>
     </div>
 </template>
 

@@ -48,7 +48,7 @@ const photoOn = ref(false)
 
 function togglePhoto() {
     if (geminiKey.photoUnavailable) {
-        toast.show("Photos need a Gemini API key with billing enabled — Google's free tier doesn't include image generation.", 'error', 4000)
+        toast.show("Photos need a Gemini API key with billing enabled — Google's free tier doesn't include image generation.", 'warning', 4000)
         return
     }
     photoOn.value = !photoOn.value
@@ -169,7 +169,7 @@ const sendToBackend = async (blob) => {
             await handleSend()
         } else {
             console.warn("ASR returned empty text")
-            toast.show("Didn't catch that. Please try speaking again.", 'error')
+            toast.show("Didn't catch that. Please try speaking again.", 'warning')
         }
     } catch (e) {
         console.error("ASR Error:", e)
@@ -225,11 +225,11 @@ const handleSend = async () => {
                 if (isDone) return
                 if (json.error) {
                     // 回复失败（如 Gemini Key 失效）：以系统提示显示原因，而不是写进角色的气泡
-                    emit('systemNotice', `⚠️ ${json.error}`)
+                    emit('systemNotice', json.error, 'error')
                     if (isGeminiKeyError(json.code)) geminiKey.reportProblem(json.code, json.error)
                 } else if (json.warning) {
                     // 文字已回复，但联网或语音没成功：在对话里提示原因
-                    emit('systemNotice', `⚠️ ${json.warning}`)
+                    emit('systemNotice', json.warning, 'warning')
                     if (isGeminiKeyError(json.code)) geminiKey.reportProblem(json.code, json.warning)
                     // 联网用不了（免费 Key 等）：关掉这个对话的联网开关，避免每条消息都重复失败
                     if (json.code === 'gemini_search_unavailable') emit('searchUnavailable')
@@ -253,7 +253,7 @@ const handleSend = async () => {
                     return
                 }
                 console.error(err)
-                emit('systemNotice', isGeminiKeyError(err.code) ? `⚠️ ${err.message}` : "⚠️ Couldn't get a reply. Please try again.")
+                emit('systemNotice', isGeminiKeyError(err.code) ? err.message : "Couldn't get a reply. Please try again.", 'error')
             }
         })
     } catch (err) {

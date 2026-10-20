@@ -84,12 +84,13 @@ function handlePushBackMessage(msg) {
 }
 
 // 系统提示（不是角色说的话、不保存）：居中显示。如果角色那条回复还是空的"正在输入"占位，先移除它
-function handleSystemNotice(text) {
+// level: 'error' = it failed, 'warning' = it worked differently or needs the user's attention
+function handleSystemNotice(text, level = 'warning') {
     const last = history.value[history.value.length - 1]
     if (last && last.role === 'assistant' && !last.content && last.message_type !== 'image') {
         history.value.pop()
     }
-    history.value.push({ role: 'system', content: text, time: new Date().toISOString() })
+    history.value.push({ role: 'system', content: text, level, time: new Date().toISOString() })
     chatHistoryRef.value?.scrollToBottom()
 }
 
@@ -167,7 +168,7 @@ function handleImagePending(parentMessageId) {
             console.warn("📸 [handleImagePending] Polling timed out.")
             stop()
             replaceImagePlaceholder(parentMessageId, null)
-            handleSystemNotice("⚠️ The photo is taking longer than usual. If it finishes, it will appear when you reopen this chat.")
+            handleSystemNotice("The photo is taking longer than usual. If it finishes, it will appear when you reopen this chat.")
             return
         }
 
@@ -193,7 +194,7 @@ function handleImagePending(parentMessageId) {
                 // 生图失败：移除占位，在对话里说明原因
                 stop()
                 replaceImagePlaceholder(parentMessageId, null)
-                handleSystemNotice(`⚠️ ${res.data.msg}`)
+                handleSystemNotice(res.data.msg, 'error')
                 if (isGeminiKeyError(res.data.code)) geminiKey.reportProblem(res.data.code, res.data.msg)
             } else {
                 console.log(`📸 [handleImagePending] Image still generating... (Attempt ${attempts}/${maxAttempts})`)
@@ -317,7 +318,7 @@ function setWebSearch(on) {
 
 function toggleWebSearch() {
     if (!webSearch.value && geminiKey.searchUnavailable) {
-        toast.show("Web search isn't available with your Gemini API key — Google's free tier doesn't include it.", 'error', 4000)
+        toast.show("Web search isn't available with your Gemini API key — Google's free tier doesn't include it.", 'warning', 4000)
         return
     }
     setWebSearch(!webSearch.value)

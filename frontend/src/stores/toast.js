@@ -1,7 +1,7 @@
 import { defineStore } from "pinia"
 import { ref } from "vue"
 
-// 全局提示：显示在页面最外层，跳转页面后仍然可见（如"创建成功"后立即跳到个人空间）
+// 全局提示：显示在页面最外层，跳转页面后仍然可见（如"创建成功"后立即跳到个人空间）。type: success / warning / error
 export const useToastStore = defineStore('toast', () => {
     const visible = ref(false)
     const message = ref('')

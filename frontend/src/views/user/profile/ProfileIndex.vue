@@ -1,7 +1,8 @@
 <script setup>
-import { ref, onMounted, onBeforeUnmount, useTemplateRef, watch } from 'vue'
+import { ref, onMounted, useTemplateRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user'
+import { useToastStore } from '@/stores/toast'
 import api from '@/js/http/api'
 
 import Username from './components/Username.vue'
@@ -11,18 +12,6 @@ import Password from './components/Password.vue'
 import GeminiKey from './components/GeminiKey.vue'
 import PhotoQuality from './components/PhotoQuality.vue'
 import DeleteAccount from './components/DeleteAccount.vue'
-
-// Track active timeouts to prevent memory leaks
-const activeTimeouts = []
-const safeSetTimeout = (fn, delay) => {
-    const id = setTimeout(fn, delay)
-    activeTimeouts.push(id)
-    return id
-}
-
-onBeforeUnmount(() => {
-    activeTimeouts.forEach(clearTimeout)
-})
 
 // 从全局提示条跳转过来（/profile#gemini-key）时，直接滚动到 Key 设置卡片
 const route = useRoute()
@@ -43,22 +32,10 @@ watch(() => [user.username, user.profile], ([newUsername, newProfile]) => {
     form.value.profile = newProfile || ''
 }, { immediate: true })
 
-// Toast Notification State
-const showSuccessToast = ref(false)
-const showErrorToast = ref(false)
-const toastMessage = ref('')
-
+// Child components report through emit('toast', msg, isSuccess); all of it goes to the one global toast
+const globalToast = useToastStore()
 const showToast = (msg, isSuccess = true) => {
-    toastMessage.value = msg
-    if (isSuccess) {
-        showSuccessToast.value = true
-        showErrorToast.value = false
-        safeSetTimeout(() => showSuccessToast.value = false, 2000)
-    } else {
-        showErrorToast.value = true
-        showSuccessToast.value = false
-        safeSetTimeout(() => showErrorToast.value = false, 2000)
-    }
+    globalToast.show(msg, isSuccess ? 'success' : 'error', isSuccess ? 2000 : 3000)
 }
 
 async function saveChanges() {
@@ -193,28 +170,6 @@ async function saveChanges() {
 
                 <DeleteAccount @toast="showToast" />
             </div>
-        </div>
-    </div>
-
-    <!-- Beautiful DaisyUI Toast Notification -->
-    <div v-if="showSuccessToast || showErrorToast"
-        class="toast toast-top mt-16 z-50 transition-all duration-300 transform left-1/2 -translate-x-1/2"
-        :class="[showSuccessToast || showErrorToast ? 'translate-y-0 opacity-100' : '-translate-y-10 opacity-0']">
-        <div
-            :class="['alert shadow-2xl flex items-center gap-3 px-6 py-4 rounded-full', showSuccessToast ? 'alert-success text-success-content' : 'alert-error text-error-content']">
-            <!-- Success Icon -->
-            <svg v-if="showSuccessToast" xmlns="http://www.w3.org/2000/svg" class="stroke-current shrink-0 h-6 w-6"
-                fill="none" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                    d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-            <!-- Error Icon -->
-            <svg v-else xmlns="http://www.w3.org/2000/svg" class="stroke-current shrink-0 h-6 w-6" fill="none"
-                viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                    d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-            <span class="font-bold text-sm">{{ toastMessage }}</span>
         </div>
     </div>
 </template>

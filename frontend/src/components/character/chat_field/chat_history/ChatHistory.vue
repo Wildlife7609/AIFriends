@@ -238,8 +238,17 @@ defineExpose({ scrollToBottom })
 
             <!-- System notice (e.g. photo failed, key problem): not said by the character, not saved -->
             <div v-else-if="msg.role === 'system'" class="flex justify-center">
-                <p class="max-w-[90%] text-center text-xs text-white/70 bg-black/40 backdrop-blur-md rounded-selector px-4 py-1.5">
-                    {{ msg.content }}
+                <p class="max-w-[90%] flex items-start gap-1.5 text-xs text-white/80 bg-black/40 backdrop-blur-md rounded-selector px-4 py-1.5">
+                    <!-- Severity shows as a small colored icon: red circle for failures, amber triangle for warnings -->
+                    <svg v-if="msg.level === 'error'" xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 mt-px shrink-0 text-error"
+                        fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9" /><path stroke-linecap="round" d="M12 8v4m0 4h.01" />
+                    </svg>
+                    <svg v-else xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 mt-px shrink-0 text-warning"
+                        fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+                    </svg>
+                    <span>{{ msg.content }}</span>
                 </p>
             </div>
 
