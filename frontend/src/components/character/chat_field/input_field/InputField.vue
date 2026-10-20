@@ -360,12 +360,12 @@ defineExpose({ focus, close })
             @touchstart.prevent="startRecordingManual"
             @touchend.prevent="stopRecordingManual"
             class="flex-1 relative flex items-center justify-center h-[54px] rounded-field px-4 overflow-hidden transition-all duration-200 select-none cursor-pointer border"
-            :class="isSpeaking ? 'bg-red-500/20 border-red-500/30 text-red-400' : 'bg-white/5 border-white/10 text-white/50 hover:bg-white/10 hover:text-white/80'">
+            :class="isSpeaking ? 'bg-error/20 border-error/30 text-error' : 'bg-white/5 border-white/10 text-white/50 hover:bg-white/10 hover:text-white/80'">
             <div v-if="isSpeaking" class="flex items-center justify-center gap-1 h-6 flex-1">
-                <span class="w-2 h-2 bg-red-500 rounded-full animate-ping mr-2 shrink-0"></span>
-                <div v-for="i in 24" :key="i" class="w-0.5 bg-red-400 rounded-full animate-wave"
+                <span class="w-2 h-2 bg-error rounded-full animate-ping mr-2 shrink-0"></span>
+                <div v-for="i in 24" :key="i" class="w-0.5 bg-error rounded-full animate-wave"
                     :style="{ animationDelay: `${i * 0.02}s` }"></div>
-                <span class="text-xs text-red-400/80 font-medium ml-2 select-none">Release to send</span>
+                <span class="text-xs text-error/80 font-medium ml-2 select-none">Release to send</span>
             </div>
             <div v-else class="text-sm tracking-wide select-none flex items-center gap-2 font-medium">
                 <span>🎤 Hold to talk (or hold Space)</span>

@@ -1,6 +1,7 @@
 @import "tailwindcss";
+/* Only the themes offered in NavBar.vue's theme menu; keep the two lists in sync */
 @plugin "daisyui" {
-  themes: all;
+  themes: light --default, cupcake, valentine, forest, nord, sunset, dim, dracula;
 }
 
 /* One shape for every theme: switching themes changes colors only (nord would otherwise be square, cupcake pill-shaped).

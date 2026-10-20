@@ -84,7 +84,7 @@ async function handleRegister() {
                 </fieldset>
 
                 <!-- Error -->
-                <div class="min-h-[1.25rem] text-red-500 text-center text-sm">
+                <div class="min-h-[1.25rem] text-error text-center text-sm">
                     <p v-if="errorMessage" class="m-0">{{ errorMessage }}</p>
                 </div>
 

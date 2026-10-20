@@ -455,7 +455,8 @@ defineExpose({ scrollToBottom })
 }
 
 .markdown-content :deep(a) {
-    color: #38bdf8;
+    /* Bubbles sit on a darkened photo: a light tint of the theme's primary stays readable in every theme */
+    color: color-mix(in oklab, var(--color-primary) 45%, white);
     text-decoration: underline;
 }
 

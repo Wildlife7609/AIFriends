@@ -136,7 +136,7 @@ onBeforeUnmount(() => {
                     <!-- Delete friend button in the actions slot -->
                     <template #actions>
                         <button @click.stop="handleRemoveFriend(friend)"
-                            class="btn btn-circle btn-sm bg-red-500/80 hover:bg-red-500 text-white border-white/30 backdrop-blur-md shadow-md transition-colors"
+                            class="btn btn-circle btn-sm bg-error/80 hover:bg-error text-error-content border-white/30 backdrop-blur-md shadow-md transition-colors"
                             title="Delete chat" aria-label="Delete chat">
                             <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 drop-shadow-md" fill="none"
                                 viewBox="0 0 24 24" stroke="currentColor">

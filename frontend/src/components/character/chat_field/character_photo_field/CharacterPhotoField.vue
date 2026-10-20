@@ -26,9 +26,9 @@ defineProps({
             <!-- Online dot -->
             <span class="absolute bottom-0 right-0 flex h-3.5 w-3.5">
                 <span v-if="isTyping"
-                    class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                    class="animate-ping absolute inline-flex h-full w-full rounded-full bg-warning opacity-75"></span>
                 <span class="relative inline-flex rounded-full h-3.5 w-3.5 border-2 border-black/50"
-                    :class="isTyping ? 'bg-amber-400' : 'bg-success'"></span>
+                    :class="isTyping ? 'bg-warning' : 'bg-success'"></span>
             </span>
         </div>
         <div class="flex flex-col min-w-0">
@@ -37,7 +37,7 @@ defineProps({
                 <slot name="name-badge"></slot>
             </div>
             <span class="text-xs text-white/50 mt-0.5">
-                <span v-if="isTyping" class="text-amber-400 animate-pulse font-bold">typing...</span>
+                <span v-if="isTyping" class="text-warning animate-pulse font-bold">typing...</span>
                 <span v-else>Online</span>
             </span>
         </div>
