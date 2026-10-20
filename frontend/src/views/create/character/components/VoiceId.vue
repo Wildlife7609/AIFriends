@@ -32,42 +32,47 @@ watch(() => [props.ttsPreset, props.greeting], () => {
     audioCache.clear()
 }, { deep: true })
 
-// 预设音色列表：[Name, Gender, Trait, Description]
+// 预设音色列表：[Name, Gender, Trait, English, 中文]
+// 性别以 Google 官方 Chirp 3 HD 音色表为准，名单和特质以 Gemini TTS 文档为准（共 30 个）
 const RAW_VOICES = [
-    ['Zephyr', 'female', 'Bright', '明亮悦耳、音质清脆'],
-    ['Puck', 'male', 'Upbeat', '阳光活泼、充满跃动感'],
-    ['Charon', 'male', 'Informative', '沉稳且富有知识感'],
-    ['Kore', 'female', 'Firm', '语调坚定、自信沉着'],
-    ['Fenrir', 'female', 'Excitable', '热情饱满、情绪张力十足'],
-    ['Leda', 'female', 'Youthful', '洋溢青春与朝气'],
-    ['Orus', 'male', 'Firm', '坚毅笃定、冷静自信'],
-    ['Aoede', 'female', 'Breezy', '轻松自然、舒缓亲切'],
-    ['Callirrhoe', 'female', 'Easy-going', '随性亲切、温和从容'],
-    ['Autonoe', 'female', 'Bright', '通透清亮、元气满满'],
-    ['Enceladus', 'male', 'Breathy', '略带微呼吸声，极具真实感'],
-    ['Iapetus', 'male', 'Clear', '吐字清晰、干净利落'],
-    ['Umbriel', 'male', 'Easy-going', '和蔼可亲、节奏悠闲'],
-    ['Algieba', 'male', 'Smooth', '圆润饱满、舒缓动听'],
-    ['Despina', 'female', 'Smooth', '柔和优雅、富有磁性'],
-    ['Erinome', 'female', 'Clear', '嗓音明澈、听感清晰'],
-    ['Algenib', 'male', 'Gravelly', '略带沙哑与颗粒感，沧桑有磁性'],
-    ['Alnilam', 'male', 'Firm', '语调稳重笃定'],
-    ['Schedar', 'female', 'Even', '语速均匀、情绪平稳'],
-    ['Gacrux', 'female', 'Mature', '成熟厚重、富有阅历感'],
-    ['Pulcherrima', 'male', 'Forward', '极具穿透力与清晰度'],
-    ['Achird', 'male', 'Friendly', '阳光开朗、富有亲切感'],
-    ['Zubenelgenubi', 'male', 'Casual', '随性自然、亲切友好'],
-    ['Vindemiatrix', 'female', 'Gentle', '轻柔温和、细腻动听'],
-    ['Sadachbia', 'female', 'Lively', '活泼灵动、元气满满'],
-    ['Sadaltager', 'male', 'Knowledgeable', '沉稳睿智、富有学识'],
-    ['Sulafat', 'female', 'Warm', '温暖治愈、亲切和蔼']
+    ['Zephyr', 'female', 'Bright', 'Bright and crisp, with a clear ring', '明亮悦耳、音质清脆'],
+    ['Puck', 'male', 'Upbeat', 'Sunny and lively, full of bounce', '阳光活泼、充满跃动感'],
+    ['Charon', 'male', 'Informative', 'Steady and knowledgeable', '沉稳且富有知识感'],
+    ['Kore', 'female', 'Firm', 'Firm, confident and composed', '语调坚定、自信沉着'],
+    ['Fenrir', 'male', 'Excitable', 'Passionate and full of emotional energy', '热情饱满、情绪张力十足'],
+    ['Leda', 'female', 'Youthful', 'Youthful and full of vitality', '洋溢青春与朝气'],
+    ['Orus', 'male', 'Firm', 'Resolute, calm and self-assured', '坚毅笃定、冷静自信'],
+    ['Aoede', 'female', 'Breezy', 'Relaxed, natural and friendly', '轻松自然、舒缓亲切'],
+    ['Callirrhoe', 'female', 'Easy-going', 'Laid-back, warm and unhurried', '随性亲切、温和从容'],
+    ['Autonoe', 'female', 'Bright', 'Clear, bright and energetic', '通透清亮、元气满满'],
+    ['Enceladus', 'male', 'Breathy', 'Slightly breathy, very lifelike', '略带微呼吸声，极具真实感'],
+    ['Iapetus', 'male', 'Clear', 'Crisp, clean articulation', '吐字清晰、干净利落'],
+    ['Umbriel', 'male', 'Easy-going', 'Amiable with a leisurely pace', '和蔼可亲、节奏悠闲'],
+    ['Algieba', 'male', 'Smooth', 'Rich, smooth and pleasant', '圆润饱满、舒缓动听'],
+    ['Despina', 'female', 'Smooth', 'Soft, elegant and velvety', '柔和优雅、富有磁性'],
+    ['Erinome', 'female', 'Clear', 'Bright, clear and easy to follow', '嗓音明澈、听感清晰'],
+    ['Algenib', 'male', 'Gravelly', 'Husky and textured, weathered and magnetic', '略带沙哑与颗粒感，沧桑有磁性'],
+    ['Rasalgethi', 'male', 'Informative', 'Measured and informative, like a narrator', '娓娓道来、富有讲解感'],
+    ['Laomedeia', 'female', 'Upbeat', 'Cheerful and upbeat', '轻快开朗、积极向上'],
+    ['Achernar', 'female', 'Soft', 'Soft and gentle, quietly soothing', '轻柔细腻、安静舒缓'],
+    ['Alnilam', 'male', 'Firm', 'Steady and assured', '语调稳重笃定'],
+    ['Schedar', 'male', 'Even', 'Even pace, calm and level', '语速均匀、情绪平稳'],
+    ['Gacrux', 'female', 'Mature', 'Mature and full-bodied, seasoned', '成熟厚重、富有阅历感'],
+    ['Pulcherrima', 'female', 'Forward', 'Projecting, with strong presence and clarity', '极具穿透力与清晰度'],
+    ['Achird', 'male', 'Friendly', 'Cheerful and approachable', '阳光开朗、富有亲切感'],
+    ['Zubenelgenubi', 'male', 'Casual', 'Casual, natural and friendly', '随性自然、亲切友好'],
+    ['Vindemiatrix', 'female', 'Gentle', 'Gentle, warm and delicate', '轻柔温和、细腻动听'],
+    ['Sadachbia', 'male', 'Lively', 'Lively and spirited', '活泼灵动、充满活力'],
+    ['Sadaltager', 'male', 'Knowledgeable', 'Composed, wise and learned', '沉稳睿智、富有学识'],
+    ['Sulafat', 'female', 'Warm', 'Warm, comforting and kind', '温暖治愈、亲切和蔼']
 ]
 
-const presetVoices = RAW_VOICES.map(([name, gender, trait, desc]) => ({
+const presetVoices = RAW_VOICES.map(([name, gender, trait, descEn, descZh]) => ({
     name,
     gender,
     trait,
-    desc: `Gemini 官方音色 (${trait})。${desc}。`
+    descEn,
+    descZh
 }))
 
 const voiceGroups = [
@@ -237,7 +242,7 @@ onUnmounted(() => {
                                             <span class="font-extrabold text-sm text-base-content/95">{{ voice.name }}</span>
                                         </div>
                                         <p class="text-xs text-base-content/60 mt-1.5 leading-relaxed min-h-[32px]">
-                                            {{ voice.desc }}
+                                            {{ voice.descEn }}<br>{{ voice.descZh }}
                                         </p>
 
                                         <!-- Badges -->
