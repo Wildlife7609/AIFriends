@@ -254,6 +254,7 @@ def test_chat_errors_are_reported_not_saved():
             response, events = _chat(user, friend, FakeGemini(fail_with=error))
             error_event = next((e for e in events if 'error' in e), None)
             assert error_event and error_event['code'] == expected_code, events
+            assert error_event['error'].endswith("This message wasn't saved, so please send it again."), error_event
             assert not Message.objects.filter(friend=friend).exists()
             print(f"✅ {label}: 收到 {expected_code}，没有保存空回复")
             transaction.set_rollback(True)

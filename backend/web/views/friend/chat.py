@@ -151,7 +151,8 @@ class FriendChatView(APIView):
                             # 不保存这轮失败的对话（否则会留下一条空回复），用户可以直接重新发送
                             saved = True
                             agent_service.notify_parent_saved(None)
-                            yield f"data: {json.dumps({'error': error.msg, 'code': error.code}, ensure_ascii=False)}\n\n"
+                            notice = f"{error.msg} This message wasn't saved, so please send it again."
+                            yield f"data: {json.dumps({'error': notice, 'code': error.code}, ensure_ascii=False)}\n\n"
                             yield "data: [DONE]\n\n"
                             return
 
