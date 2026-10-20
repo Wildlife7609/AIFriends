@@ -68,9 +68,11 @@ class TTSUtilsTestCase(TestCase):
         chunk = SimpleNamespace(candidates=[SimpleNamespace(content=SimpleNamespace(parts=[audio_part]))])
         client = MagicMock()
         client.models.generate_content_stream.return_value = iter([chunk])
-        with patch("web.utils.tts.gemini_client", return_value=client):
+        with patch("web.utils.tts.gemini_client", return_value=client) as make_client:
             chunks = list(call_google_tts_stream("你好<laugh>", "kore", {"style": "cheerful"}, api_key="k"))
         self.assertEqual(chunks, [b"pcm"])
+        # Gives up after 10s without a new chunk, instead of waiting ~60s for Google's own 504
+        self.assertEqual(make_client.call_args.kwargs["timeout_seconds"], 10)
         kwargs = client.models.generate_content_stream.call_args.kwargs
         self.assertEqual(kwargs["model"], TTS_MODEL)
         self.assertTrue(TTS_MODEL.startswith("gemini-3.8"))
@@ -79,6 +81,56 @@ class TTSUtilsTestCase(TestCase):
         self.assertEqual(part.speech_metadata.style, "cheerful")
         voice = kwargs["config"].speech_config.voice_config.prebuilt_voice_config.voice_name
         self.assertEqual(voice, "Kore")
+
+    def test_tts_stream_retries_without_style_only_before_any_audio(self):
+        # Refused before any audio: retry once without the style. Cut off after audio went out: no retry,
+        # or the listener hears the start twice (and it is saved that way)
+        from types import SimpleNamespace
+        from unittest.mock import MagicMock, patch
+        from web.utils.tts import call_google_tts_stream
+
+        audio_part = SimpleNamespace(inline_data=SimpleNamespace(data=b"pcm"))
+        chunk = SimpleNamespace(candidates=[SimpleNamespace(content=SimpleNamespace(parts=[audio_part]))])
+
+        def refused():
+            raise RuntimeError("style refused")
+            yield
+
+        def cut_off():
+            yield chunk
+            raise RuntimeError("504 DEADLINE_EXCEEDED")
+
+        client = MagicMock()
+        client.models.generate_content_stream.side_effect = [refused(), iter([chunk])]
+        with patch("web.utils.tts.gemini_client", return_value=client):
+            self.assertEqual(list(call_google_tts_stream("hi", "kore", {"style": "lazy"}, api_key="k")), [b"pcm"])
+        calls = client.models.generate_content_stream.call_args_list
+        self.assertEqual(len(calls), 2)
+        self.assertIsNone(calls[1].kwargs["contents"][0].parts[0].speech_metadata)
+
+        client = MagicMock()
+        client.models.generate_content_stream.side_effect = [cut_off(), iter([chunk])]
+        received = []
+        with patch("web.utils.tts.gemini_client", return_value=client):
+            with self.assertRaises(RuntimeError):
+                for pcm in call_google_tts_stream("hi", "kore", {"style": "lazy"}, api_key="k"):
+                    received.append(pcm)
+        self.assertEqual(received, [b"pcm"])
+        self.assertEqual(client.models.generate_content_stream.call_count, 1)
+
+        # Stalled before any audio: the style isn't the problem, so don't retry (it would double the wait)
+        import httpx
+
+        def stalled():
+            raise httpx.ReadTimeout("no chunk within the timeout")
+            yield
+
+        client = MagicMock()
+        client.models.generate_content_stream.side_effect = [stalled(), iter([chunk])]
+        with patch("web.utils.tts.gemini_client", return_value=client):
+            with self.assertRaises(httpx.ReadTimeout):
+                list(call_google_tts_stream("hi", "kore", {"style": "lazy"}, api_key="k"))
+        self.assertEqual(client.models.generate_content_stream.call_count, 1)
 
     def test_synthesize_audio_empty_text(self):
         from web.utils.tts import synthesize_audio

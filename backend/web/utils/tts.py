@@ -3,12 +3,18 @@ import wave
 import re
 import logging
 from typing import Optional, Tuple
+import httpx
 from google.genai import types
 from web.utils.gemini_key import gemini_client
 
 tts_logger = logging.getLogger('chat')
 
 TTS_MODEL = 'gemini-3.8-flash-lite-tts'
+
+# For a stream the client timeout limits the wait for the NEXT chunk, not the whole reply (checked 2026-10-20),
+# so long replies are unaffected. Chunks normally arrive well under a second apart, and the slowest first chunk
+# seen was ~8s; when Google stalls it otherwise takes ~60s to give up (504), with the Play Voice button waiting
+TTS_STALL_TIMEOUT_SECONDS = 10
 
 # Gemini 3.8 TTS 支持的行内声音标签（尖括号，如 <laugh>），从官方推荐列表中选出适合聊天的部分。
 # 3.8 只有声音类标签，没有 [serious]、[curious] 这类语气标签；语气由 speech_metadata 的 style 控制
@@ -124,7 +130,7 @@ def call_google_tts_stream(text: str, voice_name: Optional[str] = None, tts_conf
         if voice_clean in VALID_GEMINI_VOICES:
             gemini_voice = VALID_GEMINI_VOICES[voice_clean]
 
-    client = gemini_client(api_key)
+    client = gemini_client(api_key, timeout_seconds=TTS_STALL_TIMEOUT_SECONDS)
 
     # 3.8 把正文逐字朗读，语气 / 语速 / 口音放在 speech_metadata.style 里（不再写在正文前的"导演备注"中）
     style = build_tts_style(tts_config)
@@ -132,6 +138,7 @@ def call_google_tts_stream(text: str, voice_name: Optional[str] = None, tts_conf
 
     tts_logger.info("\n📡 [TTS STREAM API SEND] model=%s voice=%s style=%r\n    text=%r", TTS_MODEL, gemini_voice, style, text)
 
+    has_audio = False
     try:
         response_stream = client.models.generate_content_stream(
             model=TTS_MODEL,
@@ -148,7 +155,6 @@ def call_google_tts_stream(text: str, voice_name: Optional[str] = None, tts_conf
             )
         )
 
-        has_audio = False
         for chunk in response_stream:
             if chunk.candidates:
                 for candidate in chunk.candidates:
@@ -162,7 +168,12 @@ def call_google_tts_stream(text: str, voice_name: Optional[str] = None, tts_conf
             tts_logger.warning("No audio data returned in Gemini TTS stream.")
 
     except Exception as ex:
-        if style:
+        # Retry without the style only when it failed before any audio (e.g. the style was refused).
+        # Once part of the audio has gone out, a retry would start the whole line again in a different
+        # voice, and the two would be played and saved back to back: fail instead, the caller warns the
+        # user and keeps no partial file, and Play Voice synthesizes the whole line later.
+        # A stall (timeout) has nothing to do with the style either, and retrying would double the wait
+        if style and not has_audio and not isinstance(ex, httpx.TimeoutException):
             tts_logger.warning(
                 "\n⚠️ [TTS STREAM FALLBACK] Failed/Blocked with style %r. Error: %s.\nRetrying without style on text: %r",
                 style, ex, text

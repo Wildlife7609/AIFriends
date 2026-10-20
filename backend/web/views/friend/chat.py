@@ -299,7 +299,10 @@ class FriendChatView(APIView):
                             key_error = classify_gemini_error(e)
                             reason = key_error.msg if key_error else "Something went wrong while generating it."
                             code = key_error.code if key_error else 'tts_failed'
-                            yield f"data: {json.dumps({'warning': f'No voice for this reply. {reason}', 'code': code}, ensure_ascii=False)}\n\n"
+                            # 已经播出一部分：不保存半截的语音，Play Voice 会重新生成整句
+                            notice = ('Voice cut off. Tap Play Voice to hear the whole reply.' if accumulated_pcm_bytes
+                                      else f'No voice for this reply. {reason}')
+                            yield f"data: {json.dumps({'warning': notice, 'code': code}, ensure_ascii=False)}\n\n"
 
                     # Send final text message meta event (containing complete audio_url and usage stats)
                     if new_message:

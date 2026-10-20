@@ -210,6 +210,30 @@ def test_voice_failure_is_reported():
         transaction.set_rollback(True)
 
 
+def test_voice_cut_off_keeps_no_partial_file():
+    """
+    语音播出一部分后中断（如 Google 504 超时）：不保存半截的语音文件，提示可以点 Play Voice 重新生成整句。
+    以前会把半截和重试的整句拼在一起，存成这条消息的语音。
+    """
+    print("=== Testing Voice Cut Off ===")
+    with transaction.atomic():
+        user, friend = _setup('tmp_chat_voice_cut')
+
+        def cut_off_tts(*args, **kwargs):
+            yield b'\x00\x01' * 100, 'pcm'
+            raise server_busy_error()
+
+        with patch('web.views.friend.chat.synthesize_audio_stream', cut_off_tts):
+            response, events = _chat(user, friend, FakeGemini(reply='hello'), voice_enabled=True)
+        assert any('audio' in e for e in events), events
+        warning = next((e for e in events if 'warning' in e), None)
+        assert warning and warning['warning'].startswith('Voice cut off'), events
+        meta = next(e['meta'] for e in events if 'meta' in e)
+        assert meta['audio_url'] == '', meta
+        assert not Message.objects.get(friend=friend).audio_file
+        print(f"✅ 没有保存半截语音，消息照常有 id，收到提示: {warning['warning']}")
+        transaction.set_rollback(True)
+
 def test_chat_errors_are_reported_not_saved():
     """
     Google 服务器繁忙（503）或其他意外错误：前端收到明确的错误事件，数据流正常结束，
