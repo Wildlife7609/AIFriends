@@ -15,7 +15,11 @@ watch(() => route.query.q, (newQ) => {
     searchQuery.value = newQ || ''
 }, { immediate: true })
 
+// On phones the search box is a button that opens a row under the navbar
+const mobileSearchOpen = ref(false)
+
 const handleSearch = () => {
+    mobileSearchOpen.value = false
     const query = searchQuery.value.trim()
     if (query) {
         router.push({ name: 'homepage', query: { q: query } })
@@ -54,31 +58,37 @@ onMounted(() => {
         <input id="sidebar-toggle" type="checkbox" class="drawer-toggle" />
         <div class="drawer-content flex flex-col min-h-screen">
             <!-- Navbar -->
+            <!-- navbar-start/end default to 50% width each, which overflows phones once the search box sits between them -->
             <nav
-                class="navbar sticky top-0 z-45 w-full bg-base-100/80 backdrop-blur-md border-b border-base-300 shadow-md px-4">
-                <div class="navbar-start">
+                class="navbar sticky top-0 z-45 w-full bg-base-100/80 backdrop-blur-md border-b border-base-300 shadow-md px-2 sm:px-4 gap-1">
+                <div class="navbar-start w-auto shrink-0">
                     <label for="sidebar-toggle" aria-label="open sidebar" class="btn btn-circle btn-ghost">
                         <!-- Sidebar toggle icon -->
                         <Menu class="w-6 h-6" />
                     </label>
                     <div
-                        class="px-2 font-black text-2xl bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent tracking-tight">
+                        class="px-1 sm:px-2 font-black text-xl sm:text-2xl bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent tracking-tight">
                         AIFriends</div>
                 </div>
-                <div class="navbar-center w-4/5 max-w-180 flex justify-center">
-                    <div class="join w-4/5 flex justify-center items-center">
+                <div class="navbar-center hidden sm:flex flex-1 min-w-0 justify-center px-2">
+                    <div class="join w-full max-w-xl flex justify-center items-center">
                         <input v-model="searchQuery" @keyup.enter="handleSearch"
                             class="input input-bordered join-item w-full gap-0 focus:outline-none transition-all"
                             placeholder="Search characters or profiles..." />
-                        <button @click="handleSearch"
+                        <button @click="handleSearch" aria-label="Search"
                             class="btn btn-primary join-item">
                             <Search class="w-5 h-5" />
-                            Search
+                            <span class="hidden md:inline">Search</span>
                         </button>
                     </div>
                 </div>
 
-                <div class="navbar-end gap-1">
+                <div class="navbar-end w-auto ml-auto shrink-0 gap-1">
+                    <button type="button" class="btn btn-circle btn-ghost sm:hidden" aria-label="Search"
+                        :aria-expanded="mobileSearchOpen" @click="mobileSearchOpen = !mobileSearchOpen">
+                        <Search class="w-5 h-5" />
+                    </button>
+
                     <!-- Dynamic Theme Selector -->
                     <div class="dropdown dropdown-end">
                         <div tabindex="0" role="button" class="btn btn-circle btn-ghost tooltip tooltip-bottom"
@@ -101,7 +111,7 @@ onMounted(() => {
                     <template v-if="!user.hasPulledUserInfo">
                         <div class="flex items-center">
                             <!-- Skeleton for Create button -->
-                            <div class="skeleton w-24 h-10 rounded-field shrink-0 mr-4"></div>
+                            <div class="skeleton w-24 h-10 rounded-field shrink-0 mr-4 hidden md:block"></div>
                             <!-- Skeleton for Avatar -->
                             <div class="skeleton w-10 h-10 rounded-full shrink-0 mr-2"></div>
                         </div>
@@ -118,14 +128,27 @@ onMounted(() => {
                     <!-- Show user action buttons when logged in -->
                     <template v-else-if="user.isLogin()">
                         <RouterLink :to="{ name: 'create' }"
-                            class="btn btn-ghost hover:text-primary tooltip tooltip-bottom mr-2"
-                            data-tip="Create Post" exact-active-class="btn-active text-primary">
+                            class="btn btn-ghost hover:text-primary tooltip tooltip-bottom md:mr-2"
+                            data-tip="Create Post" aria-label="Create" exact-active-class="btn-active text-primary">
                             <SquarePlus class="w-6 h-6" />
-                            <span class="font-semibold">Create</span>
+                            <span class="font-semibold hidden md:inline">Create</span>
                         </RouterLink>
 
                         <UserMenu />
                     </template>
+                </div>
+
+                <!-- Phone search row, opened by the search button -->
+                <div v-if="mobileSearchOpen"
+                    class="sm:hidden absolute left-0 right-0 top-full px-2 py-2 bg-base-100 border-b border-base-300 shadow-md">
+                    <div class="join w-full">
+                        <input v-model="searchQuery" @keyup.enter="handleSearch" aria-label="Search characters or profiles"
+                            class="input input-bordered join-item w-full focus:outline-none"
+                            placeholder="Search characters or profiles..." />
+                        <button @click="handleSearch" aria-label="Search" class="btn btn-primary join-item">
+                            <Search class="w-5 h-5" />
+                        </button>
+                    </div>
                 </div>
             </nav>
             <!-- Page content here -->
