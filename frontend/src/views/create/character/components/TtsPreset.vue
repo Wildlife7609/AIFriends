@@ -1,4 +1,5 @@
 <script setup>
+import { ChevronDown, Drama } from '@lucide/vue'
 import { watch } from 'vue'
 
 const modelValue = defineModel({
@@ -18,16 +19,12 @@ watch(() => modelValue.value, (newVal) => {
         <summary
             class="flex items-center justify-between cursor-pointer px-4 py-3 select-none hover:bg-base-200/50 transition-colors">
             <span class="flex items-center gap-2 text-sm font-semibold text-base-content">
-                🎭 TTS Voice Style
+                <Drama class="w-4 h-4 text-primary" />
+                TTS Voice Style
                 <span class="badge badge-xs badge-ghost">Optional</span>
                 <span class="text-xs font-normal text-base-content/50">Gemini Voice Style Settings</span>
             </span>
-            <svg class="h-4 w-4 text-base-content/40 transition-transform duration-200 group-open:rotate-180"
-                xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
-                <path fill-rule="evenodd"
-                    d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
-                    clip-rule="evenodd" />
-            </svg>
+            <ChevronDown class="h-4 w-4 text-base-content/40 transition-transform duration-200 group-open:rotate-180" />
         </summary>
 
         <div class="px-4 pb-4 pt-2 flex flex-col gap-3 border-t border-base-200 bg-base-200/20">

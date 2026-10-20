@@ -2,11 +2,7 @@
 import { ref, onMounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user'
-import Menu from './icons/Menu.vue'
-import Home from './icons/Homepage.vue'
-import Friends from './icons/Friends.vue'
-import Create from './icons/Create.vue'
-import Search from './icons/Search.vue'
+import { Menu, House, Users, SquarePlus, Search, Palette, Check } from '@lucide/vue'
 import UserMenu from './UserMenu.vue'
 
 const user = useUserStore()
@@ -63,7 +59,7 @@ onMounted(() => {
                 <div class="navbar-start">
                     <label for="sidebar-toggle" aria-label="open sidebar" class="btn btn-circle btn-ghost">
                         <!-- Sidebar toggle icon -->
-                        <Menu />
+                        <Menu class="w-6 h-6" />
                     </label>
                     <div
                         class="px-2 font-black text-2xl bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent tracking-tight">
@@ -76,7 +72,7 @@ onMounted(() => {
                             placeholder="Search characters or profiles..." />
                         <button @click="handleSearch"
                             class="btn btn-primary join-item">
-                            <Search />
+                            <Search class="w-5 h-5" />
                             Search
                         </button>
                     </div>
@@ -86,12 +82,8 @@ onMounted(() => {
                     <!-- Dynamic Theme Selector -->
                     <div class="dropdown dropdown-end">
                         <div tabindex="0" role="button" class="btn btn-circle btn-ghost tooltip tooltip-bottom"
-                            data-tip="Change Theme">
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8"
-                                stroke="currentColor" class="size-5">
-                                <path stroke-linecap="round" stroke-linejoin="round"
-                                    d="M4.098 19.902a3.75 3.75 0 0 0 5.304 0l6.401-6.402M10.9 10.9l.006-.006a3.75 3.75 0 1 1-5.303-5.303L12 12M15.293 15.293l4.607 4.607a1 1 0 0 0 1.414-1.414l-4.607-4.607m-1.414 1.414a2.25 2.25 0 1 1 3.182-3.182l-3.182 3.182Z" />
-                            </svg>
+                            data-tip="Change Theme" aria-label="Change theme">
+                            <Palette class="w-5 h-5" />
                         </div>
                         <ul tabindex="0"
                             class="dropdown-content menu bg-base-200 rounded-box z-50 w-52 p-2 shadow-2xl max-h-80 overflow-y-auto border border-base-300">
@@ -99,7 +91,7 @@ onMounted(() => {
                                 <button :class="{ 'bg-primary text-primary-content': currentTheme === t }"
                                     @click="changeTheme(t)" class="capitalize justify-between">
                                     {{ t }}
-                                    <span v-if="currentTheme === t" class="text-xs">✓</span>
+                                    <Check v-if="currentTheme === t" class="w-4 h-4" />
                                 </button>
                             </li>
                         </ul>
@@ -128,7 +120,7 @@ onMounted(() => {
                         <RouterLink :to="{ name: 'create' }"
                             class="btn btn-ghost hover:text-primary tooltip tooltip-bottom mr-2"
                             data-tip="Create Post" exact-active-class="btn-active text-primary">
-                            <Create />
+                            <SquarePlus class="w-6 h-6" />
                             <span class="font-semibold">Create</span>
                         </RouterLink>
 
@@ -153,7 +145,7 @@ onMounted(() => {
                         <RouterLink :to="{ name: 'homepage' }"
                             class="is-drawer-close:tooltip is-drawer-close:tooltip-right py-3 rounded-field hover:bg-primary hover:text-primary-content transition-all duration-200"
                             active-class="bg-base-300 text-base-content font-bold" data-tip="Homepage">
-                            <Home />
+                            <House class="w-6 h-6" />
                             <span class="is-drawer-close:hidden text-base font-medium whitespace-nowrap">Homepage</span>
                         </RouterLink>
                     </li>
@@ -162,7 +154,7 @@ onMounted(() => {
                         <RouterLink :to="{ name: 'friend' }"
                             class="is-drawer-close:tooltip is-drawer-close:tooltip-right py-3 rounded-field hover:bg-primary hover:text-primary-content transition-all duration-200"
                             active-class="bg-base-300 text-base-content font-bold" data-tip="Friends">
-                            <Friends />
+                            <Users class="w-6 h-6" />
                             <span class="is-drawer-close:hidden text-base font-medium whitespace-nowrap">Friends</span>
                         </RouterLink>
                     </li>
@@ -171,7 +163,7 @@ onMounted(() => {
                         <RouterLink :to="{ name: 'create' }"
                             class="is-drawer-close:tooltip is-drawer-close:tooltip-right py-3 rounded-field hover:bg-primary hover:text-primary-content transition-all duration-200"
                             active-class="bg-base-300 text-base-content font-bold" data-tip="Create">
-                            <Create />
+                            <SquarePlus class="w-6 h-6" />
                             <span class="is-drawer-close:hidden text-base font-medium whitespace-nowrap">Create</span>
                         </RouterLink>
                     </li>

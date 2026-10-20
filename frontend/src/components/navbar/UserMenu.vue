@@ -1,8 +1,7 @@
 <script setup>
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
-import UserProfileIcon from './icons/UserProfile.vue'
-import UserLogoutIcon from './icons/UserLogout.vue'
+import { ChevronRight, LogOut, UserRound } from '@lucide/vue'
 import api from "@/js/http/api.js"
 
 const user = useUserStore()
@@ -49,18 +48,14 @@ async function handleLogout() {
                             <span class="text-xs text-primary font-medium mt-0.5">User Space</span>
                         </div>
                     </div>
-                    <svg xmlns="http://www.w3.org/2000/svg"
-                        class="size-4 text-base-content/40 group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0 ml-1"
-                        fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
-                    </svg>
+                    <ChevronRight class="size-4 text-base-content/40 group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0 ml-1" />
                 </RouterLink>
             </li>
             <div class="divider my-0 px-2 opacity-50"></div>
             <li class="mt-1">
                 <RouterLink @click="closeMenu" :to="{ name: 'profile' }"
                     class="group text-base font-medium py-3 px-3 flex items-center gap-4 hover:bg-primary/10 hover:text-primary rounded-field transition-colors">
-                    <UserProfileIcon class="w-[22px] h-[22px] opacity-70 group-hover:opacity-100 transition-opacity" />
+                    <UserRound class="w-[22px] h-[22px] opacity-70 group-hover:opacity-100 transition-opacity" />
                     Profile
                 </RouterLink>
             </li>
@@ -68,7 +63,7 @@ async function handleLogout() {
             <li class="mb-1">
                 <a @click="handleLogout"
                     class="group text-base font-medium py-3 px-3 flex items-center gap-4 text-error hover:bg-error/10 hover:text-error rounded-field transition-colors">
-                    <UserLogoutIcon class="w-[22px] h-[22px] opacity-80 group-hover:opacity-100 transition-opacity" />
+                    <LogOut class="w-[22px] h-[22px] opacity-80 group-hover:opacity-100 transition-opacity" />
                     Logout
                 </a>
             </li>

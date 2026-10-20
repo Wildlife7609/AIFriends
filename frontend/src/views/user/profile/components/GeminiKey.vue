@@ -123,9 +123,9 @@ async function removeKey() {
                         <li><b>Free tier:</b> without billing enabled, Google limits how many requests you can make and
                             does not charge you. Chatting, voice replies, voice input and character lore all work.</li>
                         <li><b>Photos and web search need billing:</b> Google's free tier doesn't include image
-                            generation or Google Search. Without billing, 📷 Photo won't work and 🌐 Web search turns
+                            generation or Google Search. Without billing, Photo won't work and Web search turns
                             itself off. With billing, Google charges each web search separately, so only turn on
-                            🌐 Web search in chats where you need real-world information.</li>
+                            Web search in chats where you need real-world information.</li>
                         <li><b>Paid tier:</b> if you enable billing on the key's Google Cloud project, set a
                             <b>budget alert</b> in Google Cloud Console → Billing → Budgets &amp; alerts.</li>
                         <li><b>Restrict the key:</b> in Google Cloud Console → APIs &amp; Services → Credentials,

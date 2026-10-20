@@ -1,4 +1,5 @@
 <script setup>
+import { Camera, CircleAlert, TriangleAlert, Volume2, X } from '@lucide/vue'
 import { ref, nextTick, onMounted, onBeforeUnmount, watch } from 'vue'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
@@ -230,7 +231,7 @@ defineExpose({ scrollToBottom })
                 <div class="max-w-[85%]">
                     <div
                         class="bg-primary/90 text-primary-content rounded-box rounded-br-sm px-4 py-2.5 text-base leading-relaxed shadow-md whitespace-pre-wrap">
-                        {{ msg.content }}
+                        {{ msg.content === '📷' ? 'Photo request' : msg.content }}
                     </div>
                     <p class="text-xs text-white/30 mt-1 mr-1 text-right">{{ formatTime(msg.time) }}</p>
                 </div>
@@ -240,14 +241,8 @@ defineExpose({ scrollToBottom })
             <div v-else-if="msg.role === 'system'" class="flex justify-center">
                 <p class="max-w-[90%] flex items-start gap-1.5 text-xs text-white/80 bg-black/40 backdrop-blur-md rounded-selector px-4 py-1.5">
                     <!-- Severity shows as a small colored icon: red circle for failures, amber triangle for warnings -->
-                    <svg v-if="msg.level === 'error'" xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 mt-px shrink-0 text-error"
-                        fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                        <circle cx="12" cy="12" r="9" /><path stroke-linecap="round" d="M12 8v4m0 4h.01" />
-                    </svg>
-                    <svg v-else xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 mt-px shrink-0 text-warning"
-                        fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
-                    </svg>
+                    <CircleAlert v-if="msg.level === 'error'" class="w-3.5 h-3.5 mt-px shrink-0 text-error" />
+                    <TriangleAlert v-else class="w-3.5 h-3.5 mt-px shrink-0 text-warning" />
                     <span>{{ msg.content }}</span>
                 </p>
             </div>
@@ -267,13 +262,7 @@ defineExpose({ scrollToBottom })
                     <!-- Photo still being taken: a camera-shaped placeholder, replaced by the photo or a notice -->
                     <div v-if="msg.pending" role="status" aria-label="Taking a photo"
                         class="flex items-center justify-center w-48 aspect-[3/4] rounded-box rounded-bl-sm shadow-md border border-white/10 bg-white/10 backdrop-blur-md animate-pulse">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="1.5" class="w-10 h-10 text-white/60">
-                            <path stroke-linecap="round" stroke-linejoin="round"
-                                d="M6.827 6.175A2.31 2.31 0 0 1 5.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 0 0-1.134-.175 2.31 2.31 0 0 1-1.64-1.055l-.822-1.316a2.192 2.192 0 0 0-1.736-1.039 48.774 48.774 0 0 0-5.232 0 2.192 2.192 0 0 0-1.736 1.039l-.821 1.316Z" />
-                            <path stroke-linecap="round" stroke-linejoin="round"
-                                d="M16.5 12.75a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0Z" />
-                        </svg>
+                        <Camera class="w-10 h-10 text-white/60" />
                     </div>
                     <!-- Typing dots: only when content is empty -->
                     <div v-else-if="!msg.content && index === history.length - 1"
@@ -321,11 +310,7 @@ defineExpose({ scrollToBottom })
                                 </div>
 
                                 <!-- Static Speaker for Idle / Generating -->
-                                <svg v-else xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
-                                    stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5">
-                                    <path stroke-linecap="round" stroke-linejoin="round"
-                                        d="M19.114 5.636a9 9 0 010 12.728M16.463 8.288a5.25 5.25 0 010 7.424M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z" />
-                                </svg>
+                                <Volume2 v-else class="w-3.5 h-3.5" />
 
                                 <span>
                                     {{ msg.playState === 'playing' ? 'Playing' : msg.playState === 'loading' ? 'Loading'
@@ -355,7 +340,7 @@ defineExpose({ scrollToBottom })
         <dialog id="chat_image_zoom_modal" class="modal z-[100000]" :class="{ 'modal-open': activeZoomUrl }">
             <div class="modal-box p-0 max-w-2xl bg-base-100 rounded-box overflow-hidden relative flex flex-col items-center border border-base-200/50 shadow-2xl">
                 <button @click="activeZoomUrl = null"
-                    class="btn btn-sm btn-circle absolute right-4 top-4 text-white bg-black/40 border-none hover:bg-black/60 hover:scale-105 active:scale-95 z-20">✕</button>
+                    class="btn btn-sm btn-circle absolute right-4 top-4 text-white bg-black/40 border-none hover:bg-black/60 z-20" aria-label="Close"><X class="w-4 h-4" /></button>
                 <img v-if="renderedZoomUrl" :src="renderedZoomUrl"
                     class="max-w-full max-h-[85vh] object-contain rounded-box"
                     alt="Enlarged Chat Image" />

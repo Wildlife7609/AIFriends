@@ -1,4 +1,5 @@
 <script setup>
+import { Lock, MessageCircle } from '@lucide/vue'
 import { computed, ref, useTemplateRef } from 'vue';
 import api from '@/js/http/api.js';
 import ChatField from './chat_field/ChatField.vue';
@@ -106,11 +107,7 @@ const tagList = computed(() => {
         <!-- Private Badge (Top Left) -->
         <div v-if="!character.is_public"
             class="absolute top-4 left-4 z-20 badge bg-black/40 backdrop-blur-md text-white border-white/10 px-3 py-2 text-xs font-bold tracking-wide shadow-md">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" class="w-3 h-3 mr-1">
-                <path fill-rule="evenodd"
-                    d="M8 1a3.5 3.5 0 0 0-3.5 3.5V7A1.5 1.5 0 0 0 3 8.5v5A1.5 1.5 0 0 0 4.5 15h7a1.5 1.5 0 0 0 1.5-1.5v-5A1.5 1.5 0 0 0 11.5 7V4.5A3.5 3.5 0 0 0 8 1Zm2 6V4.5a2 2 0 1 0-4 0V7h4Z"
-                    clip-rule="evenodd" />
-            </svg>
+            <Lock class="w-3 h-3 mr-1" />
             Private
         </div>
 
@@ -185,12 +182,7 @@ const tagList = computed(() => {
                 <!-- Chat Count -->
                 <div class="flex items-center gap-1 text-white/90 bg-white/10 px-2.5 py-1 rounded-selector tooltip tooltip-top tooltip-primary before:text-xs font-semibold backdrop-blur-md shadow-md border border-white/5"
                     :data-tip="countTooltip">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"
-                        class="w-3.5 h-3.5 drop-shadow-sm">
-                        <path fill-rule="evenodd"
-                            d="M10 2c-5.523 0-10 3.582-10 8 0 2.651 1.545 5.006 3.905 6.444-1.282 2.193-3.666 3.037-3.766 3.072a.5.5 0 0 0 .319.923c2.721.036 5.215-1.127 6.64-2.585C8.01 17.863 8.98 18 10 18c5.523 0 10-3.582 10-8s-4.477-8-10-8Zm0 14c-1.13 0-2.22-.16-3.238-.456a.5.5 0 0 0-.414.076c-1.135.795-2.614 1.503-4.14 1.765 1.054-1.163 1.944-2.735 2.225-4.32a.5.5 0 0 0-.166-.454C2.395 11.464 1 9.851 1 10c0-3.866 4.03-7 9-7s9 3.134 9 7-4.03 7-9 7Z"
-                            clip-rule="evenodd" />
-                    </svg>
+                    <MessageCircle class="w-3.5 h-3.5 drop-shadow-sm" />
                     <span class="text-xs">{{ displayCount }}</span>
                 </div>
             </div>

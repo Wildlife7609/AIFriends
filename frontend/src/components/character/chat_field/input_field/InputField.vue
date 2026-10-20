@@ -1,4 +1,5 @@
 <script setup>
+import { Camera, Mic, SendHorizontal, X } from '@lucide/vue'
 import { ref, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import streamApi from '@/js/http/streamApi.js'
 import api from '@/js/http/api.js'
@@ -317,9 +318,10 @@ defineExpose({ focus, close })
         <!-- The next message will come with a photo -->
         <div v-if="photoOn" class="flex gap-2 mb-2">
             <span class="badge badge-primary gap-1 py-3">
-                📷 Photo
+                <Camera class="w-3.5 h-3.5" />
+                Photo
                 <button type="button" class="opacity-70 hover:opacity-100" aria-label="Remove photo"
-                    @click="photoOn = false">✕</button>
+                    @click="photoOn = false"><X class="w-3.5 h-3.5" /></button>
             </span>
         </div>
 
@@ -334,13 +336,7 @@ defineExpose({ focus, close })
                 : geminiKey.photoUnavailable ? 'bg-white/5 border-white/10 text-white/25'
                 : 'bg-white/5 border-white/10 text-white/50 hover:bg-white/10 hover:text-white/80'"
             aria-label="Photo">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
-                stroke="currentColor" class="w-5 h-5">
-                <path stroke-linecap="round" stroke-linejoin="round"
-                    d="M6.827 6.175A2.31 2.31 0 0 1 5.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 0 0-1.134-.175 2.31 2.31 0 0 1-1.64-1.055l-.822-1.316a2.192 2.192 0 0 0-1.736-1.039 48.774 48.774 0 0 0-5.232 0 2.192 2.192 0 0 0-1.736 1.039l-.821 1.316Z" />
-                <path stroke-linecap="round" stroke-linejoin="round"
-                    d="M16.5 12.75a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0ZM18.75 10.5h.008v.008h-.008V10.5Z" />
-            </svg>
+            <Camera class="w-5 h-5" />
         </button>
         </div>
 
@@ -368,7 +364,8 @@ defineExpose({ focus, close })
                 <span class="text-xs text-error/80 font-medium ml-2 select-none">Release to send</span>
             </div>
             <div v-else class="text-sm tracking-wide select-none flex items-center gap-2 font-medium">
-                <span>🎤 Hold to talk (or hold Space)</span>
+                <Mic class="w-4 h-4" />
+                <span>Hold to talk (or hold Space)</span>
             </div>
         </button>
 
@@ -378,11 +375,7 @@ defineExpose({ focus, close })
             class="w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200 shrink-0 border"
             :class="inputMode === 'voice' ? 'bg-primary border-primary text-primary-content hover:bg-primary/80' : 'bg-white/5 border-white/10 text-white/50 hover:bg-white/10 hover:text-white/80'"
             aria-label="Voice input">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
-                stroke="currentColor" class="w-5 h-5">
-                <path stroke-linecap="round" stroke-linejoin="round"
-                    d="M12 18.75a6 6 0 0 0 6-6v-1.5m-6 7.5a6 6 0 0 1-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 0 1-3-3V4.5a3 3 0 1 1 6 0v8.25a3 3 0 0 1-3 3Z" />
-            </svg>
+            <Mic class="w-5 h-5" />
         </button>
         </div>
 
@@ -392,10 +385,7 @@ defineExpose({ focus, close })
             :disabled="(!inputText.trim() && !photoOn) || inputMode === 'voice'"
             class="w-10 h-10 rounded-full flex items-center justify-center bg-primary hover:bg-primary/80 border-0 text-primary-content transition-colors duration-200 shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
             aria-label="Send">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
-                <path
-                    d="M3.478 2.405a.75.75 0 00-.926.94l2.432 7.905H13.5a.75.75 0 010 1.5H4.984l-2.432 7.905a.75.75 0 00.926.94 60.519 60.519 0 0018.445-8.986.75.75 0 000-1.218A60.517 60.517 0 003.478 2.405z" />
-            </svg>
+            <SendHorizontal class="h-5 w-5" />
         </button>
         </div>
         </div>

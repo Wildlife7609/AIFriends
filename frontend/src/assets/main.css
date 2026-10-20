@@ -40,3 +40,8 @@
 .card-animation {
   animation: pop-in 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
+
+/* Lucide icons: one stroke weight everywhere (CSS beats the SVG attribute); size them with Tailwind w- and h- classes */
+svg.lucide {
+  stroke-width: 1.75;
+}

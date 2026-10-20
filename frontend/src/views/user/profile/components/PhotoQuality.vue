@@ -58,7 +58,7 @@ async function choose(value) {
             </label>
         </div>
         <p class="text-sm text-base-content/60">
-            Used for 📷 photos in chats and for character previews. Both cost the same on your Gemini key.
+            Used for photos in chats and for character previews. Both cost the same on your Gemini key.
         </p>
     </div>
 </template>

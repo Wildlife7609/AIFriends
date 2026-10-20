@@ -1,4 +1,5 @@
 <script setup>
+import { Play, Settings2, Volume2 } from '@lucide/vue'
 import { ref, computed, watch, onUnmounted } from 'vue'
 import api from '@/js/http/api.js'
 import { useToastStore } from '@/stores/toast'
@@ -70,8 +71,8 @@ const presetVoices = RAW_VOICES.map(([name, gender, trait, desc]) => ({
 }))
 
 const voiceGroups = [
-    { title: '👩 Female Voices', voices: presetVoices.filter(v => v.gender === 'female') },
-    { title: '👨 Male Voices', voices: presetVoices.filter(v => v.gender === 'male') }
+    { title: 'Female Voices', voices: presetVoices.filter(v => v.gender === 'female') },
+    { title: 'Male Voices', voices: presetVoices.filter(v => v.gender === 'male') }
 ]
 
 const currentVoiceName = computed(() => {
@@ -184,12 +185,7 @@ onUnmounted(() => {
         <button type="button" @click="isModalOpen = true"
             class="flex items-center justify-between w-full px-4 py-3 bg-base-200/50 hover:bg-base-200 border border-base-300 rounded-field transition-all duration-200 text-left">
             <div class="flex items-center gap-3">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-primary" viewBox="0 0 20 20"
-                    fill="currentColor">
-                    <path fill-rule="evenodd"
-                        d="M9.383 3.076A1 1 0 0110 4v12a1 1 0 01-1.707.707L4.586 13H2a1 1 0 01-1-1V8a1 1 0 011-1h2.586l3.707-3.707a1 1 0 011.09-.217zM12.293 5.293a1 1 0 011.414 0 6 6 0 010 8.486 1 1 0 01-1.414-1.414 4 4 0 000-5.656 1 1 0 010-1.414zm3.536-1.414a1 1 0 011.414 0 10 10 0 010 14.142 1 1 0 01-1.414-1.414 8 8 0 000-11.314 1 1 0 010-1.414z"
-                        clip-rule="evenodd" />
-                </svg>
+                <Volume2 class="h-5 w-5 text-primary" />
                 <div>
                     <div class="text-xs text-base-content/50 font-medium uppercase tracking-wider">Voice Character</div>
                     <div class="text-sm font-bold text-base-content/90">{{ currentVoiceName }}</div>
@@ -204,7 +200,8 @@ onUnmounted(() => {
                 class="modal-box max-w-4xl w-11/12 border border-base-300 shadow-2xl p-6 flex flex-col h-[75vh]">
                 <h3
                     class="font-extrabold text-xl mb-4 bg-clip-text text-transparent bg-gradient-to-r from-primary to-secondary flex items-center gap-2">
-                    🔊 Character Voice Marketplace
+                    <Volume2 class="w-5 h-5 text-primary shrink-0" />
+                    Character Voice Marketplace
                 </h3>
 
                 <!-- Tab Content: Presets -->
@@ -214,7 +211,8 @@ onUnmounted(() => {
                         :class="[!modelValue ? 'border-primary bg-primary/5' : 'border-base-300 bg-base-200/20']">
                         <div>
                             <div class="font-extrabold text-sm flex items-center gap-1.5">
-                                ⚙️ Auto Matching
+                                <Settings2 class="w-4 h-4" />
+                                Auto Matching
                             </div>
                             <p class="text-xs text-base-content/60 mt-1">Auto-match: "Aoede" for female, "Charon" for
                                 male.</p>
@@ -270,12 +268,7 @@ onUnmounted(() => {
                                                 <span class="w-0.5 h-1.5 bg-primary animate-pulse"
                                                     style="animation-delay: 300ms"></span>
                                             </div>
-                                            <svg v-else xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-primary"
-                                                viewBox="0 0 20 20" fill="currentColor">
-                                                <path fill-rule="evenodd"
-                                                    d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z"
-                                                    clip-rule="evenodd" />
-                                            </svg>
+                                            <Play v-else class="h-4 w-4 text-primary" />
                                         </button>
 
                                         <!-- Use Voice -->

@@ -1,6 +1,6 @@
 <script setup>
 import { ref, watch, useTemplateRef } from 'vue'
-import Camera from '@/components/navbar/icons/Camera.vue'
+import { Camera } from '@lucide/vue'
 import Modal from './Modal.vue'
 
 const props = defineProps(['photo'])
@@ -67,7 +67,7 @@ defineExpose({
                 <!-- Camera Badge -->
                 <div @click="triggerFileInput"
                     class="absolute bottom-1 right-2 bg-primary rounded-full p-2 shadow-md cursor-pointer hover:bg-primary/90 transition-colors z-10 flex items-center justify-center">
-                    <Camera class="!w-5 !h-5 !text-primary-content" />
+                    <Camera class="w-5 h-5 text-primary-content" />
                 </div>
             </div>
 

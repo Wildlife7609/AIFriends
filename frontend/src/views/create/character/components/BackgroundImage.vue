@@ -1,7 +1,7 @@
 <script setup>
 import { ref, useTemplateRef } from 'vue'
 import Modal from '@/components/photo/Modal.vue'
-import Camera from '@/components/navbar/icons/Camera.vue'
+import { Camera } from '@lucide/vue'
 
 const fileInputRef = useTemplateRef('fileInputRef')
 const cropModal = useTemplateRef('cropModal')

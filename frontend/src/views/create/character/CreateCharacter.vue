@@ -1,4 +1,5 @@
 <script setup>
+import { IdCard, ImageIcon, Settings2, UserRound } from '@lucide/vue'
 import { ref, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
@@ -115,11 +116,7 @@ const submitCharacter = async () => {
                         <div class="w-full lg:w-1/3 flex flex-col gap-4 items-center">
                             <h3
                                 class="text-lg font-bold flex items-center gap-2 w-full justify-center lg:justify-start">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-primary" viewBox="0 0 20 20"
-                                    fill="currentColor">
-                                    <path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z"
-                                        clip-rule="evenodd" />
-                                </svg>
+                                <UserRound class="h-5 w-5 text-primary" />
                                 Avatar Photo <span class="text-error">*</span>
                             </h3>
                             <Photo ref="photoRef"></Photo>
@@ -127,11 +124,7 @@ const submitCharacter = async () => {
                         <!-- Identity Details Column (2/3) -->
                         <div class="w-full lg:w-2/3 flex flex-col gap-4">
                             <h3 class="text-lg font-bold flex items-center gap-2">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-primary" viewBox="0 0 20 20"
-                                    fill="currentColor">
-                                    <path
-                                        d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z" />
-                                </svg>
+                                <IdCard class="h-5 w-5 text-primary" />
                                 Identity & Personality
                             </h3>
                             <Name v-model="character.name"></Name>
@@ -148,12 +141,7 @@ const submitCharacter = async () => {
                         <!-- Cover Visual Column (1/3) -->
                         <div class="w-full lg:w-1/3 flex flex-col gap-4 items-stretch">
                             <h3 class="text-lg font-bold flex items-center gap-2">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-primary" viewBox="0 0 20 20"
-                                    fill="currentColor">
-                                    <path fill-rule="evenodd"
-                                        d="M4 3a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V5a2 2 0 00-2-2H4zm12 12H4l4-8 3 6 2-4 3 6z"
-                                        clip-rule="evenodd" />
-                                </svg>
+                                <ImageIcon class="h-5 w-5 text-primary" />
                                 Background Image <span class="text-error">*</span>
                             </h3>
                             <BackgroundImage ref="bgRef" class="min-h-[525px] max-h-[525px]"></BackgroundImage>
@@ -161,12 +149,7 @@ const submitCharacter = async () => {
                         <!-- Configuration Details Column (2/3) -->
                         <div class="w-full lg:w-2/3 flex flex-col gap-4">
                             <h3 class="text-lg font-bold flex items-center gap-2">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-primary" viewBox="0 0 20 20"
-                                    fill="currentColor">
-                                    <path fill-rule="evenodd"
-                                        d="M11.49 3.17c-.38-1.56-2.6-1.56-2.98 0a1.532 1.532 0 01-2.286.948c-1.372-.836-2.942.734-2.106 2.106.54.886.061 2.042-.947 2.287-1.561.379-1.561 2.6 0 2.978a1.532 1.532 0 01.947 2.287c-.836 1.372.734 2.942 2.106 2.106a1.532 1.532 0 012.287.947c.379 1.561 2.6 1.561 2.978 0a1.533 1.533 0 012.287-.947c1.372.836 2.942-.734 2.106-2.106a1.533 1.533 0 01.947-2.287c1.561-.379 1.561-2.6 0-2.978a1.532 1.532 0 01-.947-2.287c.836-1.372-.734-2.942-2.106-2.106a1.532 1.532 0 01-2.287-.947zM10 13a3 3 0 100-6 3 3 0 000 6z"
-                                        clip-rule="evenodd" />
-                                </svg>
+                                <Settings2 class="h-5 w-5 text-primary" />
                                 Advanced Configuration
                             </h3>
                             <div

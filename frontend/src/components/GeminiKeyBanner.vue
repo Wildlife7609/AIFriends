@@ -1,4 +1,5 @@
 <script setup>
+import { KeyRound, X } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user'
@@ -51,14 +52,14 @@ function dismiss() {
     <Teleport to="body">
     <div v-if="visible" class="fixed top-20 left-1/2 -translate-x-1/2 z-[10000] w-[min(56rem,calc(100%-2rem))]">
         <div role="alert" class="alert alert-warning shadow-2xl">
-            <span class="text-lg">🔑</span>
+            <KeyRound class="w-5 h-5 shrink-0" />
             <span class="text-sm">{{ message }}</span>
             <div class="flex gap-2">
                 <router-link :to="{ name: 'profile', hash: '#gemini-key' }" class="btn btn-sm">
                     {{ geminiKey.problemCode === 'gemini_quota_exceeded' ? 'Usage & limits'
                         : geminiKey.hasKey ? 'Update key' : 'Set up key' }}
                 </router-link>
-                <button class="btn btn-sm btn-ghost" aria-label="Dismiss" @click="dismiss">✕</button>
+                <button class="btn btn-sm btn-ghost" aria-label="Dismiss" @click="dismiss"><X class="w-4 h-4" /></button>
             </div>
         </div>
     </div>

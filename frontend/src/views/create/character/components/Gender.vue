@@ -2,8 +2,8 @@
 const modelValue = defineModel({ default: 'female' })
 
 const options = [
-    { value: 'female', label: 'Female ♀️' },
-    { value: 'male', label: 'Male ♂️' }
+    { value: 'female', label: 'Female' },
+    { value: 'male', label: 'Male' }
 ]
 </script>
 
