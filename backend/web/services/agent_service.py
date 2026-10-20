@@ -296,12 +296,14 @@ class AgentService:
         return "[PHOTO_PENDING] Photo is being generated in the background and will be sent to the user shortly after your text reply."
 
     def query_my_lore(self, query: str) -> str:
-        """Query the character's lore/background database for information about past history, childhood, family background, specific settings, or untold stories/secrets. Call this tool when the user asks about these topics."""
+        """Look up facts from your own story and world: your past, family, relationships, places, events, missions, quests, dungeons, the rules of your world, and your secrets. Call this tool whenever the user asks about any of these, instead of guessing."""
         try:
             if self.character.lore_status == 'success':
                 lore_chunks = query_character_lore(self.character.id, query, top_k=3, api_key=self.api_key)
                 if lore_chunks:
-                    return "\n".join(f"- {chunk}" for chunk in lore_chunks)
+                    # 只给资料的话，模型可能按人设（如"懒得说"）拒答；紧挨着资料提醒它用这些回答
+                    return ("Facts from your own story. Answer the user's question with them, in your own voice:\n"
+                            + "\n".join(f"- {chunk}" for chunk in lore_chunks))
             return "No relevant background settings found. Do NOT call this tool again for the same query."
         except Exception as e:
             return "System Notification: Failed to query settings database. Do NOT call this tool again in this turn. Please tell the user you forgot or cannot recall."
