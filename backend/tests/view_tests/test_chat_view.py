@@ -129,7 +129,7 @@ def test_photo_slow_failure_is_polled():
 
 
 def test_photo_success_saves_image():
-    """生图成功：图片存入存储，并作为主消息的回复保存，check_image 能取到。"""
+    """生图成功：用 Flash-Lite 按"生图描述 + 场景"生成 3:4 的图，存入存储，并作为主消息的回复保存。"""
     print("=== Testing Photo Success ===")
     with transaction.atomic():
         user, friend = _setup('tmp_chat_photo_ok')
@@ -137,7 +137,8 @@ def test_photo_success_saves_image():
         service = AgentService(friend=friend, user_message_text='📷', api_key=FAKE_KEY, photo_requested=True)
         service.notify_parent_saved(parent)
         storage = InMemoryStorage()
-        with patch('web.services.agent_service.gemini_client', lambda key: FakeGenaiClient(image=FAKE_IMAGE_BYTES)), \
+        genai_client = FakeGenaiClient(image=FAKE_IMAGE_BYTES)
+        with patch('web.services.agent_service.gemini_client', lambda key: genai_client), \
                 patch('web.services.agent_service.default_storage', storage), \
                 patch('web.services.agent_service.close_old_connections', lambda: None):
             # 直接在当前线程运行（后台线程用不了这个未提交的测试事务）
@@ -145,6 +146,9 @@ def test_photo_success_saves_image():
 
         image_msg = Message.objects.get(reply_to=parent, message_type='image')
         assert storage.exists(image_msg.output), image_msg.output
+        call = genai_client.calls[0]
+        assert call['model'] == 'gemini-3.1-flash-lite-image', call['model']
+        assert call['contents'] == 'test look, on a beach.' and call['config'].image_config.aspect_ratio == '3:4', call
         print(f"✅ 图片已保存（{image_msg.output}），并关联到主消息")
         transaction.set_rollback(True)
 

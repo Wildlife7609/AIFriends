@@ -20,7 +20,7 @@ from google import genai  # noqa: E402
 from google.genai import types  # noqa: E402
 from web.utils.tts import pcm_to_wav  # noqa: E402
 from web.utils.gemini_key import classify_gemini_error  # noqa: E402
-from web.utils.image_models import IMAGE_MODELS, image_request  # noqa: E402
+from web.utils.image_models import image_request  # noqa: E402
 from tests.diagnostics.diag_utils import load_test_key  # noqa: E402
 
 OUT_DIR = Path(os.environ.get("TTS_SAMPLE_DIR", tempfile.gettempdir())) / "aifriends-tts-samples"
@@ -61,16 +61,15 @@ def main():
         model="gemini-3.5-flash-lite", contents="Reply with the single word: ok").text.strip())
     check("背景资料嵌入 gemini-embedding-2", lambda: f"{len(client.models.embed_content(model='gemini-embedding-2', contents=['hi'], config={'output_dimensionality': 768}).embeddings[0].values)} 维")
 
-    def image(quality):
-        model, config = image_request(quality)
+    def image():
+        model, config = image_request()
         response = client.models.generate_content(model=model, contents="a cup of coffee on a table, photo", config=config)
         for candidate in response.candidates or []:
             for part in candidate.content.parts or []:
                 if part.inline_data and part.inline_data.data:
                     return f"{len(part.inline_data.data)} 字节图片"
         return "没有返回图片"
-    for quality, (model, _) in IMAGE_MODELS.items():
-        check(f"生成图片 {quality}: {model}", lambda q=quality: image(q))
+    check(f"生成图片 {image_request()[0]}", image)
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     for model in ["gemini-3.1-flash-tts-preview", "gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts"]:

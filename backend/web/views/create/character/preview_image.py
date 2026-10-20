@@ -4,7 +4,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from web.utils.gemini_key import GeminiKeyError, get_user_gemini_key, classify_gemini_error, gemini_client
-from web.utils.image_models import get_photo_quality, image_request
+from web.utils.image_models import image_request
 
 logger = logging.getLogger('django')
 
@@ -29,7 +29,7 @@ class CharacterPreviewImageView(APIView):
             logger.info("📸 [Image Preview API] Starting preview generation for prompt: '%s'", prompt)
 
             client = gemini_client(api_key)
-            model, config = image_request(get_photo_quality(request.user))
+            model, config = image_request()
             response = client.models.generate_content(model=model, contents=prompt, config=config)
 
             # Extract image bytes and return immediately

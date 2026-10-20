@@ -154,7 +154,7 @@ function handleImagePending(parentMessageId) {
 
     let attempts = 0
     let finished = false
-    const maxAttempts = 40 // Poll every 1s, up to 40s (HD photos take ~10s; failures are reported immediately)
+    const maxAttempts = 40 // Poll every 1s, up to 40s (photos take ~5s; failures are reported immediately)
 
     const stop = () => {
         finished = true
