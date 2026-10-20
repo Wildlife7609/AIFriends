@@ -165,8 +165,9 @@ const submitCharacter = async () => {
             is_public: is_public ? 'true' : 'false'
         }
 
+        // 空字符串也要发送：作者清空了某一栏（如生图描述、背景资料），后端才知道要清空，否则会保留旧内容
         for (const [key, val] of Object.entries(payload)) {
-            if (val !== undefined && val !== null && val !== '') {
+            if (val !== undefined && val !== null) {
                 formData.append(key, val)
             }
         }

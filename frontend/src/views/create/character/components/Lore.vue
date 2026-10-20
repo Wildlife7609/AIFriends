@@ -238,6 +238,12 @@ const showTipsModal = ref(false)
                 <br />
                 To make changes, please edit your local .txt file and re-upload here. The complete content will be submitted upon saving.
             </p>
+            <!-- The preview is read-only, so this is the only way to remove a saved large lore -->
+            <button @click="clearLore" type="button"
+                class="text-xs text-error hover:underline flex items-center gap-1 font-semibold">
+                <Trash2 class="h-3.5 w-3.5" />
+                Clear lore
+            </button>
         </div>
 
         <!-- Indexing Status Panel -->

@@ -251,6 +251,10 @@ def index_character_lore_for_author(character_id, raw_text, author):
     """Index lore with the author's own Gemini key, or mark it failed if they haven't set one."""
     from web.models.character import Character
     from web.utils.gemini_key import GeminiKeyError, get_user_gemini_key
+    if not raw_text.strip():
+        # Cleared lore only deletes the old index: nothing to embed, so no key is needed
+        index_character_lore(character_id, raw_text, None)
+        return
     try:
         api_key = get_user_gemini_key(author)
     except GeminiKeyError as e:

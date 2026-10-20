@@ -135,9 +135,11 @@ class CharacterUpdateView(APIView):
 
             transaction.on_commit(_cleanup_old_files)
 
-            # 8. Trigger vector indexing asynchronously if lore changed
+            # 8. Trigger vector indexing asynchronously if lore changed. Only after commit: the indexing thread
+            # reads the lore over its own connection, and gives up if it still sees the old text
             if lore_changed:
-                index_character_lore_for_author(character.id, detail.lore_text, request.user)
+                lore_text = detail.lore_text
+                transaction.on_commit(lambda: index_character_lore_for_author(character.id, lore_text, request.user))
 
             return Response({
                 'result': True,

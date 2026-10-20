@@ -139,6 +139,12 @@ def test_ai_features_without_key():
         assert character.lore_status == 'failed' and 'Gemini API key' in character.lore_error
         print("✅ 背景资料索引: 标记为 failed，并提示需要设置 Key")
 
+        # 清空背景资料只是删除旧索引，不需要调用 AI，所以没有 Key 也能完成
+        with patch('web.utils.vector_db.index_character_lore') as index:
+            index_character_lore_for_author(character.id, '', user)
+        index.assert_called_once_with(character.id, '', None)
+        print("✅ 清空背景资料: 不需要 Key，直接删除旧索引")
+
         transaction.set_rollback(True)
 
     print("=== All no-key checks passed ===")
