@@ -10,8 +10,8 @@
 :root,
 [data-theme] {
   --radius-selector: 1rem;
-  --radius-field: 0.75rem;
-  --radius-box: 1rem;
+  --radius-field: 1rem;
+  --radius-box: 1.5rem;
 }
 
 /* Every solid primary button gets the same soft glow and a slight lift on hover, instead of per-button classes. */
