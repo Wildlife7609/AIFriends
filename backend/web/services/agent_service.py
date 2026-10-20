@@ -89,6 +89,8 @@ class AgentService:
         self.user_message_text = user_message_text
         self.voice_enabled = voice_enabled
         self.image_threads: list[threading.Thread] = []  # 后台图片生成线程
+        # 生图失败的原因 {'code', 'msg'}。文字回复结束前就失败了（如免费 Key）的话，直接随回复告诉前端，不用再轮询
+        self.image_failure: dict | None = None
         self.parent_msg_ready = threading.Event()
         self.parent_message: Message | None = None
 
@@ -262,6 +264,7 @@ class AgentService:
 
     def _record_image_failure(self, code: str, msg: str):
         """记录生图失败的原因，前端轮询 check_image 时据此停止等待并显示原因。"""
+        self.image_failure = {'code': code, 'msg': msg}
         # 失败原因按主消息 ID 记录，需要等主消息存入数据库
         if not self.parent_msg_ready.wait(timeout=30.0) or not self.parent_message:
             logger.warning("⚠️ [照片生成 ASYNC] 主消息未保存，无法记录失败原因")

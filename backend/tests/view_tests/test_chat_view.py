@@ -1,5 +1,6 @@
 import os
 import time
+import threading
 import django
 
 # Initialize Django environment
@@ -55,17 +56,66 @@ def test_plain_chat():
         transaction.set_rollback(True)
 
 
+class GatedGenaiClient(FakeGenaiClient):
+    """generate_content 等 gate 打开后才返回，用来模拟比文字回复更慢的生图。"""
+
+    def __init__(self, gate: threading.Event, **kwargs):
+        super().__init__(**kwargs)
+        self.gate = gate
+
+    def generate_content(self, **kwargs):
+        self.gate.wait(timeout=5)
+        return super().generate_content(**kwargs)
+
+
 def test_photo_free_key_fails_with_reason():
-    """点了 📷 但 Key 是免费版：强制调用 generate_selfie，前端收到 image_pending，随后 check_image 返回需要付费。"""
+    """
+    点了 📷 但 Key 是免费版：强制调用 generate_selfie，Google 立刻拒绝。
+    文字回复结束前就已失败，所以直接随回复发出原因，不发 image_pending（前端不会闪一下"正在拍照"）。
+    """
     print("=== Testing Photo With Free Key ===")
+    original_notify = AgentService.notify_parent_saved
+
+    def notify_after_image_failed(self, parent_message):
+        # 让"生图失败"一定发生在文字回复存库之前，和真实的免费 Key 一样（约 1 秒就被拒绝）
+        for _ in range(100):
+            if self.image_failure:
+                break
+            time.sleep(0.02)
+        original_notify(self, parent_message)
+
     with transaction.atomic():
         user, friend = _setup('tmp_chat_photo_free')
         fake = FakeGemini(reply='here is my photo')
-        with patch('web.services.agent_service.gemini_client', lambda key: FakeGenaiClient(error=free_tier_image_error())):
+        with patch('web.services.agent_service.gemini_client', lambda key: FakeGenaiClient(error=free_tier_image_error())), \
+                patch.object(AgentService, 'notify_parent_saved', notify_after_image_failed):
+            response, events = _chat(user, friend, fake, photo=True)
+        assert fake.calls[0]['tool_choice'] == 'generate_selfie'
+        print(f"✅ 第一次调用被强制要求拍照（tool_choice={fake.calls[0]['tool_choice']}）")
+
+        assert not any(e.get('type') == 'image_pending' for e in events), events
+        warning = next(e for e in events if 'warning' in e)
+        assert warning['code'] == 'gemini_paid_required', warning
+        print("✅ 没有 image_pending，回复里直接带上原因: gemini_paid_required")
+        parent = Message.objects.get(friend=friend)
+        caches['shared'].delete(image_failure_cache_key(parent.id))
+        transaction.set_rollback(True)
+
+
+def test_photo_slow_failure_is_polled():
+    """生图在文字回复结束后才失败：前端收到 image_pending，随后 check_image 返回失败原因。"""
+    print("=== Testing Photo Failing After The Reply ===")
+    with transaction.atomic():
+        user, friend = _setup('tmp_chat_photo_slow_fail')
+        fake = FakeGemini(reply='here is my photo')
+        gate = threading.Event()
+        client = GatedGenaiClient(gate, error=free_tier_image_error())
+        with patch('web.services.agent_service.gemini_client', lambda key: client):
             response, events = _chat(user, friend, fake, photo=True)
             pending = next(e for e in events if e.get('type') == 'image_pending')
-            print(f"✅ 第一次调用被强制要求拍照（tool_choice={fake.calls[0]['tool_choice']}），前端收到 image_pending")
-            assert fake.calls[0]['tool_choice'] == 'generate_selfie'
+            assert not any('warning' in e for e in events), events
+            print("✅ 文字回复结束时还没出结果: 前端收到 image_pending")
+            gate.set()
 
             for _ in range(50):
                 data = call_view(CheckImageView, 'get', user, query={'parent_message_id': pending['parent_message_id']}).data

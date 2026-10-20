@@ -126,18 +126,48 @@ function handlePushFrontMessage(msg) {
 
 const activePollIntervals = ref([])
 
+// "Taking a photo" placeholder: message_type 'image' so the text/voice handlers skip it like a real photo
+function imagePlaceholderId(parentMessageId) {
+    return `image-pending-${parentMessageId}`
+}
+
+// Replaces the placeholder with msg, or just removes it when msg is null. Returns whether it was there.
+function replaceImagePlaceholder(parentMessageId, msg) {
+    const index = history.value.findIndex(m => m.id === imagePlaceholderId(parentMessageId))
+    if (index === -1) return false
+    if (msg) history.value.splice(index, 1, msg)
+    else history.value.splice(index, 1)
+    return true
+}
+
 function handleImagePending(parentMessageId) {
     console.log("📸 [handleImagePending] Background image generation started for parent text message:", parentMessageId)
+    handlePushBackMessage({
+        id: imagePlaceholderId(parentMessageId),
+        role: 'assistant',
+        content: '',
+        message_type: 'image',
+        pending: true,
+    })
 
     let attempts = 0
-    const maxAttempts = 40 // Poll every 1s, up to 40s (images usually take ~2s; failures are reported immediately)
+    let finished = false
+    const maxAttempts = 40 // Poll every 1s, up to 40s (HD photos take ~10s; failures are reported immediately)
 
-    const pollInterval = setInterval(async () => {
+    const stop = () => {
+        finished = true
+        clearInterval(pollInterval)
+        activePollIntervals.value = activePollIntervals.value.filter(i => i !== pollInterval)
+    }
+
+    const poll = async () => {
+        if (finished) return
         attempts++
         if (attempts > maxAttempts) {
-            console.warn("📸 [handleImagePending] Polling timed out after 2 minutes.")
-            clearInterval(pollInterval)
-            activePollIntervals.value = activePollIntervals.value.filter(i => i !== pollInterval)
+            console.warn("📸 [handleImagePending] Polling timed out.")
+            stop()
+            replaceImagePlaceholder(parentMessageId, null)
+            handleSystemNotice("⚠️ The photo is taking longer than usual. If it finishes, it will appear when you reopen this chat.")
             return
         }
 
@@ -145,25 +175,24 @@ function handleImagePending(parentMessageId) {
             const res = await api.get('/api/friend/message/check_image/', {
                 params: { parent_message_id: parentMessageId }
             })
+            if (finished) return // another poll already handled the result
             if (res.data.result === 'success' && res.data.status === 'ready') {
                 console.log("📸 [handleImagePending] Image ready!", res.data.message)
-                clearInterval(pollInterval)
-                activePollIntervals.value = activePollIntervals.value.filter(i => i !== pollInterval)
-
-                const imgUrl = resolveMediaUrl(res.data.message.output)
-
-                // Add the image to the message list
-                handlePushBackMessage({
+                stop()
+                const imageMsg = {
                     id: `ai-${res.data.message.id}`,
                     role: 'assistant',
-                    content: imgUrl,
+                    content: resolveMediaUrl(res.data.message.output),
                     message_type: 'image',
                     time: res.data.message.create_time
-                })
+                }
+                // Swap in place so the photo appears where the placeholder was
+                if (!replaceImagePlaceholder(parentMessageId, imageMsg)) handlePushBackMessage(imageMsg)
+                chatHistoryRef.value?.scrollToBottom()
             } else if (res.data.result === 'success' && res.data.status === 'failed') {
-                // 生图失败（如免费 Key 不支持）：停止等待，在对话里说明原因
-                clearInterval(pollInterval)
-                activePollIntervals.value = activePollIntervals.value.filter(i => i !== pollInterval)
+                // 生图失败：移除占位，在对话里说明原因
+                stop()
+                replaceImagePlaceholder(parentMessageId, null)
                 handleSystemNotice(`⚠️ ${res.data.msg}`)
                 if (isGeminiKeyError(res.data.code)) geminiKey.reportProblem(res.data.code, res.data.msg)
             } else {
@@ -172,9 +201,11 @@ function handleImagePending(parentMessageId) {
         } catch (e) {
             console.error("📸 [handleImagePending] Error polling image:", e)
         }
-    }, 1000)
+    }
 
+    const pollInterval = setInterval(poll, 1000)
     activePollIntervals.value.push(pollInterval)
+    poll() // check right away instead of waiting the first second
 }
 
 // ================= Voice Player & Web Audio API (PCM Streaming) =================

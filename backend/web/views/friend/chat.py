@@ -248,10 +248,16 @@ class FriendChatView(APIView):
                     new_message = save_to_db()
                     agent_service.notify_parent_saved(new_message)
 
-                    # If image thread was started, notify the frontend that an image is pending
+                    # If image thread was started, notify the frontend that an image is pending.
+                    # If it already failed (a free key fails within a second), send the reason now instead,
+                    # so the "taking a photo" placeholder never shows up.
                     if agent_service.has_pending_images and new_message:
-                        # pyrefly: ignore [missing-attribute]
-                        yield f"data: {json.dumps({'type': 'image_pending', 'parent_message_id': new_message.id}, ensure_ascii=False)}\n\n"
+                        failure = agent_service.image_failure
+                        if failure:
+                            yield f"data: {json.dumps({'warning': failure['msg'], 'code': failure['code']}, ensure_ascii=False)}\n\n"
+                        else:
+                            # pyrefly: ignore [missing-attribute]
+                            yield f"data: {json.dumps({'type': 'image_pending', 'parent_message_id': new_message.id}, ensure_ascii=False)}\n\n"
 
                     # ── 4. 原生流式 TTS 合成（直接基于完整文字进行流式推流）────
                     if use_tts and ai_response_text:
