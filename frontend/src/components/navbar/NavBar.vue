@@ -165,13 +165,12 @@ onMounted(() => {
             <label for="sidebar-toggle" aria-label="close sidebar" class="drawer-overlay"></label>
             <div
                 class="flex min-h-full flex-col items-start bg-base-200 border-r border-base-300 is-drawer-close:w-14 is-drawer-open:w-64 transition-all duration-300">
-                <!-- Collapsed, each item is only 40px wide (56px rail minus the menu padding), so items drop
-                     their side padding and center the icon; otherwise the highlight runs into the right border -->
+                <!-- Sidebar content here -->
                 <ul class="menu w-full grow p-2 gap-1">
                     <!-- List item -->
                     <li>
                         <RouterLink :to="{ name: 'homepage' }"
-                            class="is-drawer-close:tooltip is-drawer-close:tooltip-right is-drawer-close:justify-center is-drawer-close:px-0 py-3 rounded-field hover:bg-primary hover:text-primary-content transition-all duration-200"
+                            class="is-drawer-close:tooltip is-drawer-close:tooltip-right py-3 rounded-field hover:bg-primary hover:text-primary-content transition-all duration-200"
                             active-class="bg-base-300 text-base-content font-bold" data-tip="Homepage">
                             <House class="w-6 h-6" />
                             <span class="is-drawer-close:hidden text-base font-medium whitespace-nowrap">Homepage</span>
@@ -180,7 +179,7 @@ onMounted(() => {
 
                     <li>
                         <RouterLink :to="{ name: 'friend' }"
-                            class="is-drawer-close:tooltip is-drawer-close:tooltip-right is-drawer-close:justify-center is-drawer-close:px-0 py-3 rounded-field hover:bg-primary hover:text-primary-content transition-all duration-200"
+                            class="is-drawer-close:tooltip is-drawer-close:tooltip-right py-3 rounded-field hover:bg-primary hover:text-primary-content transition-all duration-200"
                             active-class="bg-base-300 text-base-content font-bold" data-tip="Friends">
                             <Users class="w-6 h-6" />
                             <span class="is-drawer-close:hidden text-base font-medium whitespace-nowrap">Friends</span>
@@ -189,7 +188,7 @@ onMounted(() => {
 
                     <li>
                         <RouterLink :to="{ name: 'create' }"
-                            class="is-drawer-close:tooltip is-drawer-close:tooltip-right is-drawer-close:justify-center is-drawer-close:px-0 py-3 rounded-field hover:bg-primary hover:text-primary-content transition-all duration-200"
+                            class="is-drawer-close:tooltip is-drawer-close:tooltip-right py-3 rounded-field hover:bg-primary hover:text-primary-content transition-all duration-200"
                             active-class="bg-base-300 text-base-content font-bold" data-tip="Create">
                             <SquarePlus class="w-6 h-6" />
                             <span class="is-drawer-close:hidden text-base font-medium whitespace-nowrap">Create</span>
