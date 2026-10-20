@@ -105,6 +105,10 @@ defineExpose({
                         {{ previewError }}
                     </span>
                 </div>
+                <p class="text-xs text-base-content/60 leading-relaxed">
+                    Photos in chat are drawn from this description once you save. Previewing is optional.
+                    Leave it empty and the person in each photo will look different.
+                </p>
             </div>
 
             <!-- Preview Display Column -->
