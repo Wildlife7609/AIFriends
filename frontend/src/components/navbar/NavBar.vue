@@ -72,10 +72,10 @@ onMounted(() => {
                 <div class="navbar-center w-4/5 max-w-180 flex justify-center">
                     <div class="join w-4/5 flex justify-center items-center">
                         <input v-model="searchQuery" @keyup.enter="handleSearch"
-                            class="input input-bordered input-secondary join-item w-full rounded-l-full gap-0 focus:outline-none focus:border-secondary transition-all"
+                            class="input input-bordered join-item w-full gap-0 focus:outline-none transition-all"
                             placeholder="Search characters or profiles..." />
                         <button @click="handleSearch"
-                            class="btn btn-secondary join-item rounded-r-full hover:scale-[1.02] active:scale-[0.98] transition-all">
+                            class="btn btn-primary join-item">
                             <Search />
                             Search
                         </button>
@@ -94,7 +94,7 @@ onMounted(() => {
                             </svg>
                         </div>
                         <ul tabindex="0"
-                            class="dropdown-content menu bg-base-200 rounded-box z-50 w-52 p-2 shadow-2xl max-h-80 overflow-y-auto border border-base-300">
+                            class="dropdown-content menu bg-base-200 rounded-box z-50 w-52 p-2 shadow-xl max-h-80 overflow-y-auto border border-base-300">
                             <li v-for="t in themes" :key="t">
                                 <button :class="{ 'bg-primary text-primary-content': currentTheme === t }"
                                     @click="changeTheme(t)" class="capitalize justify-between">
@@ -109,7 +109,7 @@ onMounted(() => {
                     <template v-if="!user.hasPulledUserInfo">
                         <div class="flex items-center">
                             <!-- Skeleton for Create button -->
-                            <div class="skeleton w-24 h-10 rounded-xl shrink-0 mr-4"></div>
+                            <div class="skeleton w-24 h-10 rounded-field shrink-0 mr-4"></div>
                             <!-- Skeleton for Avatar -->
                             <div class="skeleton w-10 h-10 rounded-full shrink-0 mr-2"></div>
                         </div>
@@ -118,7 +118,7 @@ onMounted(() => {
                     <!-- Show Login button when not logged in -->
                     <template v-else-if="!user.isLogin()">
                         <RouterLink :to="{ name: 'login' }"
-                            class="btn btn-primary rounded-full px-5 font-semibold hover:scale-[1.03] active:scale-[0.97] transition-all duration-200">
+                            class="btn btn-primary px-5">
                             Login
                         </RouterLink>
                     </template>
@@ -126,7 +126,7 @@ onMounted(() => {
                     <!-- Show user action buttons when logged in -->
                     <template v-else-if="user.isLogin()">
                         <RouterLink :to="{ name: 'create' }"
-                            class="btn btn-ghost rounded-full hover:text-primary transition-transform tooltip tooltip-bottom mr-2"
+                            class="btn btn-ghost hover:text-primary tooltip tooltip-bottom mr-2"
                             data-tip="Create Post" exact-active-class="btn-active text-primary">
                             <Create />
                             <span class="font-semibold">Create</span>
@@ -151,7 +151,7 @@ onMounted(() => {
                     <!-- List item -->
                     <li>
                         <RouterLink :to="{ name: 'homepage' }"
-                            class="is-drawer-close:tooltip is-drawer-close:tooltip-right py-3 rounded-xl hover:bg-primary hover:text-primary-content transition-all duration-200"
+                            class="is-drawer-close:tooltip is-drawer-close:tooltip-right py-3 rounded-field hover:bg-primary hover:text-primary-content transition-all duration-200"
                             active-class="bg-base-300 text-base-content font-bold" data-tip="Homepage">
                             <Home />
                             <span class="is-drawer-close:hidden text-base font-medium whitespace-nowrap">Homepage</span>
@@ -160,7 +160,7 @@ onMounted(() => {
 
                     <li>
                         <RouterLink :to="{ name: 'friend' }"
-                            class="is-drawer-close:tooltip is-drawer-close:tooltip-right py-3 rounded-xl hover:bg-primary hover:text-primary-content transition-all duration-200"
+                            class="is-drawer-close:tooltip is-drawer-close:tooltip-right py-3 rounded-field hover:bg-primary hover:text-primary-content transition-all duration-200"
                             active-class="bg-base-300 text-base-content font-bold" data-tip="Friends">
                             <Friends />
                             <span class="is-drawer-close:hidden text-base font-medium whitespace-nowrap">Friends</span>
@@ -169,7 +169,7 @@ onMounted(() => {
 
                     <li>
                         <RouterLink :to="{ name: 'create' }"
-                            class="is-drawer-close:tooltip is-drawer-close:tooltip-right py-3 rounded-xl hover:bg-primary hover:text-primary-content transition-all duration-200"
+                            class="is-drawer-close:tooltip is-drawer-close:tooltip-right py-3 rounded-field hover:bg-primary hover:text-primary-content transition-all duration-200"
                             active-class="bg-base-300 text-base-content font-bold" data-tip="Create">
                             <Create />
                             <span class="is-drawer-close:hidden text-base font-medium whitespace-nowrap">Create</span>

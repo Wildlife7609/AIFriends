@@ -90,7 +90,7 @@ async function removeKey() {
                 :placeholder="geminiKey.hasKey ? 'Paste a new key to replace the current one' : 'Paste your Gemini API key'"
                 class="input input-bordered input-primary w-full font-mono" />
             <button type="submit" :disabled="isSaving"
-                class="btn btn-primary px-6 shadow-lg shadow-primary/30 shrink-0">
+                class="btn btn-primary px-6 shrink-0">
                 <span v-if="isSaving" class="loading loading-spinner loading-xs"></span>
                 Verify &amp; Save
             </button>

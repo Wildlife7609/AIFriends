@@ -71,7 +71,7 @@ defineExpose({ showModal, closeModal })
     <dialog ref="dialog" class="modal modal-bottom sm:modal-middle backdrop-blur-sm transition-all duration-300"
         @close="closeModal">
         <div
-            class="modal-box transition-none flex flex-col items-center max-w-md bg-base-100 shadow-2xl shadow-primary/10 border border-base-200">
+            class="modal-box transition-none flex flex-col items-center max-w-md bg-base-100 shadow-xl border border-base-200">
             <!-- Header -->
             <div class="w-full pb-4 mb-2 border-b border-base-200">
                 <h3
@@ -83,18 +83,18 @@ defineExpose({ showModal, closeModal })
 
             <!-- Cropper Container -->
             <div
-                class="w-full flex justify-center py-6 bg-gradient-to-b from-base-200/50 to-base-200/20 rounded-2xl ring-1 ring-base-content/5 shadow-inner mt-4">
+                class="w-full flex justify-center py-6 bg-gradient-to-b from-base-200/50 to-base-200/20 rounded-box ring-1 ring-base-content/5 mt-4">
                 <div ref="croppieElement"></div>
             </div>
 
             <!-- Actions -->
             <div class="modal-action w-full flex justify-end gap-3 mt-8">
-                <button type="button" class="btn btn-ghost hover:bg-base-200/60 rounded-full transition-colors"
+                <button type="button" class="btn btn-ghost"
                     @click="closeModal">
                     Cancel
                 </button>
                 <button type="button"
-                    class="btn btn-primary px-8 rounded-full shadow-lg shadow-primary/30 hover:scale-[1.02] hover:shadow-xl transition-all duration-300"
+                    class="btn btn-primary px-8"
                     @click="handleCrop">
                     Apply Changes
                 </button>

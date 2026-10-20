@@ -14,7 +14,7 @@ defineProps({
 <template>
     <div class="flex items-center gap-3 flex-1 min-w-0">
         <div class="avatar shrink-0 relative">
-            <div class="w-16 h-16 rounded-full ring-2 ring-white/30 shadow-lg bg-base-300 overflow-hidden">
+            <div class="w-16 h-16 rounded-full ring-2 ring-white/30 shadow-sm bg-base-300 overflow-hidden">
                 <img v-if="character.photo" :src="character.photo" :alt="character.name"
                     class="object-cover w-full h-full" />
                 <div v-else class="w-full h-full flex items-center justify-center">

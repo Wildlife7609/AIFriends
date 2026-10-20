@@ -44,7 +44,7 @@ async function choose(value) {
     <div class="flex flex-col gap-4">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <label v-for="option in options" :key="option.value"
-                class="flex gap-3 p-5 rounded-2xl border-2 cursor-pointer transition-colors"
+                class="flex gap-3 p-5 rounded-box border-2 cursor-pointer transition-colors"
                 :class="quality === option.value ? 'border-primary bg-primary/5' : 'border-base-200 hover:border-base-300'">
                 <input type="radio" name="photo-quality" class="radio radio-primary mt-1" :value="option.value"
                     :checked="quality === option.value" :disabled="isSaving" @change="choose(option.value)" />

@@ -75,7 +75,7 @@ async function handleChangePassword() {
 
         <div class="card-actions justify-end mt-6 pt-6 border-t border-base-200">
             <button type="submit" :disabled="isLoading"
-                class="btn btn-primary px-8 shadow-lg shadow-primary/30 hover:scale-[1.02] transition-transform">
+                class="btn btn-primary px-8">
                 <span v-if="isLoading" class="loading loading-spinner loading-xs"></span>
                 Update Password
             </button>

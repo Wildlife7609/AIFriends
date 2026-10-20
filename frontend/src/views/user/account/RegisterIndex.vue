@@ -54,7 +54,7 @@ async function handleRegister() {
 
 <template>
     <div class="flex justify-center items-center min-h-[80vh] pb-[20vh] w-full">
-        <div class="card card-border bg-base-200 shadow-2xl p-8 w-96 max-w-[92vw] card-animation">
+        <div class="card card-border bg-base-200 shadow-sm p-8 w-96 max-w-[92vw] card-animation">
             <!-- Header -->
             <div
                 class="text-center text-5xl font-black tracking-tighter bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">

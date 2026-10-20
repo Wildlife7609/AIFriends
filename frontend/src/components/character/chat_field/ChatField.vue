@@ -527,7 +527,7 @@ defineExpose({ showModal })
 
                 <!-- Modal panel -->
                 <div class="relative z-10 flex flex-col border transition-all duration-1000 overflow-hidden" :class="[
-                    isFullscreen ? 'w-full h-full rounded-none' : 'w-full max-w-lg h-[65vh] rounded-3xl',
+                    isFullscreen ? 'w-full h-full rounded-none' : 'w-full max-w-lg h-[65vh] rounded-box',
                     'panel-default'
                 ]" :style="modalStyle">
 
@@ -541,7 +541,7 @@ defineExpose({ showModal })
                         <div class="tooltip tooltip-bottom" :data-tip="geminiKey.searchUnavailable ? 'Web search needs a paid Gemini API key'
                                 : webSearch ? 'Web search: on' : 'Web search: off'">
                         <button @click="toggleWebSearch"
-                            class="btn btn-circle btn-sm bg-base-100/80 backdrop-blur-sm border-base-300 hover:bg-base-200 transition-colors shadow-md text-base-content"
+                            class="btn btn-circle btn-sm bg-base-100/80 backdrop-blur-sm border-base-300 hover:bg-base-200 transition-colors shadow-sm text-base-content"
                             :class="{ 'opacity-50': geminiKey.searchUnavailable }"
                             aria-label="Web search">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2"
@@ -556,7 +556,7 @@ defineExpose({ showModal })
                         <!-- Autoplay Voice Toggle -->
                         <div class="tooltip tooltip-bottom" :data-tip="autoplayVoice ? 'Voice autoplay: on' : 'Voice autoplay: off'">
                         <button @click="toggleAutoplay"
-                            class="btn btn-circle btn-sm bg-base-100/80 backdrop-blur-sm border-base-300 hover:bg-base-200 transition-colors shadow-md text-base-content"
+                            class="btn btn-circle btn-sm bg-base-100/80 backdrop-blur-sm border-base-300 hover:bg-base-200 transition-colors shadow-sm text-base-content"
                             aria-label="Voice autoplay">
                             <svg v-if="autoplayVoice" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
                                 stroke-width="2" stroke="currentColor" class="w-4 h-4 text-primary">
@@ -575,7 +575,7 @@ defineExpose({ showModal })
                         <!-- Fullscreen toggle -->
                         <div class="tooltip tooltip-bottom" :data-tip="isFullscreen ? 'Exit fullscreen' : 'Fullscreen'">
                         <button @click="toggleFullscreen"
-                            class="btn btn-circle btn-sm bg-base-100/80 backdrop-blur-sm border-base-300 hover:bg-base-200 transition-colors shadow-md text-base-content"
+                            class="btn btn-circle btn-sm bg-base-100/80 backdrop-blur-sm border-base-300 hover:bg-base-200 transition-colors shadow-sm text-base-content"
                             aria-label="Fullscreen">
                             <svg v-if="!isFullscreen" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
                                 stroke-width="2" stroke="currentColor" class="w-4 h-4">
@@ -594,7 +594,7 @@ defineExpose({ showModal })
 
                         <div class="tooltip tooltip-bottom" data-tip="Close">
                         <button @click="closeModal"
-                            class="btn btn-circle btn-sm bg-base-100/80 backdrop-blur-sm border-base-300 hover:bg-error hover:text-error-content hover:border-error transition-colors shadow-md"
+                            class="btn btn-circle btn-sm bg-base-100/80 backdrop-blur-sm border-base-300 hover:bg-error hover:text-error-content hover:border-error transition-colors shadow-sm"
                             aria-label="Close">
                             <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
                                 stroke="currentColor">

@@ -8,7 +8,7 @@ const toast = useToastStore()
     <!-- 放到 body 下、层级最高：聊天窗口（z-[9999]）和图片放大（z-[100000]）打开时也能看到 -->
     <Teleport to="body">
     <div v-if="toast.visible" class="toast toast-top mt-16 z-[200000] left-1/2 -translate-x-1/2">
-        <div class="alert shadow-2xl flex items-center gap-3 px-6 py-4 rounded-full"
+        <div class="alert shadow-xl flex items-center gap-3 px-6 py-4"
             :class="toast.type === 'success' ? 'alert-success text-success-content' : 'alert-error text-error-content'">
             <svg v-if="toast.type === 'success'" xmlns="http://www.w3.org/2000/svg"
                 class="stroke-current shrink-0 h-6 w-6" fill="none" viewBox="0 0 24 24">

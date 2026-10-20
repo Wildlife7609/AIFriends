@@ -14,7 +14,7 @@ watch(() => modelValue.value, (newVal) => {
 </script>
 
 <template>
-    <details class="group w-full rounded-xl border border-base-200 bg-base-100 overflow-hidden shadow-sm">
+    <details class="group w-full rounded-box border border-base-200 bg-base-100 overflow-hidden">
         <summary
             class="flex items-center justify-between cursor-pointer px-4 py-3 select-none hover:bg-base-200/50 transition-colors">
             <span class="flex items-center gap-2 text-sm font-semibold text-base-content">
@@ -36,7 +36,7 @@ watch(() => modelValue.value, (newVal) => {
                 <span class="text-xs font-semibold text-base-content/70">Style</span>
                 <input v-model="modelValue.style" type="text"
                     placeholder="e.g. Natural conversation, warm and expressive"
-                    class="input input-bordered input-sm rounded-xl text-xs focus:input-primary transition-all w-full" />
+                    class="input input-bordered input-sm text-xs focus:input-primary transition-all w-full" />
             </div>
 
             <!-- Pace / Accent -->
@@ -45,13 +45,13 @@ watch(() => modelValue.value, (newVal) => {
                     <span class="text-xs font-semibold text-base-content/70">Pace</span>
                     <input v-model="modelValue.pace" type="text"
                         placeholder="e.g. very slow, slow, fast, very fast"
-                        class="input input-bordered input-sm rounded-xl text-xs focus:input-primary transition-all w-full" />
+                        class="input input-bordered input-sm text-xs focus:input-primary transition-all w-full" />
                 </div>
                 <div class="flex flex-col gap-1">
                     <span class="text-xs font-semibold text-base-content/70">Accent</span>
                     <input v-model="modelValue.accent" type="text"
                         placeholder="e.g. American, British..."
-                        class="input input-bordered input-sm rounded-xl text-xs focus:input-primary transition-all w-full" />
+                        class="input input-bordered input-sm text-xs focus:input-primary transition-all w-full" />
                 </div>
             </div>
         </div>

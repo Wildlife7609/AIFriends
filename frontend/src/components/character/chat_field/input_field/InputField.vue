@@ -330,7 +330,7 @@ defineExpose({ focus, close })
                 : photoOn ? 'Photo added to this message' : 'Add a photo to this message'">
         <button type="button" @click="togglePhoto"
             class="w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200 shrink-0 border"
-            :class="photoOn ? 'bg-primary border-primary text-primary-content shadow-lg shadow-primary/30'
+            :class="photoOn ? 'bg-primary border-primary text-primary-content'
                 : geminiKey.photoUnavailable ? 'bg-white/5 border-white/10 text-white/25'
                 : 'bg-white/5 border-white/10 text-white/50 hover:bg-white/10 hover:text-white/80'"
             aria-label="Photo">
@@ -348,7 +348,7 @@ defineExpose({ focus, close })
         <div v-if="inputMode === 'text'" class="flex-1 relative">
             <textarea ref="inputRef" autofocus v-model="inputText" @keydown="handleKeydown"
                 :placeholder="photoOn ? 'Describe the photo (optional)...' : 'Type a message...'" rows="1"
-                class="w-full resize-none rounded-2xl px-4 py-2.5 text-base leading-relaxed bg-white/10 border border-white/20 text-white placeholder-white/40 focus:outline-none focus:border-white/40 transition-all duration-200 max-h-32 overflow-y-auto backdrop-blur-sm"
+                class="w-full resize-none rounded-field px-4 py-2.5 text-base leading-relaxed bg-white/10 border border-white/20 text-white placeholder-white/40 focus:outline-none focus:border-white/40 transition-all duration-200 max-h-32 overflow-y-auto backdrop-blur-sm"
                 style="field-sizing: content;" />
         </div>
 
@@ -359,7 +359,7 @@ defineExpose({ focus, close })
             @mouseleave="stopRecordingManual"
             @touchstart.prevent="startRecordingManual"
             @touchend.prevent="stopRecordingManual"
-            class="flex-1 relative flex items-center justify-center h-[54px] rounded-2xl px-4 overflow-hidden transition-all duration-200 select-none cursor-pointer border"
+            class="flex-1 relative flex items-center justify-center h-[54px] rounded-field px-4 overflow-hidden transition-all duration-200 select-none cursor-pointer border"
             :class="isSpeaking ? 'bg-red-500/20 border-red-500/30 text-red-400' : 'bg-white/5 border-white/10 text-white/50 hover:bg-white/10 hover:text-white/80'">
             <div v-if="isSpeaking" class="flex items-center justify-center gap-1 h-6 flex-1">
                 <span class="w-2 h-2 bg-red-500 rounded-full animate-ping mr-2 shrink-0"></span>
@@ -376,7 +376,7 @@ defineExpose({ focus, close })
         <div class="tooltip tooltip-left shrink-0" :data-tip="inputMode === 'voice' ? 'Switch to typing' : 'Switch to voice input'">
         <button @click="toggleInputMode" type="button"
             class="w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200 shrink-0 border"
-            :class="inputMode === 'voice' ? 'bg-primary border-primary text-primary-content hover:bg-primary/80 shadow-lg shadow-primary/30' : 'bg-white/5 border-white/10 text-white/50 hover:bg-white/10 hover:text-white/80'"
+            :class="inputMode === 'voice' ? 'bg-primary border-primary text-primary-content hover:bg-primary/80' : 'bg-white/5 border-white/10 text-white/50 hover:bg-white/10 hover:text-white/80'"
             aria-label="Voice input">
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
                 stroke="currentColor" class="w-5 h-5">
@@ -390,7 +390,7 @@ defineExpose({ focus, close })
         <div class="tooltip tooltip-left shrink-0" data-tip="Send (Enter)">
         <button @click="handleSend"
             :disabled="(!inputText.trim() && !photoOn) || inputMode === 'voice'"
-            class="w-10 h-10 rounded-full flex items-center justify-center bg-primary hover:bg-primary/80 border-0 text-primary-content hover:scale-105 active:scale-95 transition-all duration-200 shrink-0 shadow-lg shadow-primary/40 disabled:opacity-40 disabled:cursor-not-allowed"
+            class="w-10 h-10 rounded-full flex items-center justify-center bg-primary hover:bg-primary/80 border-0 text-primary-content transition-colors duration-200 shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
             aria-label="Send">
             <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
                 <path

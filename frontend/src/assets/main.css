@@ -3,6 +3,17 @@
   themes: all;
 }
 
+/* The default theme's own corners are nearly square (0.25rem buttons); keep the app's softer look.
+   Components use rounded-box / rounded-field / rounded-selector, so every other theme brings its own radii.
+   Deliberately outside any @layer: daisyUI's theme rules sit in @layer base behind a high-specificity :has()
+   selector, and unlayered CSS always wins over layered CSS. */
+:root:not([data-theme]),
+[data-theme="light"] {
+  --radius-selector: 1rem;
+  --radius-field: 0.75rem;
+  --radius-box: 1rem;
+}
+
 @keyframes pop-in {
   from {
     opacity: 0;

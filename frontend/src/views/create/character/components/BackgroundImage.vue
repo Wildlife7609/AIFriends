@@ -42,7 +42,7 @@ defineExpose({
 <template>
     <div class="form-control w-full lg:h-full lg:flex lg:flex-col">
         <div @click="triggerFileInput"
-            class="relative w-full max-w-[272px] mx-auto bg-base-200 rounded-2xl overflow-hidden cursor-pointer border-2 border-dashed border-base-300 hover:border-primary transition-colors flex flex-col items-center justify-center group shadow-inner aspect-[9/16] lg:aspect-auto lg:h-full lg:flex-1 lg:w-full">
+            class="relative w-full max-w-[272px] mx-auto bg-base-200 rounded-box overflow-hidden cursor-pointer border-2 border-dashed border-base-300 hover:border-primary transition-colors flex flex-col items-center justify-center group aspect-[9/16] lg:aspect-auto lg:h-full lg:flex-1 lg:w-full">
             <!-- Hidden file input -->
             <input type="file" ref="fileInputRef" class="hidden" accept="image/*" @change="handleFileChange" />
 

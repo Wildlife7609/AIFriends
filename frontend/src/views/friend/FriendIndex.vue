@@ -99,7 +99,7 @@ onBeforeUnmount(() => {
 
             <!-- Header -->
             <div class="flex items-center gap-3 border-b border-base-300 pb-6">
-                <div class="p-3 rounded-2xl bg-primary/10 text-primary">
+                <div class="p-3 rounded-box bg-primary/10 text-primary">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7" viewBox="0 0 24 24" fill="currentColor">
                         <path
                             d="M4.913 2.658c2.075-.27 4.19-.408 6.337-.408 2.147 0 4.262.139 6.337.408 1.922.25 3.291 1.861 3.405 3.727a4.403 4.403 0 0 0-1.032-.211 50.89 50.89 0 0 0-8.42 0c-2.358.196-4.04 2.19-4.04 4.434v4.286a4.47 4.47 0 0 0 2.433 3.984L7.28 21.53A.75.75 0 0 1 6 21v-4.03a48.527 48.527 0 0 1-1.087-.128C2.905 16.58 1.5 14.833 1.5 12.862V6.638c0-1.97 1.405-3.718 3.413-3.979Z" />
@@ -123,7 +123,7 @@ onBeforeUnmount(() => {
                 </svg>
                 <p class="text-xl font-semibold">No friends yet</p>
                 <p class="text-sm">Browse the homepage and click a character to start chatting!</p>
-                <RouterLink :to="{ name: 'homepage' }" class="btn btn-primary rounded-full px-6 mt-2">
+                <RouterLink :to="{ name: 'homepage' }" class="btn btn-primary px-6 mt-2">
                     Explore Characters
                 </RouterLink>
             </div>

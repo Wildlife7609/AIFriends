@@ -110,7 +110,7 @@ const submitCharacter = async () => {
 <template>
     <div class="flex justify-center items-start min-h-screen p-4 sm:p-6 bg-base-200/30 pb-24">
         <div
-            class="card bg-base-100 shadow-2xl shadow-base-300/50 w-full max-w-5xl border border-base-200/60 mt-4 sm:mt-8 transition-shadow">
+            class="card bg-base-100 shadow-sm w-full max-w-5xl border border-base-200/60 mt-4 sm:mt-8">
 
             <div class="card-body p-6 sm:p-10">
                 <div class="border-b border-base-200 pb-4 mb-8">
@@ -184,7 +184,7 @@ const submitCharacter = async () => {
                                 Advanced Configuration
                             </h3>
                             <div
-                                class="bg-base-200/40 rounded-2xl p-6 flex flex-col gap-5 border border-base-200 shadow-sm flex-1">
+                                class="bg-base-200/40 rounded-box p-6 flex flex-col gap-5 border border-base-200 flex-1">
                                 <Prompt v-model="character.prompt"></Prompt>
                                 <ImagePrompt ref="imagePromptRef" v-model="character.image_prompt"
                                     @use-as-avatar="(url) => photoRef?.setPhotoFromBase64(url)"
@@ -214,7 +214,7 @@ const submitCharacter = async () => {
                         <button type="button" @click="router.push('/')"
                             class="btn btn-ghost hover:bg-base-200 transition-transform">Cancel</button>
                         <button type="button" @click="submitCharacter" :disabled="isSubmitting"
-                            class="btn btn-primary px-8 shadow-lg shadow-primary/30 hover:scale-[1.02] transition-transform">
+                            class="btn btn-primary px-8">
                             <span v-if="isSubmitting" class="loading loading-spinner loading-sm"></span>
                             Create Character
                         </button>

@@ -182,7 +182,7 @@ onUnmounted(() => {
 
         <!-- Trigger Card Button -->
         <button type="button" @click="isModalOpen = true"
-            class="flex items-center justify-between w-full px-4 py-3 bg-base-200/50 hover:bg-base-200 border border-base-300 rounded-xl transition-all duration-200 text-left">
+            class="flex items-center justify-between w-full px-4 py-3 bg-base-200/50 hover:bg-base-200 border border-base-300 rounded-field transition-all duration-200 text-left">
             <div class="flex items-center gap-3">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-primary" viewBox="0 0 20 20"
                     fill="currentColor">
@@ -195,13 +195,13 @@ onUnmounted(() => {
                     <div class="text-sm font-bold text-base-content/90">{{ currentVoiceName }}</div>
                 </div>
             </div>
-            <span class="btn btn-xs btn-outline btn-primary rounded-lg">Change</span>
+            <span class="btn btn-xs btn-outline btn-primary">Change</span>
         </button>
 
         <!-- Voice Selection Modal -->
         <dialog class="modal" :class="{ 'modal-open': isModalOpen }">
             <div
-                class="modal-box max-w-4xl w-11/12 rounded-3xl border border-base-300 shadow-2xl p-6 flex flex-col h-[75vh]">
+                class="modal-box max-w-4xl w-11/12 border border-base-300 shadow-xl p-6 flex flex-col h-[75vh]">
                 <h3
                     class="font-extrabold text-xl mb-4 bg-clip-text text-transparent bg-gradient-to-r from-primary to-secondary flex items-center gap-2">
                     🔊 Character Voice Marketplace
@@ -210,7 +210,7 @@ onUnmounted(() => {
                 <!-- Tab Content: Presets -->
                 <div class="flex-1 overflow-y-auto pr-1 space-y-4 min-h-0">
                     <!-- Default Option -->
-                    <div class="p-4 border rounded-2xl flex items-center justify-between transition-all"
+                    <div class="p-4 border rounded-box flex items-center justify-between transition-all"
                         :class="[!modelValue ? 'border-primary bg-primary/5' : 'border-base-300 bg-base-200/20']">
                         <div>
                             <div class="font-extrabold text-sm flex items-center gap-1.5">
@@ -220,7 +220,7 @@ onUnmounted(() => {
                                 male.</p>
                         </div>
                         <button type="button" @click="selectVoice('')"
-                            class="btn btn-sm btn-primary rounded-xl px-4">Use Default</button>
+                            class="btn btn-sm btn-primary px-4">Use Default</button>
                     </div>
 
                     <!-- Two-column Grid for Male and Female Voices -->
@@ -232,8 +232,8 @@ onUnmounted(() => {
                             </h4>
                             <div class="space-y-3">
                                 <div v-for="voice in group.voices" :key="voice.name"
-                                    class="p-4 border rounded-2xl flex flex-col justify-between gap-3 transition-all hover:border-base-300"
-                                    :class="[isVoiceSelected(voice.name) ? 'border-primary bg-primary/5 shadow-sm' : 'border-base-300 bg-base-200/20']">
+                                    class="p-4 border rounded-box flex flex-col justify-between gap-3 transition-all hover:border-base-300"
+                                    :class="[isVoiceSelected(voice.name) ? 'border-primary bg-primary/5' : 'border-base-300 bg-base-200/20']">
                                     <div>
                                         <div class="flex items-center justify-between gap-2">
                                             <span class="font-extrabold text-sm text-base-content/95">{{ voice.name }}</span>
@@ -280,7 +280,7 @@ onUnmounted(() => {
 
                                         <!-- Use Voice -->
                                         <button type="button" @click="selectVoice(voice.name)"
-                                            class="btn btn-sm btn-primary rounded-xl px-4 text-xs h-8 min-h-[32px]">
+                                            class="btn btn-sm btn-primary px-4 text-xs h-8 min-h-[32px]">
                                             Select
                                         </button>
                                     </div>
@@ -292,7 +292,7 @@ onUnmounted(() => {
 
                 <!-- Close Modal Action -->
                 <div class="modal-action border-t border-base-200 pt-4 mt-4 shrink-0">
-                    <button type="button" class="btn rounded-xl px-6" @click="closeModal">Close</button>
+                    <button type="button" class="btn px-6" @click="closeModal">Close</button>
                 </div>
             </div>
             <form method="dialog" class="modal-backdrop">

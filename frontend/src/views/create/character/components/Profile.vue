@@ -10,7 +10,7 @@ const modelValue = defineModel()
                 {{ modelValue?.length || 0 }} / 500
             </span>
         </label>
-        <textarea v-model="modelValue" maxlength="500" class="textarea textarea-bordered w-full h-32 rounded-xl focus:textarea-primary transition-colors" placeholder="Describe the character's public persona..."></textarea>
+        <textarea v-model="modelValue" maxlength="500" class="textarea textarea-bordered w-full h-32 focus:textarea-primary transition-colors" placeholder="Describe the character's public persona..."></textarea>
     </div>
 </template>
 

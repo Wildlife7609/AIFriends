@@ -143,7 +143,7 @@ const showTipsModal = ref(false)
                 </svg>
                 Character Lore
                 <button type="button" @click="showTipsModal = true"
-                    class="btn btn-xs btn-outline btn-primary rounded-full px-2.5 ml-1.5 flex items-center gap-1 font-semibold text-[10px]">
+                    class="btn btn-xs btn-outline btn-primary px-2.5 ml-1.5 flex items-center gap-1 font-semibold text-[10px]">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24"
                         stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
@@ -166,7 +166,7 @@ const showTipsModal = ref(false)
         <!-- Drop & Upload Zone -->
         <div @click="triggerFileSelect" @dragover.prevent="isDragging = true" @dragleave.prevent="isDragging = false"
             @drop.prevent="handleDrop" :class="[
-                'border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-all duration-300 flex flex-col items-center justify-center gap-3',
+                'border-2 border-dashed rounded-box p-6 text-center cursor-pointer transition-all duration-300 flex flex-col items-center justify-center gap-3',
                 isDragging ? 'border-primary bg-primary/10' : '',
                 !isDragging && uploadedFileName ? 'border-success/40 bg-success/5 hover:bg-success/10' : 'border-base-300 bg-base-200/20 hover:bg-base-200/50'
             ]">
@@ -244,7 +244,7 @@ const showTipsModal = ref(false)
 
         <!-- Local Error Notification -->
         <div v-if="localError"
-            class="alert alert-error shadow-sm rounded-xl py-2 px-4 text-xs font-semibold flex gap-2">
+            class="alert alert-error py-2 px-4 text-xs font-semibold flex gap-2">
             <svg xmlns="http://www.w3.org/2000/svg" class="stroke-current shrink-0 h-4 w-4" fill="none"
                 viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -255,7 +255,7 @@ const showTipsModal = ref(false)
 
         <!-- Large text warning notices -->
         <div v-if="isLargeText"
-            class="alert alert-warning shadow-md rounded-2xl p-4 flex flex-col items-start gap-2 border border-warning/30 bg-warning/10 text-warning-content">
+            class="alert alert-warning p-4 flex flex-col items-start gap-2 border border-warning/30 bg-warning/10 text-warning-content">
             <div class="flex items-center gap-2 font-bold text-sm text-warning">
                 <svg xmlns="http://www.w3.org/2000/svg" class="stroke-current shrink-0 h-5 w-5" fill="none"
                     viewBox="0 0 24 24">
@@ -273,7 +273,7 @@ const showTipsModal = ref(false)
 
         <!-- Indexing Status Panel -->
         <div v-if="status && status !== 'pending'"
-            class="rounded-xl border border-base-200 bg-base-200/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-inner">
+            class="rounded-box border border-base-200 bg-base-200/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div class="flex items-center gap-3">
                 <!-- Status Badges -->
                 <div v-if="status === 'indexing'" class="flex items-center gap-2 text-warning font-semibold text-sm">
@@ -305,7 +305,7 @@ const showTipsModal = ref(false)
             </div>
 
             <button v-if="status === 'failed'" @click="emit('retry')" type="button"
-                class="btn btn-outline btn-error btn-xs rounded-lg px-3 self-start sm:self-center">
+                class="btn btn-outline btn-error btn-xs px-3 self-start sm:self-center">
                 Retry
             </button>
         </div>
@@ -313,26 +313,26 @@ const showTipsModal = ref(false)
         <!-- Editable Preview Text Area -->
         <div class="relative w-full">
             <textarea v-model="displayedText" :readonly="isLargeText"
-                class="textarea textarea-bordered w-full h-64 rounded-2xl focus:textarea-primary transition-all duration-300 font-mono text-sm leading-relaxed p-4 pr-12"
+                class="textarea textarea-bordered w-full h-64 focus:textarea-primary transition-all duration-300 font-mono text-sm leading-relaxed p-4 pr-12"
                 :class="isLargeText ? 'bg-base-200/50 text-base-content/60 cursor-not-allowed' : ''"
                 placeholder="Type or paste the character's background settings/wiki details here directly, or drag and drop/upload a .txt file above (upload is recommended for large texts)..."></textarea>
 
             <!-- Character count floating badge -->
             <div
-                class="absolute bottom-4 right-4 bg-base-300/80 text-base-content/70 text-xs px-2.5 py-1 rounded-full font-semibold">
+                class="absolute bottom-4 right-4 bg-base-300/80 text-base-content/70 text-xs px-2.5 py-1 rounded-selector font-semibold">
                 {{ charCount.toLocaleString() }} chars
             </div>
         </div>
 
         <!-- Tips Modal -->
         <dialog class="modal" :class="{ 'modal-open': showTipsModal }">
-            <div class="modal-box max-w-lg rounded-2xl border border-base-300 shadow-2xl p-6">
+            <div class="modal-box max-w-lg border border-base-300 shadow-xl p-6">
                 <h3
                     class="font-extrabold text-lg flex items-center gap-2 mb-4 bg-clip-text text-transparent bg-gradient-to-r from-primary to-secondary">
                     💡 Character Lore Writing & Upload Guide
                 </h3>
                 <div class="flex flex-col gap-4">
-                    <div class="bg-success/5 p-4 rounded-2xl border border-success/10">
+                    <div class="bg-success/5 p-4 rounded-box border border-success/10">
                         <h4 class="font-bold text-success flex items-center gap-1.5 mb-2 text-sm">
                             <svg xmlns="http://www.w3.org/2000/svg"
                                 class="h-4.5 w-4.5 inline-block text-success align-text-bottom" fill="none"
@@ -348,7 +348,7 @@ const showTipsModal = ref(false)
                             <li>Rare or private setting references that the model wouldn't know by default.</li>
                         </ul>
                     </div>
-                    <div class="bg-error/5 p-4 rounded-2xl border border-error/10">
+                    <div class="bg-error/5 p-4 rounded-box border border-error/10">
                         <h4 class="font-bold text-error flex items-center gap-1.5 mb-2 text-sm">
                             <svg xmlns="http://www.w3.org/2000/svg"
                                 class="h-4.5 w-4.5 inline-block text-error align-text-bottom" fill="none"
@@ -365,7 +365,7 @@ const showTipsModal = ref(false)
                         </ul>
                     </div>
                     <p
-                        class="text-xs opacity-75 leading-relaxed bg-base-200/50 p-3 rounded-2xl border border-base-300/40">
+                        class="text-xs opacity-75 leading-relaxed bg-base-200/50 p-3 rounded-box border border-base-300/40">
                         ℹ️ <strong>How It Works & Editing Rules</strong>:
                         <br />
                         1. <strong>Input Options</strong>: You can type or paste settings directly in the box below, or drag and drop/upload a <code>.txt</code> plain text file above.
@@ -376,7 +376,7 @@ const showTipsModal = ref(false)
                     </p>
                 </div>
                 <div class="modal-action">
-                    <button type="button" class="btn btn-primary rounded-xl px-6"
+                    <button type="button" class="btn btn-primary px-6"
                         @click="showTipsModal = false">Got it</button>
                 </div>
             </div>

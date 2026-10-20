@@ -34,10 +34,10 @@ async function handleLogout() {
             </div>
         </div>
         <ul tabindex="-1"
-            class="dropdown-content menu bg-base-100/95 backdrop-blur-xl rounded-2xl z-1 w-60 p-2 shadow-2xl mt-4 border border-base-200/50">
+            class="dropdown-content menu bg-base-100/95 backdrop-blur-xl rounded-box z-1 w-60 p-2 shadow-xl mt-4 border border-base-200/50">
             <li class="mb-2">
                 <RouterLink @click="closeMenu" :to="{ name: 'user-space', params: { user_id: user.id } }"
-                    class="group flex items-center justify-between py-2.5 px-3 hover:bg-base-200/60 rounded-xl transition-all">
+                    class="group flex items-center justify-between py-2.5 px-3 hover:bg-base-200/60 rounded-field transition-all">
                     <div class="flex items-center gap-3 min-w-0">
                         <div class="avatar shrink-0">
                             <div class="w-11 h-11 rounded-full ring-2 ring-primary/40 ring-offset-base-100 ring-offset-2">
@@ -59,7 +59,7 @@ async function handleLogout() {
             <div class="divider my-0 px-2 opacity-50"></div>
             <li class="mt-1">
                 <RouterLink @click="closeMenu" :to="{ name: 'profile' }"
-                    class="group text-base font-medium py-3 px-3 flex items-center gap-4 hover:bg-primary/10 hover:text-primary rounded-xl transition-colors">
+                    class="group text-base font-medium py-3 px-3 flex items-center gap-4 hover:bg-primary/10 hover:text-primary rounded-field transition-colors">
                     <UserProfileIcon class="w-[22px] h-[22px] opacity-70 group-hover:opacity-100 transition-opacity" />
                     Profile
                 </RouterLink>
@@ -67,7 +67,7 @@ async function handleLogout() {
             <div class="divider my-1 px-2 opacity-50"></div>
             <li class="mb-1">
                 <a @click="handleLogout"
-                    class="group text-base font-medium py-3 px-3 flex items-center gap-4 text-error hover:bg-error/10 hover:text-error rounded-xl transition-colors">
+                    class="group text-base font-medium py-3 px-3 flex items-center gap-4 text-error hover:bg-error/10 hover:text-error rounded-field transition-colors">
                     <UserLogoutIcon class="w-[22px] h-[22px] opacity-80 group-hover:opacity-100 transition-opacity" />
                     Logout
                 </a>

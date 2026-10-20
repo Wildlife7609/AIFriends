@@ -9,12 +9,12 @@ const confirm = useConfirmStore()
     <Teleport to="body">
         <div v-if="confirm.visible" class="modal modal-open z-[150000]" role="dialog" aria-modal="true"
             @keydown.esc="confirm.answer(false)">
-            <div class="modal-box rounded-3xl">
+            <div class="modal-box">
                 <h3 class="font-bold text-lg">{{ confirm.title }}</h3>
                 <p class="py-4 text-base-content/80 whitespace-pre-line">{{ confirm.message }}</p>
                 <div class="modal-action">
-                    <button class="btn btn-ghost rounded-full" @click="confirm.answer(false)">Cancel</button>
-                    <button class="btn rounded-full" :class="confirm.danger ? 'btn-error' : 'btn-primary'"
+                    <button class="btn btn-ghost" @click="confirm.answer(false)">Cancel</button>
+                    <button class="btn" :class="confirm.danger ? 'btn-error' : 'btn-primary'"
                         @click="confirm.answer(true)">{{ confirm.confirmText }}</button>
                 </div>
             </div>

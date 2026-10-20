@@ -8,7 +8,7 @@ defineProps({
 </script>
 
 <template>
-    <div class="relative bg-base-100 rounded-3xl shadow-xl border border-base-200/60 overflow-hidden">
+    <div class="relative bg-base-100 rounded-box shadow-sm border border-base-200/60 overflow-hidden">
         <!-- Abstract Header Background -->
         <div
             class="h-32 md:h-48 w-full bg-gradient-to-br from-primary/20 via-secondary/20 to-accent/20 relative flex items-center justify-center overflow-hidden">
@@ -32,7 +32,7 @@ defineProps({
             <div class="-mt-16 md:-mt-20 relative z-10 shrink-0">
                 <div class="avatar">
                     <div
-                        class="w-32 h-32 md:w-40 md:h-40 rounded-full ring-4 ring-base-100 ring-offset-base-100 shadow-2xl bg-base-200">
+                        class="w-32 h-32 md:w-40 md:h-40 rounded-full ring-4 ring-base-100 ring-offset-base-100 shadow-sm bg-base-200">
                         <img v-if="userInfo?.photo" :src="userInfo.photo" alt="User Avatar" class="object-cover" />
                         <span v-else
                             class="text-5xl md:text-6xl font-bold text-base-content/20 flex items-center justify-center w-full h-full">
@@ -49,7 +49,7 @@ defineProps({
                 </h1>
 
                 <!-- Bio / Profile -->
-                <div class="mt-4 bg-base-200/50 rounded-2xl p-4 border border-base-300/30 w-full">
+                <div class="mt-4 bg-base-200/50 rounded-box p-4 border border-base-300/30 w-full">
                     <h3 class="text-xs font-semibold text-base-content/50 uppercase tracking-wider mb-2">About</h3>
                     <p class="text-sm md:text-base text-base-content/80 leading-relaxed whitespace-pre-wrap">
                         {{ userInfo?.profile || 'This user is a mystery...' }}
