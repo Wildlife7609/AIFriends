@@ -179,7 +179,10 @@ const backgroundModalOpen = ref(false)
         <div class="drawer-side is-drawer-close:overflow-visible z-50">
             <label for="sidebar-toggle" aria-label="close sidebar" class="drawer-overlay"></label>
             <div
-                class="flex min-h-full flex-col items-start bg-base-200/65 backdrop-blur-md border-r border-base-content/10 is-drawer-close:w-16 is-drawer-open:w-64 transition-all duration-300">
+                class="flex min-h-full flex-col items-start bg-base-200 lg:bg-base-200/75 border-r border-base-content/10 is-drawer-close:w-16 is-drawer-open:w-64 transition-[width] duration-300">
+                <!-- See-through only on desktop, where the sidebar sits beside the page over the (already blurred) background;
+                     on phones it slides over the page, so it is solid. No backdrop-blur: on a tall strip it made the edge
+                     flicker, and only width animates. -->
                 <!-- Collapsed width w-16: minus the menu padding each item gets 48px = 14px padding (px-3.5) + 20px icon + 14px,
                      so the icon sits centered and the highlight keeps the same gap on both sides -->
                 <ul class="menu w-full grow p-2 gap-1">
