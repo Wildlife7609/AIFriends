@@ -11,6 +11,7 @@ from web.views.user.account.change_password import ChangePasswordView
 from web.views.user.account.delete_account import DeleteAccountView
 from web.views.user.profile.update import UpdateProfileView
 from web.views.user.gemini_key import GeminiKeyView
+from web.views.user.background import BackgroundView, BackgroundGenerateView
 
 # ── 2. Character CRUD Views ──────────────────────────────────────────
 from web.views.create.character.create import CharacterCreateView
@@ -44,6 +45,8 @@ urlpatterns = [
     path('api/user/account/delete/', DeleteAccountView.as_view(), name='user_account_delete'),
     path('api/user/profile/update/', UpdateProfileView.as_view(), name='user_profile_update'),
     path('api/user/gemini_key/', GeminiKeyView.as_view(), name='user_gemini_key'),
+    path('api/user/background/', BackgroundView.as_view(), name='user_background'),
+    path('api/user/background/generate/', BackgroundGenerateView.as_view(), name='user_background_generate'),
 
     # ── 2. Character CRUD ──────────────────────────────────────────
     path('api/create/character/create/', CharacterCreateView.as_view(), name='character_create'),

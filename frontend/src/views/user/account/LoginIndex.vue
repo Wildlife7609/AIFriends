@@ -2,10 +2,12 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
+import { useBackgroundStore } from '@/stores/background'
 import api from '@/js/http/api'
 
 const router = useRouter()
 const user = useUserStore()
+const background = useBackgroundStore()
 const username = ref('')
 const password = ref('')
 const errorMessage = ref('')
@@ -35,6 +37,7 @@ async function handleLogin() {
         if (data.result) {
             user.setAccessToken(data.data.access_token)
             user.setUserInfo(data.data)
+            background.load().catch(() => {})  // the account's background replaces this device's
             await router.push({ name: 'homepage' })
         } else {
             errorMessage.value = data.msg || 'Login failed'

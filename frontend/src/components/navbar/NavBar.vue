@@ -2,10 +2,13 @@
 import { ref, onMounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user'
-import { Menu, House, Users, SquarePlus, Search, Palette, Check } from '@lucide/vue'
+import { Menu, House, Users, SquarePlus, Search, Palette, Check, ImageIcon } from '@lucide/vue'
 import UserMenu from './UserMenu.vue'
+import BackgroundModal from './BackgroundModal.vue'
+import { useBackgroundStore } from '@/stores/background'
 
 const user = useUserStore()
+const background = useBackgroundStore()
 const router = useRouter()
 const route = useRoute()
 
@@ -48,13 +51,17 @@ const currentTheme = ref(themes.includes(savedTheme) ? savedTheme : 'light')
 
 const changeTheme = (theme) => {
     currentTheme.value = theme
+    background.theme = theme
     localStorage.setItem('theme', theme)
     document.documentElement.setAttribute('data-theme', theme)
 }
 
 onMounted(() => {
+    background.theme = currentTheme.value
     document.documentElement.setAttribute('data-theme', currentTheme.value)
 })
+
+const backgroundModalOpen = ref(false)
 </script>
 
 <template>
@@ -64,7 +71,7 @@ onMounted(() => {
             <!-- Navbar -->
             <!-- navbar-start/end default to 50% width each, which overflows phones once the search box sits between them -->
             <nav
-                class="navbar sticky top-0 z-45 w-full bg-base-100/80 backdrop-blur-md border-b border-base-300 shadow-md px-2 sm:px-4 gap-1">
+                class="navbar sticky top-0 z-45 w-full bg-base-100/60 backdrop-blur-md border-b border-base-content/10 shadow-md px-2 sm:px-4 gap-1">
                 <div class="navbar-start w-auto shrink-0">
                     <label for="sidebar-toggle" aria-label="open sidebar" class="btn btn-circle btn-ghost">
                         <!-- Sidebar toggle icon -->
@@ -111,6 +118,13 @@ onMounted(() => {
                         </ul>
                     </div>
 
+                    <!-- Background picker (guests can pick a preset too, so it lives here rather than in Profile) -->
+                    <button type="button" class="btn btn-circle btn-ghost tooltip tooltip-bottom"
+                        data-tip="Change Background" aria-label="Change background" @click="backgroundModalOpen = true">
+                        <ImageIcon class="w-5 h-5" />
+                    </button>
+                    <BackgroundModal v-model:open="backgroundModalOpen" />
+
                     <!-- Show skeleton while pulling user info -->
                     <template v-if="!user.hasPulledUserInfo">
                         <div class="flex items-center">
@@ -131,8 +145,9 @@ onMounted(() => {
 
                     <!-- Show user action buttons when logged in -->
                     <template v-else-if="user.isLogin()">
+                        <!-- Hidden on phones to leave room for the avatar; the sidebar (☰) has Create too -->
                         <RouterLink :to="{ name: 'create' }"
-                            class="btn btn-ghost hover:text-primary tooltip tooltip-bottom md:mr-2"
+                            class="btn btn-ghost hover:text-primary tooltip tooltip-bottom md:mr-2 hidden sm:inline-flex"
                             data-tip="Create Post" aria-label="Create" exact-active-class="btn-active text-primary">
                             <SquarePlus class="w-6 h-6" />
                             <span class="font-semibold hidden md:inline">Create</span>
@@ -164,7 +179,7 @@ onMounted(() => {
         <div class="drawer-side is-drawer-close:overflow-visible z-50">
             <label for="sidebar-toggle" aria-label="close sidebar" class="drawer-overlay"></label>
             <div
-                class="flex min-h-full flex-col items-start bg-base-200 border-r border-base-300 is-drawer-close:w-16 is-drawer-open:w-64 transition-all duration-300">
+                class="flex min-h-full flex-col items-start bg-base-200/65 backdrop-blur-md border-r border-base-content/10 is-drawer-close:w-16 is-drawer-open:w-64 transition-all duration-300">
                 <!-- Collapsed width w-16: minus the menu padding each item gets 48px = 12px padding + 24px icon + 12px,
                      so the icon sits centered and the highlight keeps the same gap on both sides -->
                 <ul class="menu w-full grow p-2 gap-1">

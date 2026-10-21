@@ -7,8 +7,11 @@ import NavBar from './components/navbar/NavBar.vue'
 import GeminiKeyBanner from './components/GeminiKeyBanner.vue'
 import GlobalToast from './components/GlobalToast.vue'
 import GlobalConfirm from './components/GlobalConfirm.vue'
+import AppBackground from './components/AppBackground.vue'
+import { useBackgroundStore } from '@/stores/background'
 
 const user = useUserStore()
+const background = useBackgroundStore()
 const route = useRoute()
 const router = useRouter()
 
@@ -18,6 +21,8 @@ onMounted(async () => {
         const data = res.data
         if (data.result) {
             user.setUserInfo(data.data)
+            // The page already shows the cached background; this brings in changes made on another device
+            background.load().catch(() => {})
         }
     } catch (err) {
         // 未登录或 Token 失效在此忽略，由 finally 统一拦截。
@@ -25,6 +30,8 @@ onMounted(async () => {
         if (err.response?.status === 401) user.logout()
     } finally {
         user.setHasPulledUserInfo(true)
+        // The session ran out while away: the cached image belongs to that account
+        if (!user.isLogin()) background.forgetAccountImage()
         if (route.meta.requiresAuth && !user.isLogin()) {
             router.replace({ name: 'login' })
         }
@@ -33,6 +40,7 @@ onMounted(async () => {
 </script>
 
 <template>
+    <AppBackground />
     <NavBar>
         <GeminiKeyBanner />
         <router-view />

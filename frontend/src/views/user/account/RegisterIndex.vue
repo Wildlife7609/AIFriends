@@ -2,10 +2,12 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
+import { useBackgroundStore } from '@/stores/background'
 import api from '@/js/http/api'
 
 const router = useRouter()
 const user = useUserStore()
+const background = useBackgroundStore()
 const username = ref('')
 const password = ref('')
 const confirmPassword = ref('')
@@ -40,6 +42,8 @@ async function handleRegister() {
         if (data.result) {
             user.setAccessToken(data.data.access_token)
             user.setUserInfo(data.data)
+            // A new account keeps the background picked before signing up
+            background.update({ preset: background.preset, veil: background.veil }).catch(() => {})
             await router.push({ name: 'homepage' })
         } else {
             errorMessage.value = data.msg || 'Registration failed'

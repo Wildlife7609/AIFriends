@@ -90,7 +90,7 @@ const tagList = computed(() => {
 <template>
     <!-- Card Container -->
     <div @click="openChat"
-        class="card bg-base-300 shadow-2xl border border-base-200/20 rounded-box hover:-translate-y-1 transition-all duration-300 overflow-hidden group h-[32rem] relative cursor-pointer">
+        class="card bg-base-300 shadow-2xl rounded-box hover:-translate-y-1 transition-all duration-300 overflow-hidden group h-[32rem] relative cursor-pointer">
 
         <!-- Full Background Image -->
         <div class="absolute inset-0 w-full h-full z-0">

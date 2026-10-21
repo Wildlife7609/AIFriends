@@ -101,13 +101,16 @@ def cleanup_character_detail_assets(sender, instance, **kwargs):
 
 @receiver(post_delete, sender=UserProfile)
 def cleanup_user_assets(sender, instance, **kwargs):
-    """当 UserProfile 个人资料被删除时，在事务提交后自动异步清理其头像"""
+    """当 UserProfile 个人资料被删除时，在事务提交后自动异步清理其头像和自定义背景图"""
     photo_name = instance.photo.name if instance.photo else None
+    background_name = instance.background_image.name if instance.background_image else None
     username = instance.user.username if instance.user else "unknown"
 
     def do_cleanup():
         if photo_name:
             _cleanup_executor.submit(_async_remove_user_photo, photo_name, username)
+        if background_name:
+            _cleanup_executor.submit(_async_remove_storage_file, background_name, f"background for {username}")
 
     transaction.on_commit(do_cleanup)
 
