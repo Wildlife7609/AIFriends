@@ -1,6 +1,6 @@
 # AIFriends 🤖💬
 
-> A full-stack, multimodal conversational AI platform powered by **Google Gemini**, featuring customizable AI personas, real-time SSE streaming, voice synthesis (TTS), speech recognition (ASR), and **LanceDB-powered RAG** memory.
+> A full-stack, multimodal conversational AI platform powered by **Google Gemini**, featuring customizable AI personas, real-time SSE streaming, voice synthesis (TTS), speech recognition (ASR), in-chat photos and **LanceDB-powered RAG** memory. Every user brings their own Gemini API key.
 
 [![Vue 3](https://img.shields.io/badge/Frontend-Vue%203%20%7C%20Vite-42b883?logo=vuedotjs&logoColor=white)](https://vuejs.org/)
 [![Tailwind CSS](https://img.shields.io/badge/Styling-Tailwind%20v4%20%7C%20DaisyUI%205-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
@@ -14,32 +14,42 @@
 
 ## ✨ Implemented Features
 
+### 🔑 Bring Your Own Gemini Key
+- **Per-user keys**: Each user adds their own Gemini API key on the Profile page; all AI features (chat, voice, photos, backgrounds) run on that key. The server holds no shared Gemini key.
+- **Encrypted at rest**: Keys are encrypted with Fernet (`GEMINI_KEY_ENCRYPTION_KEY`) and never sent back to the browser.
+- **Clear errors**: A missing, invalid or rate-limited key shows a banner that links straight to the key settings.
+
 ### 🎭 AI Characters & Creation
 - **Customizable Personas**: Create and customize AI characters with custom avatars, profile descriptions, background prompts, greeting messages, and tags.
+- **Character Lore (RAG)**: Long background stories are chunked, embedded and indexed in LanceDB, so characters can look up their own lore mid-conversation.
 - **Visual Image Preview**: AI-assisted character image generation and preview based on visual appearance prompts.
-- **Voice Presets**: Configure unique voice attributes for each character (Gemini voice selection, speaking style, pace, and accent).
+- **Voice Presets**: 30 Gemini voices grouped by gender, with English and Chinese descriptions, plus speaking style, pace and accent.
 
 ### 💬 Interactive Chat & Agent System (LangGraph + Gemini)
 - **Real-Time SSE Streaming**: Low-latency token streaming using Server-Sent Events (`FriendChatView`) for an interactive typewriter chat experience.
 - **LangGraph Agentic Tools**:
   - `query_character_lore`: Retrieves character background knowledge via LanceDB vector similarity search.
-  - `generate_selfie`: Asynchronous background photo/selfie generation during chat conversation.
+  - `generate_selfie`: Generates a photo in the background while the reply streams; the chat shows a placeholder until it arrives.
   - `get_current_time`: Dynamic local date and time awareness.
 - **Contextual Memory**: Automatic long-term memory updates based on ongoing user conversations.
 
 ### 🎙️ Multimodal Audio (Gemini Powered)
 - **Speech-to-Text (ASR)**: Voice recording transcription powered by Gemini multimodal audio with contextual vocabulary biasing to accurately recognize character names and proper nouns.
-- **Text-to-Speech (TTS)**: Realistic voice synthesis via Gemini TTS API with emotional tags (`[whispers]`, `[laughs]`, `[sighs]`, etc.) and director notes (pace, accent, style).
+- **Text-to-Speech (TTS)**: Streaming voice synthesis via Gemini TTS with emotional tags (`[whispers]`, `[laughs]`, `[sighs]`, etc.) and director notes (pace, accent, style). A stalled stream gives up after 10 s instead of hanging.
 
 ### 🎨 Frontend & User Experience
-- **Modern UI**: Built with **Vue 3 (`<script setup>`), Tailwind CSS v4, and DaisyUI 5**.
+- **Modern UI**: Built with **Vue 3 (`<script setup>`), Tailwind CSS v4, and DaisyUI 5**, with Lucide icons.
+- **Themes**: Eight DaisyUI themes (light, fantasy, garden, nord, forest, sunset, dim, dracula) sharing one set of shapes.
+- **Page Backgrounds**: Four painted presets, your own upload, or an AI-generated picture (Fast or HD), under an adjustable veil (0–90%) that keeps text readable. Saved per account; guests keep theirs in the browser.
 - **Photo Cropping**: Built-in avatar crop tool powered by Croppie.
-- **Markdown & Code Rendering**: Markdown formatting with Marked.
+- **Markdown Rendering**: Markdown formatting with Marked, sanitized with DOMPurify.
 
 ### 🔒 Security & User Management
-- **Authentication**: JWT authentication (`SimpleJWT`) with token rotation, refresh, and secure blacklist.
-- **User Profile**: Profile editing, avatar upload, and password change.
-- **Rate Limiting**: Granular throttling per user/IP (Anon: 20/min, User: 60/min, Login: 5/min).
+- **Authentication**: JWT authentication (`SimpleJWT`); each refresh token works once, and logout blacklists it.
+- **User Profile**: Profile editing, avatar upload, password change and account deletion.
+- **Registration Switch**: New sign-ups can be turned off with `ALLOW_REGISTRATION`.
+- **Rate Limiting**: Throttling per user/IP (Anon: 20/min, User: 60/min, Login: 5/min, Gemini key changes: 10/min, background generation: 10/min).
+- **Upload Checks**: Uploaded images are decoded, resized and re-encoded server-side, which also strips EXIF metadata such as GPS location; files that can't be opened are refused.
 - **Storage**: Pluggable storage support for local disk or Google Cloud Storage (GCS).
 
 ---
@@ -48,21 +58,33 @@
 
 | Layer | Technologies |
 | :--- | :--- |
-| **Frontend** | Vue 3, Vite 8, Pinia, Vue Router, Tailwind CSS v4, DaisyUI 5, Croppie, Marked |
+| **Frontend** | Vue 3, Vite 8, Pinia, Vue Router, Tailwind CSS v4, DaisyUI 5, Lucide, Croppie, Marked, DOMPurify |
 | **Backend** | Python 3.14 / Django 6, Django REST Framework, SimpleJWT, Gunicorn, Google Cloud Storage (GCS) |
 | **Database** | **SQLite 3 (WAL Mode)**, LanceDB (Vector Database) |
 | **AI & RAG** | Google Gemini (`google-genai`, `langchain-google-genai`), LangChain, LangGraph |
+| **Testing** | Django test runner (backend), Vitest + Vue Test Utils + jsdom (frontend) |
 | **DevOps & Infra** | Docker Multi-Stage Build, Docker Compose, Caddy (TLS + Zstandard/Gzip compression), Google Cloud Platform (GCP) |
+
+### Gemini models
+
+| Use | Model |
+| :--- | :--- |
+| Chat, agent tools, memory | `gemini-3.6-flash` |
+| Voice input (ASR) | `gemini-3.5-flash-lite` |
+| Voice replies (TTS) | `gemini-3.8-flash-lite-tts` |
+| Photos, previews, Fast backgrounds | `gemini-3.1-flash-lite-image` |
+| HD backgrounds | `gemini-nano-banana-2.1` |
+| Lore embeddings | `gemini-embedding-2` |
 
 ---
 
 ## 🚀 Getting Started
 
 ### Prerequisites
-- **Node.js**: `>= 20.19.0`
-- **Python**: `>= 3.12`
+- **Node.js**: `^20.19.0` or `>= 22.12.0`
+- **Python**: `>= 3.12` (production runs 3.14)
 - **Database**: SQLite 3 (Built-in, WAL mode), LanceDB
-- **Google Gemini API Key**
+- **A Google Gemini API key** for your own account, entered in the app after signing up
 
 ---
 
@@ -79,8 +101,10 @@ source venv/bin/activate  # On Windows: venv\Scripts\activate
 # Install Python dependencies
 pip install -r requirements.txt
 
-# Configure environment variables (.env)
-# Required keys: GEMINI_API_KEY, SECRET_KEY
+# Configure environment variables
+cp .env.example .env
+# Required: SECRET_KEY and GEMINI_KEY_ENCRYPTION_KEY (.env.example shows how to generate both)
+# Set ALLOW_REGISTRATION=True to be able to sign up
 
 # Run database migrations
 python manage.py migrate
@@ -104,7 +128,23 @@ npm install
 npm run dev
 ```
 
-Visit `http://localhost:5173` in your browser.
+Visit `http://localhost:5173`, sign up, then add your Gemini API key on the Profile page.
+
+---
+
+## 🧪 Testing
+
+```bash
+# Backend (Django)
+cd backend && python -m tests.run_all
+
+# Frontend (Vitest)
+cd frontend && npm test
+```
+
+### Staging
+
+`./staging/start.sh` builds the same image as production and runs it at `http://localhost:8080` with its own data (`--reset` starts from an empty database; `./staging/stop.sh` stops it). `staging/CHECKLIST.md` lists what to check by hand before a release.
 
 ---
 
@@ -118,7 +158,9 @@ The project includes an automated deployment pipeline for Google Cloud Platform 
 ```
 
 - **Multi-stage Dockerfile**: Compiles the Vue 3 frontend and bundles static assets into a minimal `python:3.14-slim` container.
+- **Pre-flight checks**: Refuses to deploy with `DEBUG=True`, runs `manage.py check --deploy`, and makes sure no `.env`, credentials or database files ended up in the image.
+- **Database safety**: Backs up the database before each deploy; migrations run when the container starts. A daily backup goes to a private GCS bucket (see [docs/BACKUP.md](docs/BACKUP.md)).
+- **Gunicorn**: One worker with eight threads, sized for a small (1 GB) VM.
 - **Caddy Reverse Proxy**: Cloudflare Origin TLS termination, static asset compression (`encode gzip zstd`), and reverse proxying to Gunicorn.
 - **Docker Compose**: Container orchestration with log rotation and local loopback (`127.0.0.1:8000`) port binding.
-
-
+- **Verification**: After the restart, the script checks that the server runs exactly the image it just pushed.
