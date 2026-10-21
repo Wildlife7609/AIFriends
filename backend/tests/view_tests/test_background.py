@@ -127,6 +127,25 @@ def test_background_image_upload():
         transaction.set_rollback(True)
 
 
+def test_account_deletion_removes_background():
+    """删除账号时，自定义背景图和头像一样被删掉（signals.cleanup_user_assets，事务提交后在后台线程里删）。"""
+    print("=== Testing Account Deletion Removes Background ===")
+    storage, patches = _patched_storage()
+    with transaction.atomic(), patches[0], \
+            patch('web.signals.default_storage', storage), \
+            patch('web.signals.transaction.on_commit', lambda fn: fn()), \
+            patch('web.signals._cleanup_executor.submit', lambda fn, *args: fn(*args)):
+        user = User.objects.create_user(username='tmp_bg_delete', password='x')
+        _upload(user, image=_png())
+        name = UserProfile.objects.get(user=user).background_image.name
+        assert storage.exists(name)
+
+        user.delete()
+        assert not storage.exists(name), name
+        print(f"✅ 删除账号: 背景图 {name} 已删除")
+        transaction.set_rollback(True)
+
+
 def test_background_generate():
     """
     测试 AI 生成背景（用假的 Gemini，不花钱）：
@@ -135,7 +154,8 @@ def test_background_generate():
     - 未知风格、描述太长: 400；没有 Key: gemini_key_missing；免费 Key: gemini_paid_required。
     """
     print("=== Testing Background Generate ===")
-    with transaction.atomic():
+    storage, patches = _patched_storage()
+    with transaction.atomic(), patches[0], patches[1], patches[2]:
         user = User.objects.create_user(username='tmp_bg_generate', password='x')
 
         response = _generate(user, {'style': 'oil'})
@@ -167,7 +187,8 @@ def test_background_generate():
             print("✅ 未知风格、描述超过 200 字、any 却没写描述: 400，没有调用 Gemini")
 
         assert UserProfile.objects.get(user=user).background_image.name in ('', None)
-        print("✅ 生成只是预览，没有保存任何图片")
+        assert storage.listdir('') == ([], []), storage.listdir('')
+        print("✅ 生成只是预览: 数据库里没有记录，存储里也没有多出任何文件")
 
         with patch('web.views.user.background.gemini_client', lambda key: FakeGenaiClient(error=free_tier_image_error())):
             response = _generate(user, {'style': 'oil'})
@@ -179,4 +200,5 @@ def test_background_generate():
 if __name__ == '__main__':
     test_background_settings()
     test_background_image_upload()
+    test_account_deletion_removes_background()
     test_background_generate()
