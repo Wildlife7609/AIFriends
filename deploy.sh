@@ -46,7 +46,9 @@ echo "=================================================="
 
 # 1. 本地构建并推送镜像
 echo "🔨 [1/4] 本地构建 Vue 前端与 Django 后端镜像，并推送到 GCP..."
-docker build -t ${IMAGE_TAG} .
+# --provenance=false：不附带构建证明。证明里有每次构建的时间，同样的代码构建两次会得到两个不同的镜像 ID，
+# 服务器上就会出现两条内容相同的镜像，部署最后的校验也会对不上
+docker build --provenance=false -t ${IMAGE_TAG} .
 
 # 用生产配置在新镜像里运行 Django 上线检查，有任何警告即中止部署
 echo "🔍 运行 Django 上线安全检查..."
