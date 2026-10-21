@@ -13,10 +13,10 @@ watch(() => user.isLogin(), (loggedIn, wasLoggedIn) => {
 </script>
 
 <template>
-    <!-- Behind everything: the picture, slightly blurred so it stays scenery, under a veil of the theme's background
-         color so text stays readable. The picture overhangs by 1.5rem so the blur has no soft edge. -->
+    <!-- Behind everything: the picture under a veil of the theme's background color so text stays readable.
+         Not blurred: a blur wiped out the brushwork and made the paintings look cheap; the veil alone keeps text legible. -->
     <div v-if="background.current" class="fixed inset-0 -z-10 overflow-hidden pointer-events-none" aria-hidden="true">
-        <div class="absolute -inset-6 bg-cover bg-center blur-[3px]"
+        <div class="absolute inset-0 bg-cover bg-center"
             :style="{ backgroundImage: `url(${background.current.src})` }"></div>
         <div class="absolute inset-0"
             :style="{ backgroundColor: `color-mix(in oklab, var(--color-base-100) ${background.current.veil}%, transparent)` }">

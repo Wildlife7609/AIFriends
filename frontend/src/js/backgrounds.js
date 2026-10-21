@@ -1,12 +1,16 @@
 // Page backgrounds: the preset pictures, how thick the veil over them is, and the styles for generating one.
 // Keep the preset ids in sync with PRESETS in backend/web/utils/backgrounds.py.
 import street from '@/assets/backgrounds/street.webp'
+import streetHd from '@/assets/backgrounds/street-hd.webp'
 import streetThumb from '@/assets/backgrounds/street-thumb.webp'
 import cats from '@/assets/backgrounds/cats.webp'
+import catsHd from '@/assets/backgrounds/cats-hd.webp'
 import catsThumb from '@/assets/backgrounds/cats-thumb.webp'
 import seaside from '@/assets/backgrounds/seaside.webp'
+import seasideHd from '@/assets/backgrounds/seaside-hd.webp'
 import seasideThumb from '@/assets/backgrounds/seaside-thumb.webp'
 import cyber from '@/assets/backgrounds/cyber.webp'
+import cyberHd from '@/assets/backgrounds/cyber-hd.webp'
 import cyberThumb from '@/assets/backgrounds/cyber-thumb.webp'
 
 // The dark themes in NavBar.vue's theme list; each picture's default veil is a bit thicker on them,
@@ -20,12 +24,15 @@ export const READABLE_VEIL = 30
 
 // veil: percent of the theme's background color over the picture, [light themes, dark themes].
 // Each picture got the thinnest veil that still keeps text easy to read; users can change it.
+// image: 1920 wide; imageHd: 2752 wide (the painting's full size), for screens with more than 1920 device pixels
+// across, such as a 4K monitor or a Retina laptop. Only the picked picture is downloaded.
 export const PRESETS = [
-    { id: 'street', label: 'Sunlit Street', image: street, thumb: streetThumb, veil: [55, 78] },
-    { id: 'cats', label: 'Napping Cats', image: cats, thumb: catsThumb, veil: [62, 78] },
-    { id: 'seaside', label: 'Seaside Morning', image: seaside, thumb: seasideThumb, veil: [55, 75] },
-    { id: 'cyber', label: 'Neon City', image: cyber, thumb: cyberThumb, veil: [75, 65] },
+    { id: 'street', label: 'Sunlit Street', image: street, imageHd: streetHd, thumb: streetThumb, veil: [55, 78] },
+    { id: 'cats', label: 'Napping Cats', image: cats, imageHd: catsHd, thumb: catsThumb, veil: [62, 78] },
+    { id: 'seaside', label: 'Seaside Morning', image: seaside, imageHd: seasideHd, thumb: seasideThumb, veil: [55, 75] },
+    { id: 'cyber', label: 'Neon City', image: cyber, imageHd: cyberHd, thumb: cyberThumb, veil: [75, 65] },
 ]
+const wideScreen = () => window.screen.width * (window.devicePixelRatio || 1) > 1920
 const CUSTOM_VEIL = [62, 75]
 
 // emptyScene: what the backend draws when the description is left empty (DEFAULT_SCENES in
@@ -47,6 +54,12 @@ export const STYLES = [
 ]
 export const DESCRIPTION_MAX = 200
 
+// Generation quality (QUALITIES in backend/web/utils/backgrounds.py)
+export const QUALITIES = [
+    { id: 'fast', label: 'Fast', hint: 'About 5 seconds, $0.03 a picture. A bit soft on big screens.' },
+    { id: 'hd', label: 'HD', hint: 'About 15 seconds, $0.05 a picture. Sharp even on a 4K screen.' },
+]
+
 export const DEFAULT_PRESET = 'street'
 export const PRESET_IDS = ['none', 'custom', ...PRESETS.map(p => p.id)]
 
@@ -58,5 +71,5 @@ export function resolveBackground({ preset, veil, image }, theme) {
         return image ? { src: image, veil: veil ?? CUSTOM_VEIL[dark] } : null
     }
     const found = PRESETS.find(p => p.id === preset) || PRESETS.find(p => p.id === DEFAULT_PRESET)
-    return { src: found.image, veil: veil ?? found.veil[dark] }
+    return { src: wideScreen() ? found.imageHd : found.image, veil: veil ?? found.veil[dark] }
 }

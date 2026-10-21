@@ -8,6 +8,7 @@ django.setup()
 from io import BytesIO
 from unittest.mock import patch
 from PIL import Image
+from google.genai import types as genai_types
 from django.contrib.auth.models import User
 from django.core.cache import caches
 from django.core.files.storage import InMemoryStorage
@@ -92,7 +93,7 @@ def test_background_settings():
 def test_background_image_upload():
     """
     测试上传自己的背景图：
-    - 上传后自动切到 custom，图片被重新保存为 JPEG，最长边不超过 1920。
+    - 上传后自动切到 custom，图片被重新保存为 JPEG，最长边不超过 3840（4K 屏原生显示也够清楚）。
     - 再次上传会替换，并删除旧文件；不是图片的文件被拒绝。
     - DELETE 删除图片和文件，并从 custom 回到默认的 street。
     """
@@ -101,13 +102,13 @@ def test_background_image_upload():
     with transaction.atomic(), patches[0], patches[1], patches[2]:
         user = User.objects.create_user(username='tmp_bg_upload', password='x')
 
-        response = _upload(user, image=_png(3000, 1500))
+        response = _upload(user, image=_png(5000, 2500))
         assert response.status_code == 200 and response.data['data']['preset'] == 'custom', response.data
         first = UserProfile.objects.get(user=user).background_image.name
         assert first.startswith(f'user/backgrounds/{user.id}_') and first.endswith('.jpg'), first
         with Image.open(storage.open(first)) as saved:
-            assert max(saved.size) == 1920, saved.size
-        print(f"✅ 上传后切到 custom，存成 JPEG（{first}），3000px 缩到 1920px")
+            assert max(saved.size) == 3840, saved.size
+        print(f"✅ 上传后切到 custom，存成 JPEG（{first}），5000px 缩到 3840px")
 
         _upload(user, image=_png())
         second = UserProfile.objects.get(user=user).background_image.name
@@ -166,11 +167,12 @@ def test_background_generate():
         client = FakeGenaiClient(image=FAKE_IMAGE_BYTES)
         with patch('web.views.user.background.gemini_client', lambda key: client):
             response = _generate(user, {'style': 'oil', 'description': 'a sunny street in Lisbon'})
-            assert response.status_code == 200 and response.data['image_base64'].startswith('data:image/png;base64,')
+            assert response.status_code == 200 and response.data['image_base64'].startswith('data:image/jpeg;base64,')
             call = client.calls[0]
-            assert call['config'].image_config.aspect_ratio == '16:9', call['config']
+            assert call['model'] == 'gemini-3.1-flash-lite-image' and call['config'].image_config.aspect_ratio == '16:9', call
+            assert not call['config'].image_config.image_size, call['config']  # Lite only draws 1K
             assert 'impasto oil painting' in call['contents'] and 'a sunny street in Lisbon' in call['contents'], call
-            print("✅ 生成: 16:9，提示词 = 油彩风格 + 用户的描述，返回预览图")
+            print("✅ 生成 (默认 Fast): Lite、16:9，提示词 = 油彩风格 + 用户的描述，返回 JPEG 预览图")
 
             _generate(user, {'style': 'ukiyoe'})
             assert 'Mount Fuji' in client.calls[1]['contents'], client.calls[1]['contents']
@@ -181,10 +183,18 @@ def test_background_generate():
             assert contents.startswith('a lighthouse on a cliff.') and 'painting' not in contents, contents
             print("✅ 不限风格 (any): 只按描述画，提示词里没有任何风格词")
 
-            for bad in ({'style': 'pixel'}, {'style': 'oil', 'description': 'x' * 201}, {'style': 'any'}):
+            _generate(user, {'style': 'oil', 'quality': 'hd'})
+            call = client.calls[3]
+            assert call['model'] == 'gemini-nano-banana-2.1', call['model']
+            assert call['config'].image_config.image_size == '2K' and call['config'].image_config.aspect_ratio == '16:9'
+            assert call['config'].thinking_config.thinking_level == genai_types.ThinkingLevel.MINIMAL, call['config']
+            print("✅ HD: Nano Banana 2.1、2K、16:9、最低思考档")
+
+            for bad in ({'style': 'pixel'}, {'style': 'oil', 'description': 'x' * 201}, {'style': 'any'},
+                        {'style': 'oil', 'quality': '4k'}):
                 assert _generate(user, bad).status_code == 400, bad
-            assert len(client.calls) == 3
-            print("✅ 未知风格、描述超过 200 字、any 却没写描述: 400，没有调用 Gemini")
+            assert len(client.calls) == 4
+            print("✅ 未知风格、描述超过 200 字、any 却没写描述、未知画质: 400，没有调用 Gemini")
 
         assert UserProfile.objects.get(user=user).background_image.name in ('', None)
         assert storage.listdir('') == ([], []), storage.listdir('')

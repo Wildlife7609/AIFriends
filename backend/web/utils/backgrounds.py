@@ -15,8 +15,11 @@ VEIL_MIN, VEIL_MAX = 0, 90
 
 DESCRIPTION_MAX = 200
 
-# Longest side an uploaded background is saved at; it is shown blurred under the veil, so more is wasted bytes
-IMAGE_SIDE = 1920
+# Longest side an uploaded background is saved at: enough for a 4K screen at native scaling (3840 wide)
+IMAGE_SIDE = 3840
+
+# Generation quality: 'fast' (Lite, 1K) or 'hd' (2K, slower and a bit dearer); see web/utils/image_models.py
+QUALITIES = {'fast', 'hd'}
 
 STYLES = {
     # No style of our own: the picture follows the user's description alone, so a description is required

@@ -5,10 +5,10 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from web.utils.backgrounds import (
-    PRESETS, VEIL_MIN, VEIL_MAX, DESCRIPTION_MAX, STYLES, IMAGE_SIDE, background_prompt,
+    PRESETS, VEIL_MIN, VEIL_MAX, DESCRIPTION_MAX, STYLES, IMAGE_SIDE, QUALITIES, background_prompt,
 )
 from web.utils.gemini_key import GeminiKeyError, get_user_gemini_key, classify_gemini_error, gemini_client
-from web.utils.image_models import image_request
+from web.utils.image_models import background_image_request
 from web.utils.throttling import RealIPScopedRateThrottle
 from web.utils.uploads import InvalidUpload, cleaned_upload
 from web.views.utils.photo import remove_old_photo
@@ -92,8 +92,11 @@ class BackgroundGenerateView(APIView):
     def post(self, request):
         style = str(request.data.get('style', '')).strip()
         description = str(request.data.get('description', '')).strip()
+        quality = str(request.data.get('quality', 'fast')).strip()
         if style not in STYLES:
             return _bad_request('Pick a style first.')
+        if quality not in QUALITIES:
+            return _bad_request('Pick Fast or HD.')
         if len(description) > DESCRIPTION_MAX:
             return _bad_request(f'Keep the description under {DESCRIPTION_MAX} characters.')
         if style == 'any' and not description:
@@ -108,7 +111,7 @@ class BackgroundGenerateView(APIView):
             # Keep the client in a variable: google-genai closes its connection once the client object is
             # garbage-collected, so gemini_client(key).models.generate_content(...) fails before sending anything
             client = gemini_client(api_key)
-            model, config = image_request(aspect_ratio="16:9")
+            model, config = background_image_request(hd=quality == 'hd')
             response = client.models.generate_content(
                 model=model, contents=background_prompt(style, description), config=config,
             )
@@ -116,9 +119,11 @@ class BackgroundGenerateView(APIView):
                 for part in getattr(candidate.content, 'parts', []) or []:
                     if part.inline_data and part.inline_data.data:
                         encoded = base64.b64encode(part.inline_data.data).decode('utf-8')
-                        return Response({'result': True, 'image_base64': f'data:image/png;base64,{encoded}'})
+                        # Gemini sends JPEG; label it with whatever type it says
+                        mime = getattr(part.inline_data, 'mime_type', None) or 'image/jpeg'
+                        return Response({'result': True, 'image_base64': f'data:{mime};base64,{encoded}'})
 
-            logger.warning("Background generation returned no image (style=%s)", style)
+            logger.warning("Background generation returned no image (style=%s, quality=%s)", style, quality)
             return Response({
                 'result': False,
                 'msg': "Gemini didn't draw this one. Try different words or another style.",

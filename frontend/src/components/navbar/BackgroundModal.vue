@@ -5,7 +5,7 @@ import api from '@/js/http/api.js'
 import { useBackgroundStore } from '@/stores/background'
 import { useUserStore } from '@/stores/user'
 import { useToastStore } from '@/stores/toast'
-import { PRESETS, STYLES, VEIL_MIN, VEIL_MAX, READABLE_VEIL, DESCRIPTION_MAX } from '@/js/backgrounds.js'
+import { PRESETS, STYLES, QUALITIES, VEIL_MIN, VEIL_MAX, READABLE_VEIL, DESCRIPTION_MAX } from '@/js/backgrounds.js'
 
 const open = defineModel('open', { type: Boolean, default: false })
 
@@ -78,6 +78,8 @@ async function removeImage() {
 }
 
 const style = ref('any')
+const quality = ref('fast')
+const selectedQuality = computed(() => QUALITIES.find(q => q.id === quality.value))
 const description = ref('')
 const generating = ref(false)
 const generated = ref('')
@@ -97,6 +99,7 @@ async function generate() {
         const res = await api.post('/api/user/background/generate/', {
             style: style.value,
             description: description.value.trim(),
+            quality: quality.value,
         })
         generated.value = res.data.image_base64
     } catch (err) {
@@ -202,15 +205,21 @@ async function useGenerated() {
                             class="input input-bordered input-sm w-full" :placeholder="descriptionPlaceholder"
                             @keyup.enter="canGenerate && generate()">
                         <div class="flex flex-wrap items-center gap-3">
+                            <div class="join" role="group" aria-label="Quality">
+                                <button v-for="q in QUALITIES" :key="q.id" type="button" class="btn btn-sm join-item"
+                                    :class="quality === q.id ? 'btn-primary' : 'btn-outline'" @click="quality = q.id">
+                                    {{ q.label }}
+                                </button>
+                            </div>
                             <button type="button" class="btn btn-primary btn-sm" :disabled="!canGenerate"
                                 @click="generate">
                                 <span v-if="generating" class="loading loading-spinner loading-xs"></span>
                                 {{ generated ? 'Try again' : 'Generate' }}
                             </button>
-                            <span class="text-xs text-base-content/60">
-                                Uses your own Gemini key, about $0.03 a picture.
-                            </span>
                         </div>
+                        <p class="text-xs text-base-content/60">
+                            {{ selectedQuality.hint }} Uses your own Gemini key.
+                        </p>
                         <p v-if="generateError" class="text-xs text-error">{{ generateError }}</p>
                         <div v-if="generated" class="space-y-2">
                             <img :src="generated" alt="Generated background" class="w-full rounded-box aspect-video object-cover">
