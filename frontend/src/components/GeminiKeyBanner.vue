@@ -11,12 +11,11 @@ const geminiKey = useGeminiKeyStore()
 const route = useRoute()
 const dismissed = ref(false)
 
-// 登录后查询一次 Key 状态；退出登录时清空
+// 每次换账号（包括退出）都先清空上一个账号的 Key 状态和报错，登录了再查询这个账号的
 watch(() => user.id, async (id) => {
-    if (!id) {
-        geminiKey.reset()
-        return
-    }
+    geminiKey.reset()
+    dismissed.value = false
+    if (!id) return
     try {
         const res = await api.get('/api/user/gemini_key/')
         if (res.data.result) geminiKey.setStatus(res.data.data)

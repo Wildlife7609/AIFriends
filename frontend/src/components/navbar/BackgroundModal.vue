@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { Ban, Check, ImageIcon, RotateCcw, Sparkles, Trash2, Upload } from '@lucide/vue'
 import api from '@/js/http/api.js'
 import { useBackgroundStore } from '@/stores/background'
@@ -92,6 +92,17 @@ const descriptionPlaceholder = computed(() => selectedStyle.value.emptyScene
 // 'Any style' has nothing to draw without a description
 const canGenerate = computed(() => !generating.value && (style.value !== 'any' || description.value.trim() !== ''))
 
+function resetGenerator() {
+    style.value = 'any'
+    quality.value = 'fast'
+    description.value = ''
+    generated.value = ''
+    generateError.value = ''
+}
+
+// Another account on this device must not see the last one's preview, words or errors
+watch(() => user.id, resetGenerator)
+
 async function generate() {
     generating.value = true
     generateError.value = ''
@@ -111,8 +122,13 @@ async function generate() {
 
 async function useGenerated() {
     const blob = await (await fetch(generated.value)).blob()
-    if (await uploadFile(new File([blob], 'generated.png', { type: blob.type || 'image/png' }))) {
+    const type = blob.type || 'image/jpeg'
+    if (await uploadFile(new File([blob], `generated.${type.split('/')[1]}`, { type }))) {
+        // Done with this round: keep the chosen style and quality, start the next one with an empty box.
+        // (After a plain Generate the words stay, so they can be tweaked for "Try again".)
         generated.value = ''
+        description.value = ''
+        generateError.value = ''
     }
 }
 </script>
