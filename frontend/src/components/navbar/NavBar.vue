@@ -148,7 +148,7 @@ const backgroundModalOpen = ref(false)
                         <!-- Hidden on phones to leave room for the avatar; the sidebar (☰) has Create too -->
                         <RouterLink :to="{ name: 'create' }"
                             class="btn btn-ghost hover:text-primary tooltip tooltip-bottom md:mr-2 hidden sm:inline-flex"
-                            data-tip="Create Post" aria-label="Create" exact-active-class="btn-active text-primary">
+                            data-tip="Create Character" aria-label="Create character" exact-active-class="btn-active text-primary">
                             <SquarePlus class="w-5 h-5" />
                             <span class="font-semibold hidden md:inline">Create</span>
                         </RouterLink>
@@ -205,7 +205,7 @@ const backgroundModalOpen = ref(false)
                     <li>
                         <RouterLink :to="{ name: 'create' }"
                             class="is-drawer-close:tooltip is-drawer-close:tooltip-right py-3 px-3.5 rounded-field hover:bg-primary hover:text-primary-content transition-all duration-200"
-                            active-class="bg-base-300 text-base-content font-bold" data-tip="Create">
+                            active-class="bg-base-300 text-base-content font-bold" data-tip="Create Character">
                             <SquarePlus class="w-5 h-5" />
                             <span class="is-drawer-close:hidden text-base font-medium whitespace-nowrap">Create</span>
                         </RouterLink>
