@@ -190,7 +190,7 @@ onUnmounted(() => {
         <button type="button" @click="isModalOpen = true"
             class="flex items-center justify-between w-full px-4 py-3 bg-base-200/50 hover:bg-base-200 border border-base-300 rounded-field transition-all duration-200 text-left">
             <div class="flex items-center gap-3">
-                <Volume2 class="h-5 w-5 text-primary" />
+                <Volume2 class="h-6 w-6 text-primary" />
                 <div>
                     <div class="text-xs text-base-content/50 font-medium uppercase tracking-wider">Voice Character</div>
                     <div class="text-sm font-bold text-base-content/90">{{ currentVoiceName }}</div>
@@ -205,7 +205,7 @@ onUnmounted(() => {
                 class="modal-box max-w-4xl w-11/12 border border-base-300 shadow-2xl p-6 flex flex-col h-[75vh]">
                 <h3
                     class="font-extrabold text-xl mb-4 bg-clip-text text-transparent bg-gradient-to-r from-primary to-secondary flex items-center gap-2">
-                    <Volume2 class="w-5 h-5 text-primary shrink-0" />
+                    <Volume2 class="w-6 h-6 text-primary shrink-0" />
                     Character Voice Marketplace
                 </h3>
 

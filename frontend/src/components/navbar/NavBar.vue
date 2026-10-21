@@ -75,7 +75,7 @@ const backgroundModalOpen = ref(false)
                 <div class="navbar-start w-auto shrink-0">
                     <label for="sidebar-toggle" aria-label="open sidebar" class="btn btn-circle btn-ghost">
                         <!-- Sidebar toggle icon -->
-                        <Menu class="w-5 h-5" />
+                        <Menu class="w-6 h-6" />
                     </label>
                     <div
                         class="px-1 sm:px-2 font-black text-xl sm:text-2xl bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent tracking-tight">
@@ -88,7 +88,7 @@ const backgroundModalOpen = ref(false)
                             placeholder="Search characters or profiles..." />
                         <button @click="handleSearch" aria-label="Search"
                             class="btn btn-primary join-item">
-                            <Search class="w-5 h-5" />
+                            <Search class="w-6 h-6" />
                             <span class="hidden md:inline">Search</span>
                         </button>
                     </div>
@@ -97,14 +97,14 @@ const backgroundModalOpen = ref(false)
                 <div class="navbar-end w-auto ml-auto shrink-0 gap-1">
                     <button type="button" class="btn btn-circle btn-ghost sm:hidden" aria-label="Search"
                         :aria-expanded="mobileSearchOpen" @click="mobileSearchOpen = !mobileSearchOpen">
-                        <Search class="w-5 h-5" />
+                        <Search class="w-6 h-6" />
                     </button>
 
                     <!-- Dynamic Theme Selector -->
                     <div class="dropdown dropdown-end">
                         <div tabindex="0" role="button" class="btn btn-circle btn-ghost tooltip tooltip-bottom"
                             data-tip="Change Theme" aria-label="Change theme">
-                            <Palette class="w-5 h-5" />
+                            <Palette class="w-6 h-6" />
                         </div>
                         <ul tabindex="0"
                             class="dropdown-content menu bg-base-200 rounded-box z-50 w-52 p-2 shadow-2xl max-h-80 overflow-y-auto border border-base-300">
@@ -121,7 +121,7 @@ const backgroundModalOpen = ref(false)
                     <!-- Background picker (guests can pick a preset too, so it lives here rather than in Profile) -->
                     <button type="button" class="btn btn-circle btn-ghost tooltip tooltip-bottom"
                         data-tip="Change Background" aria-label="Change background" @click="backgroundModalOpen = true">
-                        <ImageIcon class="w-5 h-5" />
+                        <ImageIcon class="w-6 h-6" />
                     </button>
                     <BackgroundModal v-model:open="backgroundModalOpen" />
 
@@ -149,7 +149,7 @@ const backgroundModalOpen = ref(false)
                         <RouterLink :to="{ name: 'create' }"
                             class="btn btn-ghost hover:text-primary tooltip tooltip-bottom md:mr-2 hidden sm:inline-flex"
                             data-tip="Create Character" aria-label="Create character" exact-active-class="btn-active text-primary">
-                            <SquarePlus class="w-5 h-5" />
+                            <SquarePlus class="w-6 h-6" />
                             <span class="font-semibold hidden md:inline">Create</span>
                         </RouterLink>
 
@@ -165,7 +165,7 @@ const backgroundModalOpen = ref(false)
                             class="input input-bordered join-item w-full focus:outline-none"
                             placeholder="Search characters or profiles..." />
                         <button @click="handleSearch" aria-label="Search" class="btn btn-primary join-item">
-                            <Search class="w-5 h-5" />
+                            <Search class="w-6 h-6" />
                         </button>
                     </div>
                 </div>
@@ -183,33 +183,33 @@ const backgroundModalOpen = ref(false)
                 <!-- See-through only on desktop, where the sidebar sits beside the page over the (already blurred) background;
                      on phones it slides over the page, so it is solid. No backdrop-blur: on a tall strip it made the edge
                      flicker, and only width animates. -->
-                <!-- Collapsed width w-16: minus the menu padding each item gets 48px = 14px padding (px-3.5) + 20px icon + 14px,
+                <!-- Collapsed width w-16: minus the menu padding each item gets 48px = 12px padding + 24px icon + 12px,
                      so the icon sits centered and the highlight keeps the same gap on both sides -->
                 <ul class="menu w-full grow p-2 gap-1">
                     <!-- List item -->
                     <li>
                         <RouterLink :to="{ name: 'homepage' }"
-                            class="is-drawer-close:tooltip is-drawer-close:tooltip-right py-3 px-3.5 rounded-field hover:bg-primary hover:text-primary-content transition-all duration-200"
+                            class="is-drawer-close:tooltip is-drawer-close:tooltip-right py-3 rounded-field hover:bg-primary hover:text-primary-content transition-all duration-200"
                             active-class="bg-base-300 text-base-content font-bold" data-tip="Homepage">
-                            <House class="w-5 h-5" />
+                            <House class="w-6 h-6" />
                             <span class="is-drawer-close:hidden text-base font-medium whitespace-nowrap">Homepage</span>
                         </RouterLink>
                     </li>
 
                     <li>
                         <RouterLink :to="{ name: 'friend' }"
-                            class="is-drawer-close:tooltip is-drawer-close:tooltip-right py-3 px-3.5 rounded-field hover:bg-primary hover:text-primary-content transition-all duration-200"
+                            class="is-drawer-close:tooltip is-drawer-close:tooltip-right py-3 rounded-field hover:bg-primary hover:text-primary-content transition-all duration-200"
                             active-class="bg-base-300 text-base-content font-bold" data-tip="Friends">
-                            <Users class="w-5 h-5" />
+                            <Users class="w-6 h-6" />
                             <span class="is-drawer-close:hidden text-base font-medium whitespace-nowrap">Friends</span>
                         </RouterLink>
                     </li>
 
                     <li>
                         <RouterLink :to="{ name: 'create' }"
-                            class="is-drawer-close:tooltip is-drawer-close:tooltip-right py-3 px-3.5 rounded-field hover:bg-primary hover:text-primary-content transition-all duration-200"
+                            class="is-drawer-close:tooltip is-drawer-close:tooltip-right py-3 rounded-field hover:bg-primary hover:text-primary-content transition-all duration-200"
                             active-class="bg-base-300 text-base-content font-bold" data-tip="Create Character">
-                            <SquarePlus class="w-5 h-5" />
+                            <SquarePlus class="w-6 h-6" />
                             <span class="is-drawer-close:hidden text-base font-medium whitespace-nowrap">Create</span>
                         </RouterLink>
                     </li>

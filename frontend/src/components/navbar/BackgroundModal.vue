@@ -121,7 +121,7 @@ async function useGenerated() {
     <dialog class="modal modal-bottom sm:modal-middle bg-base-content/10" :class="{ 'modal-open': open }">
         <div class="modal-box sm:max-w-2xl p-5 sm:p-6 flex flex-col max-h-[88vh] shadow-2xl border border-base-300">
             <h3 class="font-extrabold text-xl mb-4 flex items-center gap-2">
-                <ImageIcon class="w-5 h-5 text-primary" />
+                <ImageIcon class="w-6 h-6 text-primary" />
                 Background
             </h3>
 
@@ -138,7 +138,7 @@ async function useGenerated() {
                             </div>
                             <span v-if="background.preset === choice.id"
                                 class="absolute top-2 right-2 badge badge-primary badge-sm px-1">
-                                <Check class="w-3.5 h-3.5" />
+                                <Check class="w-3 h-3" />
                             </span>
                         </div>
                         <div class="px-3 py-2 text-sm font-semibold truncate">{{ choice.label }}</div>
@@ -153,7 +153,7 @@ async function useGenerated() {
                             <span class="text-sm tabular-nums text-base-content/70">{{ background.current.veil }}%</span>
                             <button v-if="background.veil !== null" type="button" class="btn btn-ghost btn-xs"
                                 @click="saveVeil(null)" title="Back to this picture's default veil">
-                                <RotateCcw class="w-3.5 h-3.5" /> Default
+                                <RotateCcw class="w-4 h-4" /> Default
                             </button>
                         </div>
                     </div>

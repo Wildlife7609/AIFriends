@@ -70,7 +70,7 @@ defineExpose({
                 <!-- Camera Badge -->
                 <div @click="triggerFileInput"
                     class="absolute bottom-1 right-2 bg-primary rounded-full p-2 shadow-md cursor-pointer hover:bg-primary/90 transition-colors z-10 flex items-center justify-center">
-                    <Camera class="w-5 h-5 text-primary-content" />
+                    <Camera class="w-6 h-6 text-primary-content" />
                 </div>
             </div>
 

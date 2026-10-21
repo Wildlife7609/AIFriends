@@ -137,11 +137,11 @@ const showTipsModal = ref(false)
     <div class="form-control w-full flex flex-col gap-4">
         <div class="flex items-center justify-between border-b border-base-200 pb-2 mb-1">
             <h3 class="text-lg font-bold flex items-center gap-2">
-                <BookOpen class="h-5 w-5 text-primary" />
+                <BookOpen class="h-6 w-6 text-primary" />
                 Character Lore
                 <button type="button" @click="showTipsModal = true"
                     class="btn btn-xs btn-outline btn-primary px-2.5 ml-1.5 flex items-center gap-1 font-semibold text-[10px]">
-                    <Info class="h-3.5 w-3.5" />
+                    <Info class="h-4 w-4" />
                     Writing Guide
                 </button>
             </h3>
@@ -192,13 +192,13 @@ const showTipsModal = ref(false)
                         <span class="text-base-content/20">|</span>
                         <button @click.stop="downloadLore" type="button"
                             class="text-[11px] text-success hover:underline flex items-center gap-1 font-semibold">
-                            <Download class="h-3.5 w-3.5 inline mr-0.5" />
+                            <Download class="h-4 w-4 inline mr-0.5" />
                             Download/Backup Lore
                         </button>
                         <span class="text-base-content/20">|</span>
                         <button @click.stop="clearLore" type="button"
                             class="text-[11px] text-error hover:underline flex items-center gap-1 font-semibold">
-                            <Trash2 class="h-3.5 w-3.5" />
+                            <Trash2 class="h-4 w-4" />
                             Clear lore
                         </button>
                     </div>
@@ -230,7 +230,7 @@ const showTipsModal = ref(false)
         <div v-if="isLargeText"
             class="alert alert-warning p-4 flex flex-col items-start gap-2 border border-warning/30 bg-warning/10 text-warning-content">
             <div class="flex items-center gap-2 font-bold text-sm text-warning">
-                <TriangleAlert class="shrink-0 h-5 w-5" />
+                <TriangleAlert class="shrink-0 h-6 w-6" />
                 <span>Large Text - Read Only Preview</span>
             </div>
             <p class="text-xs leading-relaxed opacity-95 text-base-content">
@@ -241,7 +241,7 @@ const showTipsModal = ref(false)
             <!-- The preview is read-only, so this is the only way to remove a saved large lore -->
             <button @click="clearLore" type="button"
                 class="text-xs text-error hover:underline flex items-center gap-1 font-semibold">
-                <Trash2 class="h-3.5 w-3.5" />
+                <Trash2 class="h-4 w-4" />
                 Clear lore
             </button>
         </div>
@@ -257,12 +257,12 @@ const showTipsModal = ref(false)
                 </div>
                 <div v-else-if="status === 'success'"
                     class="flex items-center gap-2 text-success font-semibold text-sm">
-                    <CircleCheck class="h-5 w-5 text-success" />
+                    <CircleCheck class="h-6 w-6 text-success" />
                     <span>Lore indexed successfully</span>
                 </div>
                 <div v-else-if="status === 'failed'" class="flex flex-col gap-1">
                     <div class="flex items-center gap-2 text-error font-semibold text-sm">
-                        <CircleX class="h-5 w-5 text-error" />
+                        <CircleX class="h-6 w-6 text-error" />
                         <span>Failed to index lore</span>
                     </div>
                     <span class="text-xs text-base-content/60 font-mono ml-7 max-w-lg break-words">{{ error }}</span>
@@ -294,7 +294,7 @@ const showTipsModal = ref(false)
             <div class="modal-box max-w-lg border border-base-300 shadow-2xl p-6">
                 <h3
                     class="font-extrabold text-lg flex items-center gap-2 mb-4 bg-clip-text text-transparent bg-gradient-to-r from-primary to-secondary">
-                    <Lightbulb class="w-5 h-5 text-primary shrink-0" />
+                    <Lightbulb class="w-6 h-6 text-primary shrink-0" />
                     Character Lore Writing & Upload Guide
                 </h3>
                 <div class="flex flex-col gap-4">
@@ -322,7 +322,7 @@ const showTipsModal = ref(false)
                     </div>
                     <p
                         class="text-xs opacity-75 leading-relaxed bg-base-200/50 p-3 rounded-box border border-base-300/40">
-                        <Info class="w-3.5 h-3.5 inline-block align-text-bottom" /> <strong>How It Works & Editing Rules</strong>:
+                        <Info class="w-4 h-4 inline-block align-text-bottom" /> <strong>How It Works & Editing Rules</strong>:
                         <br />
                         1. <strong>Input Options</strong>: You can type or paste settings directly in the box below, or drag and drop/upload a <code>.txt</code> plain text file above.
                         <br />

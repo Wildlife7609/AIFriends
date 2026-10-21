@@ -116,7 +116,7 @@ const submitCharacter = async () => {
                         <div class="w-full lg:w-1/3 flex flex-col gap-4 items-center">
                             <h3
                                 class="text-lg font-bold flex items-center gap-2 w-full justify-center lg:justify-start">
-                                <UserRound class="h-5 w-5 text-primary" />
+                                <UserRound class="h-6 w-6 text-primary" />
                                 Avatar Photo <span class="text-error">*</span>
                             </h3>
                             <Photo ref="photoRef" @toast="showToast"></Photo>
@@ -124,7 +124,7 @@ const submitCharacter = async () => {
                         <!-- Identity Details Column (2/3) -->
                         <div class="w-full lg:w-2/3 flex flex-col gap-4">
                             <h3 class="text-lg font-bold flex items-center gap-2">
-                                <IdCard class="h-5 w-5 text-primary" />
+                                <IdCard class="h-6 w-6 text-primary" />
                                 Identity & Personality
                             </h3>
                             <Name v-model="character.name"></Name>
@@ -141,7 +141,7 @@ const submitCharacter = async () => {
                         <!-- Cover Visual Column (1/3) -->
                         <div class="w-full lg:w-1/3 flex flex-col gap-4 items-stretch">
                             <h3 class="text-lg font-bold flex items-center gap-2">
-                                <ImageIcon class="h-5 w-5 text-primary" />
+                                <ImageIcon class="h-6 w-6 text-primary" />
                                 Background Image <span class="text-error">*</span>
                             </h3>
                             <BackgroundImage ref="bgRef" class="min-h-[525px] max-h-[525px]" @toast="showToast"></BackgroundImage>
@@ -149,7 +149,7 @@ const submitCharacter = async () => {
                         <!-- Configuration Details Column (2/3) -->
                         <div class="w-full lg:w-2/3 flex flex-col gap-4">
                             <h3 class="text-lg font-bold flex items-center gap-2">
-                                <Settings2 class="h-5 w-5 text-primary" />
+                                <Settings2 class="h-6 w-6 text-primary" />
                                 Advanced Configuration
                             </h3>
                             <div

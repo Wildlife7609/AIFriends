@@ -319,10 +319,10 @@ defineExpose({ focus, close })
         <!-- The hint sits here, not in the placeholder: on a phone the text box only fits ~11 characters per line -->
         <div v-if="photoOn" class="flex items-center gap-2 mb-2">
             <span class="badge badge-primary gap-1 py-3 shrink-0">
-                <Camera class="w-3.5 h-3.5" />
+                <Camera class="w-4 h-4" />
                 Ask for a photo
                 <button type="button" class="opacity-70 hover:opacity-100" aria-label="Don't ask for a photo"
-                    @click="photoOn = false"><X class="w-3.5 h-3.5" /></button>
+                    @click="photoOn = false"><X class="w-4 h-4" /></button>
             </span>
             <span class="text-xs text-white/50 leading-snug">Optional: describe the scene, outfit or style</span>
         </div>
@@ -338,7 +338,7 @@ defineExpose({ focus, close })
                 : geminiKey.photoUnavailable ? 'bg-white/5 border-white/10 text-white/25'
                 : 'bg-white/5 border-white/10 text-white/50 hover:bg-white/10 hover:text-white/80'"
             aria-label="Ask for a photo">
-            <Camera class="w-5 h-5" />
+            <Camera class="w-6 h-6" />
         </button>
         </div>
 
@@ -377,7 +377,7 @@ defineExpose({ focus, close })
             class="w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200 shrink-0 border"
             :class="inputMode === 'voice' ? 'bg-primary border-primary text-primary-content hover:bg-primary/80' : 'bg-white/5 border-white/10 text-white/50 hover:bg-white/10 hover:text-white/80'"
             aria-label="Voice input">
-            <Mic class="w-5 h-5" />
+            <Mic class="w-6 h-6" />
         </button>
         </div>
 
@@ -387,7 +387,7 @@ defineExpose({ focus, close })
             :disabled="(!inputText.trim() && !photoOn) || inputMode === 'voice'"
             class="w-10 h-10 rounded-full flex items-center justify-center bg-primary hover:bg-primary/80 border-0 text-primary-content transition-colors duration-200 shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
             aria-label="Send">
-            <SendHorizontal class="h-5 w-5" />
+            <SendHorizontal class="h-6 w-6" />
         </button>
         </div>
         </div>

@@ -241,8 +241,8 @@ defineExpose({ scrollToBottom })
             <div v-else-if="msg.role === 'system'" class="flex justify-center">
                 <p class="max-w-[90%] flex items-start gap-1.5 text-xs text-white/80 bg-black/40 backdrop-blur-md rounded-selector px-4 py-1.5">
                     <!-- Severity shows as a small colored icon: red circle for failures, amber triangle for warnings -->
-                    <CircleAlert v-if="msg.level === 'error'" class="w-3.5 h-3.5 mt-px shrink-0 text-error" />
-                    <TriangleAlert v-else class="w-3.5 h-3.5 mt-px shrink-0 text-warning" />
+                    <CircleAlert v-if="msg.level === 'error'" class="w-4 h-4 mt-px shrink-0 text-error" />
+                    <TriangleAlert v-else class="w-4 h-4 mt-px shrink-0 text-warning" />
                     <span>{{ msg.content }}</span>
                 </p>
             </div>
@@ -310,7 +310,7 @@ defineExpose({ scrollToBottom })
                                 </div>
 
                                 <!-- Static Speaker for Idle / Generating -->
-                                <Volume2 v-else class="w-3.5 h-3.5" />
+                                <Volume2 v-else class="w-4 h-4" />
 
                                 <span>
                                     {{ msg.playState === 'playing' ? 'Playing' : msg.playState === 'loading' ? 'Loading'

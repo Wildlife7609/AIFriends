@@ -107,7 +107,7 @@ const tagList = computed(() => {
         <!-- Private Badge (Top Left) -->
         <div v-if="!character.is_public"
             class="absolute top-4 left-4 z-20 badge bg-black/40 backdrop-blur-md text-white border-white/10 px-3 py-2 text-xs font-bold tracking-wide shadow-md">
-            <Lock class="w-3.5 h-3.5 mr-1" />
+            <Lock class="w-3 h-3 mr-1" />
             Private
         </div>
 
@@ -182,7 +182,7 @@ const tagList = computed(() => {
                 <!-- Chat Count -->
                 <div class="flex items-center gap-1 text-white/90 bg-white/10 px-2.5 py-1 rounded-selector tooltip tooltip-top tooltip-primary before:text-xs font-semibold backdrop-blur-md shadow-md border border-white/5"
                     :data-tip="countTooltip">
-                    <MessageCircle class="w-3.5 h-3.5 drop-shadow-sm" />
+                    <MessageCircle class="w-3 h-3 drop-shadow-sm" />
                     <span class="text-xs">{{ displayCount }}</span>
                 </div>
             </div>

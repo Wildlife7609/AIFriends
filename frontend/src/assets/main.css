@@ -41,10 +41,13 @@
   animation: pop-in 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
-/* Lucide icons: one stroke weight everywhere (CSS beats the SVG attribute); size them with Tailwind w- and h- classes:
-   w-5 (20px) for the page frame (navbar, sidebar, menus, toasts, banners) and section titles;
-   w-4 inside small buttons and next to text, w-3.5 in badges; w-8 / w-12 only for empty-state placeholders. */
-/* 2, not 1.75: on 2x screens 1.75px is 3.5 device pixels, so straight edges land on half pixels and look blurry */
+/* Lucide icons: one stroke weight everywhere (CSS beats the SVG attribute); size them with Tailwind w- and h- classes.
+   Only w-6 (24px), w-4 (16px), w-3 (12px), w-8 and w-12: Lucide draws on a 24px grid, and at these sizes its lines
+   still land on whole pixels. At 20px or 14px every coordinate turns fractional and straight edges blur into two
+   grey lines on 1x screens.
+   w-6 for the page frame (navbar, sidebar, menus, toasts, banners), section titles and round icon buttons;
+   w-4 inside small buttons and next to text; w-3 in tiny badges; w-8 / w-12 only for empty-state placeholders. */
+/* 2, not 1.75 or 1.5: a 2px line covers whole pixels on 1x and 2x screens; thinner ones land on half pixels and blur */
 svg.lucide {
   stroke-width: 2;
 }
