@@ -17,9 +17,9 @@ const TYPE_CLASS = {
     <Teleport to="body">
     <div v-if="toast.visible" class="toast toast-top mt-16 z-[200000] left-1/2 -translate-x-1/2">
         <div class="alert shadow-2xl flex items-center gap-3 px-6 py-4" :class="TYPE_CLASS[toast.type] || TYPE_CLASS.error">
-            <CircleCheck v-if="toast.type === 'success'" class="shrink-0 h-6 w-6" />
-            <TriangleAlert v-else-if="toast.type === 'warning'" class="shrink-0 h-6 w-6" />
-            <CircleX v-else class="shrink-0 h-6 w-6" />
+            <CircleCheck v-if="toast.type === 'success'" class="shrink-0 h-5 w-5" />
+            <TriangleAlert v-else-if="toast.type === 'warning'" class="shrink-0 h-5 w-5" />
+            <CircleX v-else class="shrink-0 h-5 w-5" />
             <span class="font-bold text-sm">{{ toast.message }}</span>
         </div>
     </div>

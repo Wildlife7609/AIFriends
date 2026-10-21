@@ -41,7 +41,9 @@
   animation: pop-in 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
-/* Lucide icons: one stroke weight everywhere (CSS beats the SVG attribute); size them with Tailwind w- and h- classes */
+/* Lucide icons: one stroke weight everywhere (CSS beats the SVG attribute); size them with Tailwind w- and h- classes:
+   w-5 (20px) for the page frame (navbar, sidebar, menus, toasts, banners) and section titles;
+   w-4 inside small buttons and next to text, w-3.5 in badges; w-8 / w-12 only for empty-state placeholders. */
 svg.lucide {
   stroke-width: 1.75;
 }

@@ -75,7 +75,7 @@ const backgroundModalOpen = ref(false)
                 <div class="navbar-start w-auto shrink-0">
                     <label for="sidebar-toggle" aria-label="open sidebar" class="btn btn-circle btn-ghost">
                         <!-- Sidebar toggle icon -->
-                        <Menu class="w-6 h-6" />
+                        <Menu class="w-5 h-5" />
                     </label>
                     <div
                         class="px-1 sm:px-2 font-black text-xl sm:text-2xl bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent tracking-tight">
@@ -149,7 +149,7 @@ const backgroundModalOpen = ref(false)
                         <RouterLink :to="{ name: 'create' }"
                             class="btn btn-ghost hover:text-primary tooltip tooltip-bottom md:mr-2 hidden sm:inline-flex"
                             data-tip="Create Post" aria-label="Create" exact-active-class="btn-active text-primary">
-                            <SquarePlus class="w-6 h-6" />
+                            <SquarePlus class="w-5 h-5" />
                             <span class="font-semibold hidden md:inline">Create</span>
                         </RouterLink>
 
@@ -180,33 +180,33 @@ const backgroundModalOpen = ref(false)
             <label for="sidebar-toggle" aria-label="close sidebar" class="drawer-overlay"></label>
             <div
                 class="flex min-h-full flex-col items-start bg-base-200/65 backdrop-blur-md border-r border-base-content/10 is-drawer-close:w-16 is-drawer-open:w-64 transition-all duration-300">
-                <!-- Collapsed width w-16: minus the menu padding each item gets 48px = 12px padding + 24px icon + 12px,
+                <!-- Collapsed width w-16: minus the menu padding each item gets 48px = 14px padding (px-3.5) + 20px icon + 14px,
                      so the icon sits centered and the highlight keeps the same gap on both sides -->
                 <ul class="menu w-full grow p-2 gap-1">
                     <!-- List item -->
                     <li>
                         <RouterLink :to="{ name: 'homepage' }"
-                            class="is-drawer-close:tooltip is-drawer-close:tooltip-right py-3 rounded-field hover:bg-primary hover:text-primary-content transition-all duration-200"
+                            class="is-drawer-close:tooltip is-drawer-close:tooltip-right py-3 px-3.5 rounded-field hover:bg-primary hover:text-primary-content transition-all duration-200"
                             active-class="bg-base-300 text-base-content font-bold" data-tip="Homepage">
-                            <House class="w-6 h-6" />
+                            <House class="w-5 h-5" />
                             <span class="is-drawer-close:hidden text-base font-medium whitespace-nowrap">Homepage</span>
                         </RouterLink>
                     </li>
 
                     <li>
                         <RouterLink :to="{ name: 'friend' }"
-                            class="is-drawer-close:tooltip is-drawer-close:tooltip-right py-3 rounded-field hover:bg-primary hover:text-primary-content transition-all duration-200"
+                            class="is-drawer-close:tooltip is-drawer-close:tooltip-right py-3 px-3.5 rounded-field hover:bg-primary hover:text-primary-content transition-all duration-200"
                             active-class="bg-base-300 text-base-content font-bold" data-tip="Friends">
-                            <Users class="w-6 h-6" />
+                            <Users class="w-5 h-5" />
                             <span class="is-drawer-close:hidden text-base font-medium whitespace-nowrap">Friends</span>
                         </RouterLink>
                     </li>
 
                     <li>
                         <RouterLink :to="{ name: 'create' }"
-                            class="is-drawer-close:tooltip is-drawer-close:tooltip-right py-3 rounded-field hover:bg-primary hover:text-primary-content transition-all duration-200"
+                            class="is-drawer-close:tooltip is-drawer-close:tooltip-right py-3 px-3.5 rounded-field hover:bg-primary hover:text-primary-content transition-all duration-200"
                             active-class="bg-base-300 text-base-content font-bold" data-tip="Create">
-                            <SquarePlus class="w-6 h-6" />
+                            <SquarePlus class="w-5 h-5" />
                             <span class="is-drawer-close:hidden text-base font-medium whitespace-nowrap">Create</span>
                         </RouterLink>
                     </li>
