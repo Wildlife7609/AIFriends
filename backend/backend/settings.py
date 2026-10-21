@@ -253,17 +253,53 @@ LOGGING = {
             'style': '{',
             'datefmt': '%H:%M:%S',
         },
+        # 接口报错带上完整时间和来源，docker logs 里一眼能找到
+        'app': {
+            'format': '[{asctime}] [{levelname}] {name}: {message}',
+            'style': '{',
+            'datefmt': '%Y-%m-%d %H:%M:%S',
+        },
     },
     'handlers': {
         'console': {
             'class': 'logging.StreamHandler',
             'formatter': 'chat',
         },
+        'app_console': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'app',
+        },
+        # 丢弃。不能只写 'handlers': []：没有任何 handler 的日志会被 Python 的兜底输出照样打印出来
+        'null': {
+            'class': 'logging.NullHandler',
+        },
     },
     'loggers': {
         'chat': {
             'handlers': ['console'],
             'level': 'INFO',
+            'propagate': False,
+        },
+        # 各接口用 getLogger('django') 记录警告和报错（含 traceback）。
+        # Django 自带的输出只在 DEBUG=True 时打印，线上 DEBUG=False 会全部丢掉，所以这里自己配输出。
+        'django': {
+            'handlers': ['app_console'],
+            'level': 'WARNING',
+            'propagate': False,
+        },
+        # 4xx（扫描器访问不存在的页面、错误请求）会被 Django 记成 WARNING，太吵；只留 5xx
+        'django.request': {
+            'level': 'ERROR',
+        },
+        # 伪造 Host 头的扫描请求，每次都会记一条 ERROR，没有排查价值
+        'django.security.DisallowedHost': {
+            'handlers': ['null'],
+            'propagate': False,
+        },
+        # web/ 下用 getLogger(__name__) 的模块（如 web.signals 删除文件失败）
+        'web': {
+            'handlers': ['app_console'],
+            'level': 'WARNING',
             'propagate': False,
         },
     },
