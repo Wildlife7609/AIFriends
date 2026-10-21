@@ -44,8 +44,9 @@
 /* Lucide icons: one stroke weight everywhere (CSS beats the SVG attribute); size them with Tailwind w- and h- classes:
    w-5 (20px) for the page frame (navbar, sidebar, menus, toasts, banners) and section titles;
    w-4 inside small buttons and next to text, w-3.5 in badges; w-8 / w-12 only for empty-state placeholders. */
+/* 2, not 1.75: on 2x screens 1.75px is 3.5 device pixels, so straight edges land on half pixels and look blurry */
 svg.lucide {
-  stroke-width: 1.75;
+  stroke-width: 2;
 }
 
 /* Keep the stroke at the same screen thickness at every icon size (stroke-width alone scales with the icon) */
