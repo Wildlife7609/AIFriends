@@ -36,7 +36,11 @@ VM_IP=$(gcloud compute instances describe ${VM_NAME} --zone=${VM_ZONE} --format=
 SSH_KEY="${HOME}/.ssh/google_compute_engine"
 
 # ssh/scp 公共参数（原生命令，完整支持自定义端口）
-SSH_OPTS="-i ${SSH_KEY} -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -q"
+if [ "${AIFRIENDS_STRICT_SSH:-false}" = "true" ]; then
+    SSH_OPTS="-i ${SSH_KEY} -o StrictHostKeyChecking=yes -q"
+else
+    SSH_OPTS="-i ${SSH_KEY} -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -q"
+fi
 SCP_OPTS="${SSH_OPTS} -P ${SSH_PORT}"   # scp 端口用大写 -P
 SSH_OPTS="${SSH_OPTS} -p ${SSH_PORT}"   # ssh 端口用小写 -p
 
@@ -68,7 +72,12 @@ docker push ${IMAGE_TAG}
 # 2. 同步配置文件
 echo "📦 [2/4] 正在同步 Caddyfile、docker-compose.yml 与 .env 到 VM..."
 # 自动通过 gcloud 刷新与同步 SSH 公钥元数据
-gcloud compute ssh ${VM_NAME} --zone=${VM_ZONE} --ssh-flag="-p ${SSH_PORT}" --command="true" --quiet
+if [ "${AIFRIENDS_STRICT_SSH:-false}" = "true" ]; then
+    gcloud compute ssh ${VM_NAME} --zone=${VM_ZONE} --ssh-flag="-p ${SSH_PORT}" \
+        --ssh-flag="-o StrictHostKeyChecking=yes" --command="true" --quiet
+else
+    gcloud compute ssh ${VM_NAME} --zone=${VM_ZONE} --ssh-flag="-p ${SSH_PORT}" --command="true" --quiet
+fi
 
 scp ${SCP_OPTS} Caddyfile ${VM_USER}@${VM_IP}:~/Caddyfile
 ssh ${SSH_OPTS} ${VM_USER}@${VM_IP} "mkdir -p ${REMOTE_PATH}/data"

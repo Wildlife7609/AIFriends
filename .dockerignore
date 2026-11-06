@@ -5,6 +5,7 @@
 **/.env*
 !**/.env.example
 **/*credentials*.json
+gha-creds-*.json
 
 # Python 缓存
 **/__pycache__/

@@ -57,8 +57,17 @@ function toggleFullscreen() {
 
 const modalStyle = computed(() => {
     if (props.friend?.character?.background_image) {
+        const image = `url(${props.friend.character.background_image})`
+        if (isFullscreen.value) {
+            return {
+                backgroundImage: `${image}, linear-gradient(rgba(0, 0, 0, 0.65), rgba(0, 0, 0, 0.65)), ${image}`,
+                backgroundSize: 'contain, cover, cover',
+                backgroundPosition: 'center',
+                backgroundRepeat: 'no-repeat',
+            }
+        }
         return {
-            backgroundImage: `url(${props.friend.character.background_image})`,
+            backgroundImage: image,
             backgroundSize: 'cover',
             backgroundPosition: 'center',
             backgroundRepeat: 'no-repeat',

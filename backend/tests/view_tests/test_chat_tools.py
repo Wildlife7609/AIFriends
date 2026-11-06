@@ -58,6 +58,18 @@ def test_prompt_follows_toggles():
     print("=== All prompt checks passed ===")
 
 
+def test_memory_prompt_identifies_user_as_the_subject():
+    from types import SimpleNamespace
+
+    friend = SimpleNamespace(character=SimpleNamespace(), memory='- Has a cat named Tofu')
+    prompt = _service(friend).build_prompt()
+    assert '[Long-term Memory About the User]' in prompt
+    assert 'facts about the user you are talking to, not facts about you' in prompt
+    assert '- Has a cat named Tofu' in prompt
+    friend.memory = '  '
+    assert '[Long-term Memory About the User]' not in _service(friend).build_prompt()
+
+
 def test_check_image_reports_failure():
     """后台生图失败后，CheckImageView 返回 failed 和原因；别人的消息查不到这个失败记录。"""
     print("=== Testing Image Failure Reporting ===")

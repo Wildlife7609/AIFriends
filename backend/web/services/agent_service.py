@@ -151,7 +151,12 @@ class AgentService:
 
         # 3. 长期记忆（仅在有记忆内容时拼接）
         if self.friend.memory and self.friend.memory.strip():
-            parts.append(f"[Long-term Memory]\n{self.friend.memory.strip()}")
+            parts.append(
+                "[Long-term Memory About the User]\n"
+                "The following are facts about the user you are talking to, not facts about you or your character. "
+                "Use them to personalize your responses; do not attribute them to yourself.\n"
+                f"{self.friend.memory.strip()}"
+            )
 
         # 4. 照片：只有用户为这一条消息点了 📷 才能发
         photo_rules = [

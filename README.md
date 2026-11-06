@@ -142,6 +142,19 @@ cd backend && python -m tests.run_all
 cd frontend && npm test
 ```
 
+### GitHub Actions CI/CD
+
+`.github/workflows/ci-cd.yml` runs frontend tests and a production build, plus backend migrations and tests, on pushes and pull requests. The backend job uses a fresh local SQLite database, local storage and mocked Gemini calls; it does not need a real API key.
+
+Production deployment is disabled until configured. Once enabled, a push to `main` deploys only after both CI jobs pass, using the existing `deploy.sh` checks and backup process. To enable it:
+
+1. Configure a Google Cloud Workload Identity Federation provider restricted to this repository and `main`, and a deployment service account with the Artifact Registry and Compute Engine permissions needed by `deploy.sh`. Allow the GitHub identity to impersonate that account. The VM must be reachable from GitHub-hosted runners and its existing registry access, credentials file and Docker Compose installation must work. See [Google's authentication action](https://github.com/google-github-actions/auth#workload-identity-federation-through-a-service-account).
+2. Create a GitHub Actions environment named `production`. Add repository variables `GCP_WORKLOAD_IDENTITY_PROVIDER` (full provider resource name) and `GCP_DEPLOY_SERVICE_ACCOUNT` (service-account email).
+3. Add environment secrets `PRODUCTION_ENV` (the complete production `backend/.env`, including the existing VM and project settings) and `SSH_KNOWN_HOSTS` (the VM's verified SSH host key in known_hosts format, for the public IP and configured port). Verify the host fingerprint through a trusted channel; do not blindly trust `ssh-keyscan` output. Never commit these values.
+4. Set the repository variable `ENABLE_PRODUCTION_DEPLOY` to `true` only when the configuration is ready. A new push to `main` will then run CI and deploy. Use GitHub environment protection rules if a deployment review is desired.
+
+The existing deploy script copies `PRODUCTION_ENV` and the repository's Caddy and Compose configuration to the VM. Keep the secret synchronized when production settings change. Its pre-deployment backup warns but does not stop deployment if backup fails; review the deployment logs and backup policy. The workflow has not configured cloud permissions or secrets by itself.
+
 ### Staging
 
 `./staging/start.sh` builds the same image as production and runs it at `http://localhost:8080` with its own data (`--reset` starts from an empty database; `./staging/stop.sh` stops it). `staging/CHECKLIST.md` lists what to check by hand before a release.
