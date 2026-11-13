@@ -1,4 +1,4 @@
-name: CI and deployment
+name: CI
 
 on:
   push:
@@ -43,52 +43,3 @@ jobs:
         working-directory: backend
       - run: python -m tests.run_all
         working-directory: backend
-
-  deploy:
-    needs: [frontend, backend]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.ENABLE_PRODUCTION_DEPLOY == 'true'
-    runs-on: ubuntu-latest
-    environment: production
-    concurrency:
-      group: production-deploy
-      cancel-in-progress: false
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - uses: actions/checkout@v4
-      - name: Ensure this is still the current main commit
-        run: test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
-      # Build before acquiring short-lived Google credentials. deploy.sh reuses these layers.
-      - name: Prebuild production image
-        run: docker build --provenance=false -t aifriends-ci-prebuild .
-      - uses: google-github-actions/auth@v3
-        with:
-          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
-      - uses: google-github-actions/setup-gcloud@v3
-      - name: Configure registry authentication
-        run: gcloud auth configure-docker us-west1-docker.pkg.dev --quiet
-      - name: Configure production environment and trusted host key
-        env:
-          PRODUCTION_ENV: ${{ secrets.PRODUCTION_ENV }}
-          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
-        run: |
-          test -n "$PRODUCTION_ENV" && test -n "$SSH_KNOWN_HOSTS"
-          umask 077
-          printf '%s\n' "$PRODUCTION_ENV" > backend/.env
-          mkdir -p "$HOME/.ssh"
-          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
-      - name: Install temporary SSH key on the production VM
-        run: python3 .github/vm_ssh_key.py add
-      - name: Build, verify, and deploy
-        env:
-          AIFRIENDS_STRICT_SSH: 'true'
-          AIFRIENDS_VM_SSH_KEY: 'true'
-        run: ./deploy.sh
-      - name: Remove temporary SSH key
-        if: always()
-        run: |
-          if test -f backend/.env && test -f "$HOME/.ssh/google_compute_engine.pub"; then
-            python3 .github/vm_ssh_key.py remove
-          fi

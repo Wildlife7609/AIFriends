@@ -72,10 +72,7 @@ docker push ${IMAGE_TAG}
 # 2. 同步配置文件
 echo "📦 [2/4] 正在同步 Caddyfile、docker-compose.yml 与 .env 到 VM..."
 # 自动通过 gcloud 刷新与同步 SSH 公钥元数据
-if [ "${AIFRIENDS_VM_SSH_KEY:-false}" = "true" ]; then
-    # CI installs a short-lived key in this VM's metadata before invoking us.
-    [ "${AIFRIENDS_STRICT_SSH:-false}" = "true" ] || { echo 'Strict SSH is required for CI'; exit 1; }
-elif [ "${AIFRIENDS_STRICT_SSH:-false}" = "true" ]; then
+if [ "${AIFRIENDS_STRICT_SSH:-false}" = "true" ]; then
     gcloud compute ssh ${VM_NAME} --zone=${VM_ZONE} --ssh-flag="-p ${SSH_PORT}" \
         --ssh-flag="-o StrictHostKeyChecking=yes" --command="true" --quiet
 else
