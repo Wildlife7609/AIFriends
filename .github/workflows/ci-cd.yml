@@ -79,7 +79,16 @@ jobs:
           printf '%s\n' "$PRODUCTION_ENV" > backend/.env
           mkdir -p "$HOME/.ssh"
           printf '%s\n' "$SSH_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+      - name: Install temporary SSH key on the production VM
+        run: python3 .github/vm_ssh_key.py add
       - name: Build, verify, and deploy
         env:
           AIFRIENDS_STRICT_SSH: 'true'
+          AIFRIENDS_VM_SSH_KEY: 'true'
         run: ./deploy.sh
+      - name: Remove temporary SSH key
+        if: always()
+        run: |
+          if test -f backend/.env && test -f "$HOME/.ssh/google_compute_engine.pub"; then
+            python3 .github/vm_ssh_key.py remove
+          fi
