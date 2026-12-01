@@ -28,6 +28,7 @@ class LoginView(APIView):
                     'msg': 'Login success.',
                     'data': {
                         'access_token': str(refresh.access_token),
+                        'has_usable_password': user.has_usable_password(),
                         # pyrefly: ignore [missing-attribute]
                         **user.userprofile.to_dict()
                     }

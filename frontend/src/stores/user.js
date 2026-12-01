@@ -8,6 +8,7 @@ export const useUserStore = defineStore('user', () => {
     const profile = ref('')
     const accessToken = ref('')
     const hasPulledUserInfo = ref(false)
+    const hasUsablePassword = ref(true)
 
     function isLogin() {
         return !!accessToken.value // 必须带value
@@ -22,6 +23,7 @@ export const useUserStore = defineStore('user', () => {
         username.value = data.username
         photo.value = data.photo
         profile.value = data.profile
+        if (typeof data.has_usable_password === 'boolean') hasUsablePassword.value = data.has_usable_password
     }
 
     function logout() {
@@ -30,6 +32,7 @@ export const useUserStore = defineStore('user', () => {
         photo.value = ''
         profile.value = ''
         accessToken.value = ''
+        hasUsablePassword.value = true
     }
 
     function setHasPulledUserInfo(value) {
@@ -47,6 +50,7 @@ export const useUserStore = defineStore('user', () => {
         setUserInfo,
         logout,
         hasPulledUserInfo,
+        hasUsablePassword,
         setHasPulledUserInfo,
     }
 })

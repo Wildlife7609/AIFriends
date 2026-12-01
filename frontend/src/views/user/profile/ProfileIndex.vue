@@ -140,7 +140,8 @@ async function saveChanges() {
                     <p class="text-base-content/60 mt-1">Change your account password securely.</p>
                 </div>
 
-                <Password @toast="showToast" />
+                <Password v-if="user.hasUsablePassword" @toast="showToast" />
+                <p v-else>Sign in with Google to access this account. Password setup is not yet available.</p>
             </div>
         </div>
 

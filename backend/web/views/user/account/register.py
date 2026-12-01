@@ -42,6 +42,7 @@ class RegisterView(APIView):
                 'msg': 'Register success.',
                 'data': {
                     'access_token': str(refresh_token.access_token),
+                    'has_usable_password': user.has_usable_password(),
                     # pyrefly: ignore [missing-attribute]
                     **user.userprofile.to_dict()
                 }

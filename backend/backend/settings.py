@@ -30,6 +30,10 @@ SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-dev-only-change-me')
 DEBUG = os.getenv('DEBUG', 'False') == 'True'
 # 注册开关：默认关闭，在 .env 中设置 ALLOW_REGISTRATION=True 开放注册
 ALLOW_REGISTRATION = os.getenv('ALLOW_REGISTRATION', 'False') == 'True'
+GOOGLE_OAUTH_CLIENT_ID = os.getenv('GOOGLE_OAUTH_CLIENT_ID', '')
+GOOGLE_OAUTH_CLIENT_SECRET = os.getenv('GOOGLE_OAUTH_CLIENT_SECRET', '')
+GOOGLE_LOGIN_ENABLED = (os.getenv('GOOGLE_LOGIN_ENABLED', 'False') == 'True'
+                        and bool(GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET))
 # 加密用户 Gemini API Key 的 Fernet 密钥，与 SECRET_KEY 分开，便于各自更换（web/checks.py 校验）
 GEMINI_KEY_ENCRYPTION_KEY = os.getenv('GEMINI_KEY_ENCRYPTION_KEY', '')
 ALLOWED_HOSTS = os.getenv('ALLOWED_HOSTS', '127.0.0.1,localhost,aifriends.de5.net').split(',')
@@ -46,6 +50,10 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'allauth',
+    'allauth.account',
+    'allauth.socialaccount',
+    'allauth.socialaccount.providers.google',
     'rest_framework',
     'rest_framework_simplejwt.token_blacklist',
     'web',
@@ -59,9 +67,26 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'allauth.account.middleware.AccountMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
+
+# Do not authenticate or connect existing accounts merely because an external
+# provider reports the same email address.
+SOCIALACCOUNT_EMAIL_AUTHENTICATION = False
+SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = False
+SOCIALACCOUNT_STORE_TOKENS = False
+SOCIALACCOUNT_ADAPTER = 'web.services.google_auth.GoogleSocialAdapter'
+ACCOUNT_UNIQUE_EMAIL = False
+ACCOUNT_EMAIL_VERIFICATION = 'none'
+SOCIALACCOUNT_PROVIDERS = {
+    'google': {
+        'APP': {'client_id': GOOGLE_OAUTH_CLIENT_ID, 'secret': GOOGLE_OAUTH_CLIENT_SECRET, 'key': ''},
+        'SCOPE': ['openid', 'profile', 'email'],
+        'OAUTH_PKCE_ENABLED': True,
+    },
+}
 
 TEMPLATES = [
     {
@@ -247,6 +272,9 @@ else:
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
+    'filters': {
+        'redact_oauth_callback': {'()': 'web.utils.logging.RedactOAuthCallback'},
+    },
     'formatters': {
         'chat': {
             'format': '[{asctime}] [{levelname}]{message}',
@@ -268,6 +296,7 @@ LOGGING = {
         'app_console': {
             'class': 'logging.StreamHandler',
             'formatter': 'app',
+            'filters': ['redact_oauth_callback'],
         },
         # 丢弃。不能只写 'handlers': []：没有任何 handler 的日志会被 Python 的兜底输出照样打印出来
         'null': {
@@ -275,6 +304,11 @@ LOGGING = {
         },
     },
     'loggers': {
+        'django.server': {
+            'handlers': ['app_console'],
+            'level': 'INFO',
+            'propagate': False,
+        },
         'chat': {
             'handlers': ['console'],
             'level': 'INFO',

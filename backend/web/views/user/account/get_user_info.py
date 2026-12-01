@@ -15,7 +15,10 @@ class GetUserInfoView(APIView):
             return Response({
                 'result': True,
                 'msg': 'Success',
-                'data': request.user.userprofile.to_dict()
+                'data': {
+                    **request.user.userprofile.to_dict(),
+                    'has_usable_password': request.user.has_usable_password(),
+                }
             })
         except Exception as e:
             logger.error("GetUserInfo exception: %s", e, exc_info=True)

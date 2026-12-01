@@ -1,17 +1,35 @@
 <script setup>
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, onMounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useBackgroundStore } from '@/stores/background'
 import api from '@/js/http/api'
 
 const router = useRouter()
+const route = useRoute()
 const user = useUserStore()
 const background = useBackgroundStore()
 const username = ref('')
 const password = ref('')
 const errorMessage = ref('')
 const isLoading = ref(false)
+const googleEnabled = ref(false)
+const csrfToken = ref('')
+
+onMounted(async () => {
+    const messages = {
+        signup_closed: 'Registration is currently unavailable.',
+        google_cancelled: 'Google sign-in was cancelled.',
+        google_state_invalid: 'The sign-in request expired. Please try again.',
+        google_error: 'Google sign-in failed. Please try again.',
+    }
+    if (route.query.error) errorMessage.value = messages[route.query.error] || 'Google sign-in failed. Please try again.'
+    try {
+        const { data } = await api.get('/api/user/account/google/config/')
+        googleEnabled.value = data.enabled
+        csrfToken.value = data.csrf_token
+    } catch { /* Existing username sign-in remains available. */ }
+})
 
 async function handleLogin() {
     errorMessage.value = ''
@@ -85,6 +103,15 @@ async function handleLogin() {
                     Login
                 </button>
             </form>
+
+            <div v-if="googleEnabled" class="mt-4">
+                <div class="divider">or</div>
+                <form action="/accounts/google/login/" method="post">
+                    <input type="hidden" name="csrfmiddlewaretoken" :value="csrfToken" />
+                    <button type="submit" class="btn w-full">Continue with Google</button>
+                </form>
+                <p class="text-sm text-base-content/70 mt-2">The first sign-in with an unlinked Google account creates a separate account. Linking an existing account is not currently available.</p>
+            </div>
 
             <!-- Footer -->
             <div class="flex items-center justify-between mt-4 text-sm">

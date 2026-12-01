@@ -3,6 +3,7 @@ from django.db import transaction
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
+from allauth.socialaccount.models import SocialAccount
 
 from web.models.character import Character
 from web.models.friend import Friend
@@ -31,11 +32,18 @@ class DeleteAccountView(APIView):
 
     def post(self, request):
         user = request.user
-        if not user.check_password(request.data.get('password', '')):
-            return Response({'result': False, 'msg': 'Incorrect password.'}, status=400)
         if user.is_superuser:
             # 管理员账号只能在服务器上处理，避免误删
             return Response({'result': False, 'msg': "Admin accounts can't be deleted here."}, status=400)
+        if user.has_usable_password():
+            if not user.check_password(request.data.get('password', '')):
+                return Response({'result': False, 'msg': 'Incorrect password.'}, status=400)
+        else:
+            if not SocialAccount.objects.filter(user=user, provider='google').exists():
+                return Response({'result': False, 'msg': 'Account deletion is unavailable.'}, status=400)
+            confirmation = request.data.get('username_confirmation', '')
+            if not isinstance(confirmation, str) or confirmation.strip() != user.username:
+                return Response({'result': False, 'msg': 'Username confirmation does not match.'}, status=400)
         try:
             user_id = user.id
             with transaction.atomic():

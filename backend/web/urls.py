@@ -12,6 +12,7 @@ from web.views.user.account.delete_account import DeleteAccountView
 from web.views.user.profile.update import UpdateProfileView
 from web.views.user.gemini_key import GeminiKeyView
 from web.views.user.background import BackgroundView, BackgroundGenerateView
+from web.services.google_auth import GoogleConfigView
 
 # ── 2. Character CRUD Views ──────────────────────────────────────────
 from web.views.create.character.create import CharacterCreateView
@@ -37,6 +38,7 @@ from web.views.friend.message.tts import MessageTTSView
 urlpatterns = [
     # ── 1. User & Account ──────────────────────────────────────────
     path('api/user/account/login/', LoginView.as_view(), name='user_account_login'),
+    path('api/user/account/google/config/', GoogleConfigView.as_view(), name='google_config'),
     path('api/user/account/register/', RegisterView.as_view(), name='user_account_register'),
     path('api/user/account/logout/', LogoutView.as_view(), name='user_account_logout'),
     path('api/user/account/refresh_token/', RefreshTokenView.as_view(), name='user_account_token_refresh'),

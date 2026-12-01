@@ -17,4 +17,5 @@ timeout = 120
 # 访问日志输出到 stdout，由 docker logs 收集（docker-compose 已限制日志总量）
 accesslog = '-'
 # 请求经 Cloudflare → Caddy 转发，真实客户端 IP 在 CF-Connecting-IP 头中
-access_log_format = '%({cf-connecting-ip}i)s %(t)s "%(r)s" %(s)s %(b)s %(L)ss "%(a)s"'
+# Do not log query strings: OAuth callbacks include one-time authorization codes.
+access_log_format = '%({cf-connecting-ip}i)s %(t)s "%(m)s %(U)s %(H)s" %(s)s %(b)s %(L)ss "%(a)s"'

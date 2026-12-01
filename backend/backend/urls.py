@@ -15,12 +15,32 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.contrib import admin
-from django.urls import path, include
+from django.urls import path, include, re_path
 from django.conf import settings
 from django.conf.urls.static import static
+from django.http import Http404, HttpResponseNotFound
+
+
+def google_route(view):
+    def guarded(request, *args, **kwargs):
+        if not settings.GOOGLE_LOGIN_ENABLED:
+            raise Http404
+        return view(request, *args, **kwargs)
+    return guarded
+
+
+def accounts_unavailable(request):
+    return HttpResponseNotFound()
+
+
+from web.services.google_auth import google_start, google_callback, google_bridge
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path('accounts/google/login/', google_route(google_start), name='google_login'),
+    path('accounts/google/login/callback/', google_route(google_callback), name='google_callback'),
+    re_path(r'^accounts/', accounts_unavailable, name='accounts_unavailable'),
+    path('api/user/account/google/bridge/', google_route(google_bridge), name='google_bridge'),
     path('', include('web.urls')),  # 引入web应用的路由
 ]
 

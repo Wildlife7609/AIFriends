@@ -7,7 +7,7 @@ const CONFIG_API = {
 }
 
 if (platform === 'vue') {
-    CONFIG_API.HTTP_URL = 'http://127.0.0.1:8000'
+    CONFIG_API.HTTP_URL = '' // Vite proxies API requests so OAuth cookies use the same origin
     CONFIG_API.VAD_URL = 'http://localhost:5173/vad/'
 } else if (platform === 'cloud') {
     CONFIG_API.HTTP_URL = '' // 生产环境使用相对路径（由 Caddy 网关代理到后端）

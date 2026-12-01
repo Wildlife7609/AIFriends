@@ -130,6 +130,14 @@ npm run dev
 
 Visit `http://localhost:5173`, sign up, then add your Gemini API key on the Profile page.
 
+### Optional Google sign-in
+
+Google sign-in is disabled by default. To test it, create a separate Google OAuth **Web application** client and add `http://localhost:5173/accounts/google/login/callback/` as an authorized redirect URI. In `backend/.env`, set `GOOGLE_LOGIN_ENABLED=True`, `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET`; use `DEBUG=True` for local HTTP. Keep the secret out of source control. If credentials are missing, username/password sign-in remains available. New Google accounts also require `ALLOW_REGISTRATION=True`.
+
+The first login with an unlinked Google account creates a separate AIFriends account, even when another account has the same email. Self-service linking and password recovery are not currently available. Google-only users can delete their account by confirming their username; deleting a character also removes other users' conversations with that character.
+
+This integration sets `ACCOUNT_UNIQUE_EMAIL=False` because Google identities with the same email must be able to create independent accounts. Apply allauth migrations with that setting from the start. Before deploying, verify a production database backup, rehearse migration on a protected isolated copy with the release image and settings, and check that the `account_emailaddress` table has no global or conditional unique constraint on email alone. A per-user `(user_id, email)` constraint is compatible. If allauth migrations were previously applied under a different setting, inspect and resolve the schema before enabling Google sign-in. Verify OAuth consent, HTTPS cookies and the privacy policy in staging before release; see [the M1 release checklist](docs/google-login-m1.md).
+
 ---
 
 ## 🧪 Testing

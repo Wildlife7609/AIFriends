@@ -28,7 +28,12 @@ from django.conf import settings  # noqa: E402
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 VIEW_TESTS_DIR = Path(__file__).resolve().parent / 'view_tests'
-DJANGO_TEST_MODULES = ['tests.test_tts_utils']
+DJANGO_TEST_MODULES = [
+    'tests.test_tts_utils',
+    'tests.test_account_deletion_cascade',
+    'tests.test_google_login_scaffold',
+    'tests.test_google_login_flow',
+]
 
 
 def run_function_tests():

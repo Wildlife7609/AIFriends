@@ -13,18 +13,23 @@ const confirmDialog = useConfirmStore()
 const toast = useToastStore()
 
 const password = ref('')
+const usernameConfirmation = ref('')
 const isDeleting = ref(false)
 
 async function handleDelete() {
-    if (!password.value) {
+    if (user.hasUsablePassword && !password.value) {
         emit('toast', 'Please enter your password', false)
+        return
+    }
+    if (!user.hasUsablePassword && usernameConfirmation.value.trim() !== user.username) {
+        emit('toast', 'Please enter your username to confirm', false)
         return
     }
     try {
         isDeleting.value = true
         // 先查清楚会删掉什么：自己的角色会一起删除，别人和这些角色的聊天也会消失
         const { characters, others_chats } = (await api.get('/api/user/account/delete/')).data.data
-        let message = 'Your profile, chats, Gemini API key and everything else in your account will be permanently deleted.'
+        let message = 'Your profile, chats, long-term memories, Gemini API key and everything else in your account will be permanently deleted.'
         if (characters > 0) {
             message += `\n\nThe ${characters} character${characters > 1 ? 's' : ''} you created will be deleted too`
             message += others_chats > 0
@@ -35,7 +40,9 @@ async function handleDelete() {
         const ok = await confirmDialog.ask({ title: 'Delete your account?', message, confirmText: 'Delete account' })
         if (!ok) return
 
-        const res = await api.post('/api/user/account/delete/', { password: password.value })
+        const res = await api.post('/api/user/account/delete/', user.hasUsablePassword
+            ? { password: password.value }
+            : { username_confirmation: usernameConfirmation.value })
         if (res.data.result) {
             user.logout()
             toast.show('Your account has been deleted')
@@ -48,6 +55,7 @@ async function handleDelete() {
     } finally {
         isDeleting.value = false
         password.value = ''
+        usernameConfirmation.value = ''
     }
 }
 </script>
@@ -55,11 +63,14 @@ async function handleDelete() {
 <template>
     <form @submit.prevent="handleDelete">
         <p class="text-base-content/70">
-            Permanently delete your account, your characters and all your chats. Enter your password to continue.
+            Permanently delete your account, your characters, chats and long-term memories. Other users' chats with your characters will also be deleted.
         </p>
+        <p v-if="!user.hasUsablePassword" class="mt-3">Type your username to confirm: <strong class="select-all">{{ user.username }}</strong></p>
         <div class="flex flex-col sm:flex-row gap-4 mt-4">
-            <input v-model="password" type="password" autocomplete="current-password" placeholder="Your password"
+            <input v-if="user.hasUsablePassword" v-model="password" type="password" autocomplete="current-password" placeholder="Your password"
                 class="input input-bordered w-full sm:max-w-xs" />
+            <input v-else v-model="usernameConfirmation" type="text" aria-label="Confirm your username" autocomplete="off"
+                placeholder="Enter your username" class="input w-full sm:max-w-xs" />
             <button type="submit" :disabled="isDeleting" class="btn btn-error btn-outline px-6">
                 <span v-if="isDeleting" class="loading loading-spinner loading-xs"></span>
                 Delete Account

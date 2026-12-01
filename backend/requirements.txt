@@ -4,6 +4,7 @@ djangorestframework==3.17.1
 djangorestframework-simplejwt==5.5.1
 django-cors-headers==4.9.0
 python-dotenv==1.2.2
+django-allauth[socialaccount]==65.22.1
 
 # Database & Storage
 psycopg[binary]==3.3.4
