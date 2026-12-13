@@ -2,6 +2,12 @@ services:
   web:
     image: us-west1-docker.pkg.dev/${GCP_PROJECT}/aifriends-repo/aifriends:latest
     restart: unless-stopped
+    # 服务器是 e2-micro（1 GB 内存 + 2 GB swap，swap 在普通硬盘上，很慢）。web 要马上响应用户，禁止它进 swap：
+    # memswap_limit 等于 mem_limit 就是 swap 额度为 0。以前 web 空闲时被换出去，下一个请求要等约 9 秒。
+    # 代价：超过上限会被直接杀掉再自动重启（不会变慢）。平时约 240 MB，700 MB 留了足够余量，
+    # 部署前的数据库备份（deploy.sh 在 web 里另起一个进程，约 200 MB）也放得下。用 docker stats 看实际峰值再调
+    mem_limit: 700m
+    memswap_limit: 700m
     logging:
       driver: "json-file"
       options:
@@ -20,5 +26,31 @@ services:
     volumes:
       # 静态文件：宿主机目录名必须是 "static"，与 Caddyfile 的 /static/* 前缀一致
       - /var/www/aifriends/static:/app/staticfiles
+      - ./data:/app/data
+      - ./gcp-credentials.json:/app/gcp-credentials.json:ro
+
+  # 后台任务（背景资料索引、长期记忆、删除文件，见 backend/web/tasks.py）。
+  # 和 web 用同一个镜像、同一份配置和数据库；任务存在数据库里，重启不会丢。
+  # 新版本第一次启动时，如果 web 还没跑完迁移，worker 会因为缺表退出，由 restart 自动重新启动。
+  worker:
+    image: us-west1-docker.pkg.dev/${GCP_PROJECT}/aifriends-repo/aifriends:latest
+    restart: unless-stopped
+    command: ["python", "manage.py", "db_worker", "--interval", "1"]
+    # 部署时先收到 SIGTERM：停止领新任务，把手上这个做完再退出。给它 2 分钟（一份 20 万字的背景资料一般够用）；
+    # 超时被强制杀掉的索引会在 10 分钟后显示为失败，作者点 Retry 即可（见 web/services/lore_service.py）
+    stop_grace_period: 2m
+    # worker 晚几秒没人察觉，允许进 swap（不设内存上限）。真到内存耗尽时让系统先杀 worker、保住 web：
+    # 被杀时做到一半的背景资料索引会显示为失败、可以重试
+    oom_score_adj: 500
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "3"
+    env_file:
+      - .env
+    environment:
+      GOOGLE_APPLICATION_CREDENTIALS: /app/gcp-credentials.json
+    volumes:
       - ./data:/app/data
       - ./gcp-credentials.json:/app/gcp-credentials.json:ro

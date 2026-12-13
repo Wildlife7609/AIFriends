@@ -1,5 +1,4 @@
 import os
-import time
 import django
 
 # Initialize Django environment
@@ -7,7 +6,8 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "backend.settings")
 django.setup()
 
 from web.models.character import Character
-from web.utils.vector_db import query_character_lore, index_character_lore
+from web.services.lore_service import run_indexing
+from web.utils.vector_db import query_character_lore
 from tests.diagnostics.diag_utils import load_test_key, refuse_if_shared_storage
 
 # 用法：USE_GCS=False python -m tests.diagnostics.test_lancedb_rag
@@ -19,8 +19,8 @@ def run_lancedb_rag_test():
     
     1. 获取一个已有的角色进行背景设定的写入测试。
     2. 保存原先的角色设定 states (lore_text, lore_status, lore_error)。
-    3. 将一段特定的介绍信息写入角色的 lore_text，并触发背景索引函数 `index_character_lore`。
-    4. 轮询并等待背景索引状态在数据库中变为 'success'。
+    3. 将一段特定的介绍信息写入角色的 lore_text，并直接执行索引流程 `run_indexing`（不经过后台任务队列）。
+    4. 确认索引状态变为 'success'。
     5. 成功后，使用 query_character_lore 模块进行 2 组语义相似度查询（关于技能和喜好），确认结果是否能正确召回特定的关键词。
     6. 测试完毕后还原角色的原始数据状态。
     """
@@ -54,33 +54,16 @@ def run_lancedb_rag_test():
             "五条悟非常喜欢吃甜食，特别是喜久福。他的眼睛是苍天之瞳（六眼），平时总是戴着眼罩。"
         )
         
-        print("\n[Step 1] Triggering background vector indexing...")
+        print("\n[Step 1] Running vector indexing...")
         detail.lore_text = test_lore
         detail.save()
-        index_character_lore(character.id, test_lore, API_KEY)
-        
-        # 3. 轮询数据库中的索引状态
-        print("[Step 2] Polling background thread status...")
-        max_attempts = 15
-        success = False
-        
-        for attempt in range(1, max_attempts + 1):
-            character.refresh_from_db()
-            print(f"  Attempt {attempt}/{max_attempts}: status={character.lore_status}")
-            
-            if character.lore_status == 'success':
-                success = True
-                break
-            elif character.lore_status == 'failed':
-                print(f"❌ Indexing Failed! Error: {character.lore_error}")
-                break
-                
-            time.sleep(1)
-            
-        if not success:
-            print("❌ Error: Indexing did not complete within timeout.")
+        run_indexing(character.id, api_key=API_KEY)
+
+        character.refresh_from_db()
+        if character.lore_status != 'success':
+            print(f"❌ Indexing Failed! status={character.lore_status} error={character.lore_error}")
             return
-            
+
         print("✅ Indexing succeeded!")
         
         # 4. 进行向量数据库相似度召回测试

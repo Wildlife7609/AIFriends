@@ -3,8 +3,9 @@ from django.db import transaction
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from web.models.character import Character, CharacterDetail
-from web.utils.vector_db import index_character_lore_for_author
+from web.models.character import Character, CharacterDetail, LORE_MAX_CHARS, LORE_TOO_LONG_MSG
+from web.services import lore_service
+from web.tasks import delete_storage_files
 from web.utils.uploads import AVATAR_SIDE, BACKGROUND_SIDE, PREVIEW_SIDE, InvalidUpload, cleaned_upload
 
 logger = logging.getLogger('django')
@@ -39,6 +40,13 @@ class CharacterUpdateView(APIView):
             new_photo = cleaned_upload(request, 'photo', 'Photo', AVATAR_SIDE)
             new_background = cleaned_upload(request, 'background_image', 'Background image', BACKGROUND_SIDE)
             new_preview = cleaned_upload(request, 'preview_image', 'Preview image', PREVIEW_SIDE)
+
+            # 背景资料超长时在改动任何数据之前拒绝。只检查新提交的内容：上限出现之前存下的超长资料原样保存不受影响
+            if 'lore_text' in request.data:
+                submitted_lore = request.data.get('lore_text', '').strip()
+                saved_lore = character.detail.lore_text if hasattr(character, 'detail') else ''
+                if len(submitted_lore) > LORE_MAX_CHARS and submitted_lore != saved_lore:
+                    return Response({'result': False, 'msg': LORE_TOO_LONG_MSG}, status=400)
 
             # 3. Get-or-create the detail row (safe for older characters without a detail record)
             detail = getattr(character, 'detail', None)
@@ -110,10 +118,9 @@ class CharacterUpdateView(APIView):
             lore_changed = False
             if 'lore_text' in request.data:
                 new_lore = request.data.get('lore_text', '').strip()
-                if detail.lore_text != new_lore or character.lore_status == 'failed':
+                if lore_service.needs_indexing(character, detail.lore_text, new_lore):
                     detail.lore_text = new_lore
                     detail_fields_to_update.append('lore_text')
-                    character.lore_status = 'pending'
                     lore_changed = True
 
             if detail_fields_to_update:
@@ -122,24 +129,16 @@ class CharacterUpdateView(APIView):
             # 6. Save Character (auto_now=True automatically updates update_time)
             character.save()
 
-            # 7. Asynchronously delete old replaced asset files in background thread pool (zero HTTP response latency)
-            from web.signals import _cleanup_executor, _async_remove_storage_file
+            # 7. Delete the replaced files in the background. Enqueued in this transaction: if saving fails and rolls
+            # back, the task is dropped too and the old files (still in use) are kept
+            old_files = [name for name in (old_photo, old_background, old_preview) if name]
+            if old_files:
+                delete_storage_files.enqueue(old_files)
 
-            def _cleanup_old_files():
-                if old_photo:
-                    _cleanup_executor.submit(_async_remove_storage_file, old_photo, "old character photo")
-                if old_background:
-                    _cleanup_executor.submit(_async_remove_storage_file, old_background, "old character background")
-                if old_preview:
-                    _cleanup_executor.submit(_async_remove_storage_file, old_preview, "old character preview image")
-
-            transaction.on_commit(_cleanup_old_files)
-
-            # 8. Trigger vector indexing asynchronously if lore changed. Only after commit: the indexing thread
-            # reads the lore over its own connection, and gives up if it still sees the old text
+            # 8. Re-index the lore in the background. Must come after character.save(), which would otherwise write
+            # the old lore status back
             if lore_changed:
-                lore_text = detail.lore_text
-                transaction.on_commit(lambda: index_character_lore_for_author(character.id, lore_text, request.user))
+                lore_service.schedule_indexing(character.id)
 
             return Response({
                 'result': True,

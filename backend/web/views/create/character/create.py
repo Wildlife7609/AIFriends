@@ -3,8 +3,8 @@ from django.db import transaction
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from web.models.character import Character, CharacterDetail
-from web.utils.vector_db import index_character_lore_for_author
+from web.models.character import Character, CharacterDetail, LORE_MAX_CHARS, LORE_TOO_LONG_MSG
+from web.services import lore_service
 from web.utils.uploads import AVATAR_SIDE, BACKGROUND_SIDE, PREVIEW_SIDE, InvalidUpload, cleaned_upload
 
 logger = logging.getLogger('django')
@@ -18,6 +18,10 @@ class CharacterCreateView(APIView):
             # 1. Required fields validation
             name = request.data.get('name', '').strip()[:50]
             profile = request.data.get('profile', '').strip()[:500]
+            # 背景资料超长就直接拒绝，不再去处理上传的图片
+            lore_text = request.data.get('lore_text', '').strip()
+            if len(lore_text) > LORE_MAX_CHARS:
+                return Response({'result': False, 'msg': LORE_TOO_LONG_MSG}, status=400)
             # 只接受真正的图片，重新保存为 JPEG/PNG（见 web/utils/uploads.py）
             photo = cleaned_upload(request, 'photo', 'Photo', AVATAR_SIDE)
             background_image = cleaned_upload(request, 'background_image', 'Background image', BACKGROUND_SIDE)
@@ -62,7 +66,6 @@ class CharacterCreateView(APIView):
             )
 
             # 5. Create CharacterDetail
-            lore_text = request.data.get('lore_text', '').strip()
             CharacterDetail.objects.create(
                 character=character,
                 prompt=request.data.get('prompt', '').strip(),
@@ -71,9 +74,10 @@ class CharacterCreateView(APIView):
                 preview_image=preview_image,
             )
 
-            # 6. Trigger vector indexing
+            # 6. Index the lore in the background (the task is enqueued in this transaction, so it only runs if the
+            # character is actually saved)
             if lore_text:
-                transaction.on_commit(lambda: index_character_lore_for_author(character.id, lore_text, request.user))
+                lore_service.schedule_indexing(character.id)
 
             return Response({
                 'result': True,

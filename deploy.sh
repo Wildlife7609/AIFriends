@@ -27,8 +27,10 @@ VM_ZONE=${VM_ZONE:-us-west1-a}
 SSH_PORT=${SSH_PORT:-22}   # 若未设置则默认 22
 REMOTE_PATH="/home/${VM_USER}/aifriends"
 COMPOSE="docker compose --project-directory ${REMOTE_PATH} -f ${REMOTE_PATH}/docker-compose.yml"
-# 每天 UTC 10:15（太平洋时间凌晨 3 点左右）备份一次，再清理过期的登录 token（每次刷新都会新增记录），结果追加到 backup.log
-BACKUP_CRON="15 10 * * * { date -u; ${COMPOSE} exec -T web python manage.py backup_db; ${COMPOSE} exec -T web python manage.py flushexpiredtokens; } >> ${REMOTE_PATH}/backup.log 2>&1"
+# 每天 UTC 10:15（太平洋时间凌晨 3 点左右）备份一次，再清理过期的登录 token（每次刷新都会新增记录）和已完成的后台任务记录
+# （成功的留 14 天、失败的留 30 天，方便排查），结果追加到 backup.log。
+# 在 worker 容器里执行：web 设了内存上限、不能用 swap（见 docker-compose.yml），维护工作不占它的内存
+BACKUP_CRON="15 10 * * * { date -u; ${COMPOSE} exec -T worker python manage.py backup_db; ${COMPOSE} exec -T worker python manage.py flushexpiredtokens; ${COMPOSE} exec -T worker python manage.py prune_db_task_results --min-age-days 14 --failed-min-age-days 30; } >> ${REMOTE_PATH}/backup.log 2>&1"
 IMAGE_TAG="us-west1-docker.pkg.dev/${GCP_PROJECT}/aifriends-repo/aifriends:latest"
 
 # 动态获取 VM 公网 IP（无需硬编码）
@@ -92,6 +94,10 @@ fi
 echo "🔄 [3/4] 在 VM 上拉取最新镜像、更新静态资源并重启服务..."
 ssh ${SSH_OPTS} ${VM_USER}@${VM_IP} bash << EOF
     set -e  # 任何一步失败就停止，并让本机的部署脚本也报错退出
+    # 内存充足时尽量不把进程内存换到 swap（swap 在普通硬盘上，换回来很慢）。
+    # 默认 60 时，空闲的 web 会被换出去，下一个请求要等约 9 秒。写进 sysctl.d，重启后仍然有效
+    echo 'vm.swappiness=10' | sudo tee /etc/sysctl.d/99-aifriends-swap.conf > /dev/null
+    sudo sysctl -q -p /etc/sysctl.d/99-aifriends-swap.conf
     # 覆盖并加载最新 Caddyfile
     if [ -f ~/Caddyfile ]; then
         sudo mv ~/Caddyfile /etc/caddy/Caddyfile
@@ -99,7 +105,8 @@ ssh ${SSH_OPTS} ${VM_USER}@${VM_IP} bash << EOF
         sudo systemctl reload caddy
     fi
 
-    # 部署前先备份数据库：新版本的数据库迁移出问题时可以恢复
+    # 部署前先备份数据库：新版本的数据库迁移出问题时可以恢复。
+    # 在 web 里执行（不是 worker）：第一次部署带 worker 的版本时，worker 容器还不存在
     if [ -n "${DB_BACKUP_BUCKET}" ]; then
         # < /dev/null：这段脚本是通过标准输入交给远端 bash 的，exec 会读取标准输入，
         # 不加的话会把后面所有命令"吃掉"，导致后面的步骤悄悄不执行

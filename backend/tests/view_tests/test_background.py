@@ -129,13 +129,10 @@ def test_background_image_upload():
 
 
 def test_account_deletion_removes_background():
-    """删除账号时，自定义背景图和头像一样被删掉（signals.cleanup_user_assets，事务提交后在后台线程里删）。"""
+    """删除账号时，自定义背景图和头像一样被删掉（signals.cleanup_user_assets 投递后台任务，测试里任务当场执行）。"""
     print("=== Testing Account Deletion Removes Background ===")
     storage, patches = _patched_storage()
-    with transaction.atomic(), patches[0], \
-            patch('web.signals.default_storage', storage), \
-            patch('web.signals.transaction.on_commit', lambda fn: fn()), \
-            patch('web.signals._cleanup_executor.submit', lambda fn, *args: fn(*args)):
+    with transaction.atomic(), patches[0], patch('web.tasks.default_storage', storage):
         user = User.objects.create_user(username='tmp_bg_delete', password='x')
         _upload(user, image=_png())
         name = UserProfile.objects.get(user=user).background_image.name

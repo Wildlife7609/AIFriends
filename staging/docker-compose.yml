@@ -15,6 +15,19 @@ services:
       - ${STAGING_DIR}/media:/app/media
       - staticfiles:/app/staticfiles
 
+  # 后台任务 worker：和线上一样，用同一个镜像、同一份数据（见根目录 docker-compose.yml 的说明）
+  worker:
+    image: aifriends:staging
+    restart: unless-stopped
+    command: ["python", "manage.py", "db_worker", "--interval", "1"]
+    stop_grace_period: 2m
+    env_file:
+      - ${STAGING_DIR}/staging.env
+    volumes:
+      - ${STAGING_DIR}/data:/app/data
+      - ${STAGING_DIR}/lancedb:/app/lancedb
+      - ${STAGING_DIR}/media:/app/media
+
   caddy:
     image: caddy:2.11
     restart: unless-stopped

@@ -111,6 +111,10 @@ python manage.py migrate
 
 # Start Django development server
 python manage.py runserver 8000
+
+# In a second terminal: run the background task worker
+# (lore indexing, long-term memory, file cleanup; see web/tasks.py)
+python manage.py db_worker
 ```
 
 ---
@@ -175,6 +179,7 @@ The project includes an automated deployment pipeline for Google Cloud Platform 
 - **Pre-flight checks**: Refuses to deploy with `DEBUG=True`, runs `manage.py check --deploy`, and makes sure no `.env`, credentials or database files ended up in the image.
 - **Database safety**: Backs up the database before each deploy; migrations run when the container starts. A daily backup goes to a private GCS bucket (see [docs/BACKUP.md](docs/BACKUP.md)).
 - **Gunicorn**: One worker with eight threads, sized for a small (1 GB) VM.
+- **Background worker**: A second container from the same image runs `manage.py db_worker`. Tasks (lore indexing, long-term memory, file cleanup) are stored in the database, so a restart or deploy doesn't lose them; on shutdown the worker finishes its current task first.
 - **Caddy Reverse Proxy**: Cloudflare Origin TLS termination, static asset compression (`encode gzip zstd`), and reverse proxying to Gunicorn.
 - **Docker Compose**: Container orchestration with log rotation and local loopback (`127.0.0.1:8000`) port binding.
 - **Verification**: After the restart, the script checks that the server runs exactly the image it just pushed.

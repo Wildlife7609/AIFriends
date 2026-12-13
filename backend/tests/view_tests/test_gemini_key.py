@@ -13,11 +13,11 @@ from django.db import transaction
 from django.test import RequestFactory
 from google.genai import errors as genai_errors
 from rest_framework.test import force_authenticate
-from web.models.character import Character
+from web.models.character import Character, CharacterDetail
 from web.models.friend import Friend
 from web.models.user import UserGeminiKey
 from web.utils import gemini_key
-from web.utils.vector_db import index_character_lore_for_author
+from web.services import lore_service
 from web.views.friend.chat import FriendChatView
 from web.views.user.gemini_key import GeminiKeyView
 
@@ -134,15 +134,21 @@ def test_ai_features_without_key():
         assert response.status_code == 400 and response.data['code'] == 'gemini_key_missing', response.data
         print("✅ 聊天: 400 gemini_key_missing")
 
-        index_character_lore_for_author(character.id, 'some lore', user)
+        # 没有 Key：索引任务把状态标记为 failed 并说明原因（向量库用假的，不碰磁盘）
+        CharacterDetail.objects.create(character=character, lore_text='some lore')
+        with patch('web.services.lore_service.vector_db.delete_character_lore_index'):
+            lore_service.run_indexing(character.id)
         character.refresh_from_db()
-        assert character.lore_status == 'failed' and 'Gemini API key' in character.lore_error
+        assert character.lore_status == 'failed' and 'Gemini API key' in character.lore_error, character.lore_error
         print("✅ 背景资料索引: 标记为 failed，并提示需要设置 Key")
 
         # 清空背景资料只是删除旧索引，不需要调用 AI，所以没有 Key 也能完成
-        with patch('web.utils.vector_db.index_character_lore') as index:
-            index_character_lore_for_author(character.id, '', user)
-        index.assert_called_once_with(character.id, '', None)
+        CharacterDetail.objects.filter(character=character).update(lore_text='')
+        with patch('web.services.lore_service.vector_db.delete_character_lore_index') as delete_index:
+            lore_service.run_indexing(character.id)
+        delete_index.assert_called_once_with(character.id)
+        character.refresh_from_db()
+        assert character.lore_status == 'success', character.lore_error
         print("✅ 清空背景资料: 不需要 Key，直接删除旧索引")
 
         transaction.set_rollback(True)

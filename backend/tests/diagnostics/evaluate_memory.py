@@ -24,7 +24,7 @@ from web.models.character import Character, CharacterDetail
 from web.models.friend import Friend, Message
 from web.services.agent_service import AgentService, _create_base_llm
 from web.utils.gemini_key import classify_gemini_error
-from web.views.friend.message.memory.update import update_memory
+from web.services.memory_service import update_memory
 from tests.diagnostics.diag_utils import load_test_key
 
 CASES = [

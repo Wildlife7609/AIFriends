@@ -35,6 +35,11 @@ watch(encoding, () => {
 
 const charCount = computed(() => modelValue.value ? modelValue.value.length : 0)
 
+// 上限以后端为准：必须和 backend/web/models/character.py 里的 LORE_MAX_CHARS 保持一致。
+// 这里只是提前提示，真正的拦截在后端
+const LORE_MAX_CHARS = 200000
+const isOverLimit = computed(() => charCount.value > LORE_MAX_CHARS)
+
 // Avoid UI lockup on large texts (>= 50k chars) by showing a truncated preview
 const isLargeText = computed(() => {
     return !!(modelValue.value && modelValue.value.length > 50000)
@@ -145,7 +150,7 @@ const showTipsModal = ref(false)
                     Writing Guide
                 </button>
             </h3>
-            <span class="text-xs text-base-content/60">Supports large settings/novels</span>
+            <span class="text-xs text-base-content/60">Up to {{ LORE_MAX_CHARS.toLocaleString() }} characters</span>
         </div>
 
         <!-- Encoding selection -->
@@ -224,6 +229,15 @@ const showTipsModal = ref(false)
             class="alert alert-error py-2 px-4 text-xs font-semibold flex gap-2">
             <CircleX class="shrink-0 h-4 w-4" />
             <span>{{ localError }}</span>
+        </div>
+
+        <!-- Over the length limit: the server will refuse to save it -->
+        <div v-if="isOverLimit" class="alert alert-error py-2 px-4 text-xs font-semibold flex gap-2">
+            <CircleX class="shrink-0 h-4 w-4" />
+            <span>
+                Lore is {{ charCount.toLocaleString() }} characters, over the {{ LORE_MAX_CHARS.toLocaleString() }} limit.
+                Keep the facts the character needs and remove the rest, otherwise it can't be saved.
+            </span>
         </div>
 
         <!-- Large text warning notices -->
@@ -326,7 +340,7 @@ const showTipsModal = ref(false)
                         <br />
                         1. <strong>Input Options</strong>: You can type or paste settings directly in the box below, or drag and drop/upload a <code>.txt</code> plain text file above.
                         <br />
-                        2. <strong>Size Limit & Lag Protection</strong>: If the text is under 50,000 characters, you can edit it directly in the box below. For texts over 50,000 characters, it will automatically switch to read-only preview mode to prevent browser lag.
+                        2. <strong>Size Limit &amp; Lag Protection</strong>: Lore can be up to {{ LORE_MAX_CHARS.toLocaleString() }} characters. If the text is under 50,000 characters, you can edit it directly in the box below. For texts over 50,000 characters, it will automatically switch to read-only preview mode to prevent browser lag.
                         <br />
                         3. <strong>Vector Database Indexing</strong>: Clicking "Save Changes" (or "Create Character") at the bottom of the page will automatically start background vector database indexing.
                     </p>

@@ -18,6 +18,7 @@ from pathlib import Path
 
 # 必须在 Django 加载配置之前设置：本地开发的 .env 用的是线上存储桶，测试一律改用本地存储
 os.environ['USE_GCS'] = 'False'
+os.environ['TASKS_IMMEDIATE'] = 'True'  # 后台任务在投递时当场执行，测试不需要单独的 worker 进程
 os.environ.pop('GEMINI_API_KEY', None)
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "backend.settings")
 

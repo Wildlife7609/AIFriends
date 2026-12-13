@@ -4,6 +4,16 @@ from django.db import models
 from web.models.user import UserProfile
 
 
+# 背景资料（lore）的长度上限，前后端以这里为准（前端 Lore.vue 里的同名常量要和它保持一致）。
+# 每次检索只取 3 段，资料越精炼效果越好；太长还会让索引调用很多次 embedding，烧作者的额度、容易撞上限流。
+# 以后不够用可以直接调大；调小会让已有的超长角色改不了背景资料，所以先从小的开始。
+LORE_MAX_CHARS = 200_000
+LORE_TOO_LONG_MSG = (
+    f"Lore is too long (max {LORE_MAX_CHARS:,} characters). "
+    "Keep the facts the character needs and remove the rest."
+)
+
+
 def _generate_upload_path(folder: str, user_id, filename: str) -> str:
     _, ext = os.path.splitext(filename)
     ext = ext.lstrip('.').lower() or 'jpg'
@@ -20,6 +30,14 @@ def background_image_upload_path(instance, filename):
 
 def preview_image_upload_path(instance, filename):
     return _generate_upload_path('preview_image', instance.character.author_id, filename)
+
+
+class LoreStatus(models.TextChoices):
+    """背景资料索引的状态。没有背景资料的角色一直停在 PENDING（前端不显示状态栏）。"""
+    PENDING = 'pending', 'Pending'      # 已投递索引任务，等 worker 执行
+    INDEXING = 'indexing', 'Indexing'   # worker 正在建索引
+    SUCCESS = 'success', 'Success'
+    FAILED = 'failed', 'Failed'
 
 
 class Character(models.Model):
@@ -41,8 +59,11 @@ class Character(models.Model):
     )
     tts_preset = models.JSONField(default=dict, blank=True)
     chat_count = models.IntegerField(default=0)
-    lore_status = models.CharField(max_length=20, default='pending')  # 'pending', 'indexing', 'success', 'failed'
+    lore_status = models.CharField(max_length=20, choices=LoreStatus.choices, default=LoreStatus.PENDING)
     lore_error = models.TextField(blank=True, default='')
+    # 索引状态最后一次有进展的时间（投递、开始、每处理完一批）。worker 被杀时状态会停在 pending/indexing，
+    # 长时间没有进展就当作被中断（见 web/services/lore_service.py）
+    lore_status_at = models.DateTimeField(null=True, blank=True)
 
     @property
     def photo_url(self):

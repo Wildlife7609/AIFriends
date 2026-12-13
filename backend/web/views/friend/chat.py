@@ -122,7 +122,6 @@ class FriendChatView(APIView):
                         dumped_input=dumped_input,
                         final_usage=final_usage,
                         model_usage=model_usage,
-                        api_key=api_key,
                     )
                     saved = True
                     return new_msg

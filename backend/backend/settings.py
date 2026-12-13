@@ -58,6 +58,7 @@ INSTALLED_APPS = [
     'rest_framework_simplejwt.token_blacklist',
     'web',
     'corsheaders',
+    'django_tasks_db',
 ]
 
 MIDDLEWARE = [
@@ -127,7 +128,15 @@ def configure_sqlite_wal(sender, connection, **kwargs):
         cursor.execute('PRAGMA journal_mode = WAL;')
         cursor.execute('PRAGMA synchronous = NORMAL;')
         cursor.execute('PRAGMA busy_timeout = 20000;')
-        cursor.execute('PRAGMA cache_size = -8000;')  # 针对 1核2G 内存分配 8MB 内存缓存，保障索引与热点数据常驻 RAM
+        cursor.execute('PRAGMA cache_size = -8000;')  # 服务器是 e2-micro（1 GB 内存），分配 8MB 内存缓存，保障索引与热点数据常驻 RAM
+
+# ── 后台任务（任务定义见 web/tasks.py）────────────────────────────────────
+# 任务存在数据库里，由单独的 worker 进程执行（python manage.py db_worker，部署时是 docker-compose 的 worker 服务）。
+# Web 进程重启不会丢任务。自动化测试设 TASKS_IMMEDIATE=True：任务在投递时当场执行，不需要 worker。
+if os.environ.get('TASKS_IMMEDIATE') == 'True':
+    TASKS = {'default': {'BACKEND': 'django.tasks.backends.immediate.ImmediateBackend'}}
+else:
+    TASKS = {'default': {'BACKEND': 'django_tasks_db.DatabaseBackend'}}
 
 # ── 4. 国际化与密码校验 ────────────────────────────────────────────────────
 LANGUAGE_CODE = 'en-us'

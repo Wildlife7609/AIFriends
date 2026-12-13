@@ -1,12 +1,11 @@
 import logging
-import threading
 from django.db import transaction
 from django.db.models import F
 from django.utils.timezone import now
 
 from web.models.character import Character
 from web.models.friend import Friend, Message, MessageLlmDetail
-from web.views.friend.message.memory.update import update_memory
+from web.tasks import update_friend_memory
 
 logger = logging.getLogger('chat')
 
@@ -29,7 +28,6 @@ class ChatHistoryService:
         dumped_input: str,
         final_usage: dict,
         model_usage: dict,
-        api_key: str,
     ) -> Message:
         input_tokens = _get_token_field(final_usage, 'input_tokens', 'prompt_tokens')
         output_tokens = _get_token_field(final_usage, 'output_tokens', 'completion_tokens')
@@ -76,11 +74,10 @@ class ChatHistoryService:
         # Increment Character chat count atomically
         Character.objects.filter(id=friend.character_id).update(chat_count=F('chat_count') + 1)
 
-        # Update memory every 10 conversations asynchronously after transaction commits
+        # Every 10 conversations, refresh the long-term memory in the background (with the chatting user's key,
+        # looked up when the task runs). Enqueued in this transaction, so it only runs if the message is saved
         if friend.message_count and friend.message_count % 10 == 0:
-            transaction.on_commit(
-                lambda: threading.Thread(target=update_memory, args=(friend, api_key), daemon=True).start()
-            )
+            update_friend_memory.enqueue(friend.id)
 
         return new_msg
 

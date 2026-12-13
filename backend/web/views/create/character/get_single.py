@@ -3,6 +3,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from web.models.character import Character
+from web.services import lore_service
 
 logger = logging.getLogger('django')
 
@@ -29,14 +30,15 @@ class CharacterGetSingleView(APIView):
                 }, status=404)
 
             # 2. Return status only if requested
+            lore_status, lore_error = lore_service.display_status(character)
             if only_status:
                 return Response({
                     'result': True,
                     'msg': 'Success',
                     'data': {
                         'id': character.id,
-                        'lore_status': character.lore_status,
-                        'lore_error': character.lore_error,
+                        'lore_status': lore_status,
+                        'lore_error': lore_error,
                     }
                 })
 
@@ -53,8 +55,8 @@ class CharacterGetSingleView(APIView):
                 'tags': character.tags,
                 'voice_id': character.voice_id,
                 'gender': character.gender,
-                'lore_status': character.lore_status,
-                'lore_error': character.lore_error,
+                'lore_status': lore_status,
+                'lore_error': lore_error,
                 'tts_preset': character.tts_preset or {},
                 'prompt': detail.prompt if detail else '',
                 'lore_text': detail.lore_text if detail else '',
