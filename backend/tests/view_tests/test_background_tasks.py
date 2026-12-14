@@ -14,7 +14,7 @@ from django.test import override_settings
 from django_tasks_db.models import DBTaskResult
 from web.models.character import Character, CharacterDetail
 from web.models.friend import Friend, Message
-from web.services.chat_history_service import ChatHistoryService
+from web.services.chat_history_service import finish_turn, start_turn
 from web.tasks import delete_storage_files, index_character_lore
 from web.utils.gemini_key import save_user_gemini_key
 from web.utils.vector_db import chunk_text
@@ -154,10 +154,8 @@ def test_memory_update_task():
         calls = []
 
         def save_turn():
-            ChatHistoryService.save_chat_to_db(
-                friend=friend, user_message_text='I have a cat named Mochi', ai_response_text='Cute!',
-                dumped_input='[]', final_usage={}, model_usage={},
-            )
+            turn = start_turn(friend, 'I have a cat named Mochi')
+            finish_turn(turn, 'Cute!', '[]', {}, {})
 
         with patch('web.services.memory_service.update_memory', lambda f, key: calls.append((f.id, key))):
             save_turn()  # 第 10 轮

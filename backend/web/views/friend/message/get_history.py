@@ -3,7 +3,8 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from django.core.files.storage import default_storage
-from web.models.friend import Friend, Message
+from django.db.models import Prefetch
+from web.models.friend import Friend, Message, MessageStatus
 from web.utils.storage import resolve_image_url
 
 logger = logging.getLogger('chat')
@@ -30,11 +31,13 @@ class GetHistoryView(APIView):
             except ValueError:
                 last_message_id = 0
 
-            # 3. 构造查询（一次性 prefetch 关联的自画像 replies）
+            # 3. 构造查询（只返回已完成的消息和照片，排除生成中或失败的记录）
+            done_replies = Prefetch('replies', queryset=Message.objects.filter(status=MessageStatus.DONE))
             messages_query = Message.objects.filter(
-                friend=friend, 
-                reply_to__isnull=True
-            ).prefetch_related('replies').order_by('-id')
+                friend=friend,
+                reply_to__isnull=True,
+                status=MessageStatus.DONE,
+            ).prefetch_related(done_replies).order_by('-id')
 
             if last_message_id > 0:
                 messages_query = messages_query.filter(id__lt=last_message_id)

@@ -5,15 +5,17 @@ import django
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "backend.settings")
 django.setup()
 
+from datetime import timedelta
 from django.contrib.auth.models import User
-from django.core.cache import caches
 from django.db import transaction
 from django.test import RequestFactory
+from django.utils.timezone import now
 from google.genai import errors as genai_errors
 from rest_framework.test import force_authenticate
 from web.models.character import Character
-from web.models.friend import Friend, Message
-from web.services.agent_service import AgentService, image_failure_cache_key
+from web.models.friend import Friend, Message, MessageStatus
+from web.services import photo_service
+from web.services.agent_service import AgentService
 from web.utils.gemini_key import classify_gemini_error
 from web.views.friend.message.check_image import CheckImageView
 
@@ -71,7 +73,7 @@ def test_memory_prompt_identifies_user_as_the_subject():
 
 
 def test_check_image_reports_failure():
-    """后台生图失败后，CheckImageView 返回 failed 和原因；别人的消息查不到这个失败记录。"""
+    """后台生图失败（或生成超时被中断）后，CheckImageView 返回 failed 和原因；别人的消息查不到。"""
     print("=== Testing Image Failure Reporting ===")
 
     with transaction.atomic():
@@ -80,7 +82,11 @@ def test_check_image_reports_failure():
         character = Character.objects.create(author=owner.userprofile, name='tmp_character')
         friend = Friend.objects.create(me=owner.userprofile, character=character)
         parent = Message.objects.create(friend=friend, user_message='📷', output='here you go')
-        caches['shared'].set(image_failure_cache_key(parent.id), {'code': 'gemini_paid_required', 'msg': 'needs billing'})
+        photo = Message.objects.create(
+            friend=friend, reply_to=parent, user_message='', output='',
+            message_type='image', status=MessageStatus.FAILED,
+            error_code='gemini_paid_required', error_msg='needs billing',
+        )
 
         def check(user):
             request = RequestFactory().get('/api/friend/message/check_image/', {'parent_message_id': parent.id})
@@ -94,7 +100,15 @@ def test_check_image_reports_failure():
         assert check(other)['status'] == 'pending'
         print("✅ 其他用户查询同一条消息: 看不到失败记录")
 
-        caches['shared'].delete(image_failure_cache_key(parent.id))
+        # 模拟 web 进程重启导致照片一直停在 GENERATING：超过 PHOTO_TIMEOUT 后自动报告为失败
+        Message.objects.filter(id=photo.id).update(
+            status=MessageStatus.GENERATING, error_code='', error_msg='',
+            create_time=now() - photo_service.PHOTO_TIMEOUT - timedelta(seconds=10),
+        )
+        data = check(owner)
+        assert data['status'] == 'failed' and data['code'] == 'image_interrupted', data
+        print("✅ 超时未完成的照片: 自动返回 failed (image_interrupted)，不会一直转圈")
+
         transaction.set_rollback(True)
 
     print("=== All image failure checks passed ===")

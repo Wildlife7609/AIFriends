@@ -137,6 +137,8 @@ if os.environ.get('TASKS_IMMEDIATE') == 'True':
     TASKS = {'default': {'BACKEND': 'django.tasks.backends.immediate.ImmediateBackend'}}
 else:
     TASKS = {'default': {'BACKEND': 'django_tasks_db.DatabaseBackend'}}
+# 用户正在等的工作（聊天时生成照片）在 web 进程的线程池里执行（见 web/realtime.py）；测试时同样当场执行
+REALTIME_IMMEDIATE = os.environ.get('TASKS_IMMEDIATE') == 'True'
 
 # ── 4. 国际化与密码校验 ────────────────────────────────────────────────────
 LANGUAGE_CODE = 'en-us'
@@ -168,12 +170,6 @@ CACHES = {
     'throttle': {
         'BACKEND': 'django.core.cache.backends.filebased.FileBasedCache',
         'LOCATION': os.path.join(tempfile.gettempdir(), 'aifriends-throttle'),
-    },
-    # 需要跨 gunicorn 进程共享的短期状态，如后台生图失败的原因（轮询请求可能落在另一个进程）
-    'shared': {
-        'BACKEND': 'django.core.cache.backends.filebased.FileBasedCache',
-        'LOCATION': os.path.join(tempfile.gettempdir(), 'aifriends-shared'),
-        'TIMEOUT': 600,
     },
 }
 

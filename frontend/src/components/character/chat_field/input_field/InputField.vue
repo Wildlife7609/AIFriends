@@ -224,28 +224,36 @@ const handleSend = async () => {
             },
             onmessage(json, isDone) {
                 if (isDone) return
-                if (json.error) {
-                    // 回复失败（如 Gemini Key 失效）：以系统提示显示原因，而不是写进角色的气泡
-                    emit('systemNotice', json.error, 'error')
-                    if (isGeminiKeyError(json.code)) geminiKey.reportProblem(json.code, json.error)
-                } else if (json.warning) {
-                    // 文字已回复，但联网或语音没成功：在对话里提示原因
-                    emit('systemNotice', json.warning, 'warning')
-                    if (isGeminiKeyError(json.code)) geminiKey.reportProblem(json.code, json.warning)
-                    // 联网用不了（免费 Key 等）：关掉这个对话的联网开关，避免每条消息都重复失败
-                    if (json.code === 'gemini_search_unavailable') emit('searchUnavailable')
-                } else if (json.search_suggestions) {
-                    // 模型真的联网搜索了：Google 要求在这条回复下原样显示搜索建议
-                    emit('searchSuggestions', json.search_suggestions)
-                } else if (json.content) {
-                    emit('addToLastMessage', json.content)
-                } else if (json.audio) {
-                    emit('audioChunk', json.audio)
-                } else if (json.meta) {
-                    console.log("📝 [SSE onmessage] Received text meta:", json.meta)
-                    emit('addToLastMessage', null, json.meta)
-                } else if (json.type === 'image_pending') {
-                    emit('imagePending', json.parent_message_id)
+                switch (json.type) {
+                    case 'error':
+                        // 回复失败（如 Gemini Key 失效）：以系统提示显示原因，而不是写进角色的气泡
+                        emit('systemNotice', json.msg, 'error')
+                        if (isGeminiKeyError(json.code)) geminiKey.reportProblem(json.code, json.msg)
+                        break
+                    case 'warning':
+                        // 文字已回复，但联网、照片或语音没成功：在对话里提示原因
+                        emit('systemNotice', json.msg, 'warning')
+                        if (isGeminiKeyError(json.code)) geminiKey.reportProblem(json.code, json.msg)
+                        // 联网用不了（免费 Key 等）：关掉这个对话的联网开关，避免每条消息都重复失败
+                        if (json.code === 'gemini_search_unavailable') emit('searchUnavailable')
+                        break
+                    case 'search_suggestions':
+                        // 模型真的联网搜索了：Google 要求在这条回复下原样显示搜索建议
+                        emit('searchSuggestions', json.html)
+                        break
+                    case 'content':
+                        emit('addToLastMessage', json.content)
+                        break
+                    case 'audio':
+                        emit('audioChunk', json.audio)
+                        break
+                    case 'meta':
+                        console.log("📝 [SSE onmessage] Received text meta:", json.meta)
+                        emit('addToLastMessage', null, json.meta)
+                        break
+                    case 'image_pending':
+                        emit('imagePending', json.parent_message_id)
+                        break
                 }
             },
             onerror(err) {

@@ -98,6 +98,8 @@ ssh ${SSH_OPTS} ${VM_USER}@${VM_IP} bash << EOF
     # 默认 60 时，空闲的 web 会被换出去，下一个请求要等约 9 秒。写进 sysctl.d，重启后仍然有效
     echo 'vm.swappiness=10' | sudo tee /etc/sysctl.d/99-aifriends-swap.conf > /dev/null
     sudo sysctl -q -p /etc/sysctl.d/99-aifriends-swap.conf
+    # Caddy 在每个请求的必经路径上，和 web 容器一样禁止它进 swap（只有约 25 MB）。立即生效、不需要重启 Caddy
+    sudo systemctl set-property caddy MemorySwapMax=0
     # 覆盖并加载最新 Caddyfile
     if [ -f ~/Caddyfile ]; then
         sudo mv ~/Caddyfile /etc/caddy/Caddyfile
