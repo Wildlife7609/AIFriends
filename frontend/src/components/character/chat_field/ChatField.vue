@@ -589,45 +589,45 @@ defineExpose({ showModal })
                         <!-- 按钮提示统一用 daisyUI tooltip（显示在按钮下方）；开关类设置点击后再用 toast 说明新状态 -->
                         <!-- Web Search Toggle -->
                         <div class="tooltip tooltip-bottom" :data-tip="geminiKey.searchUnavailable ? 'Web search needs a paid Gemini API key'
-                            : webSearch ? 'Web search: on' : 'Web search: off'">
-                            <button @click="toggleWebSearch"
-                                class="btn btn-circle btn-sm bg-base-100/80 backdrop-blur-sm border-base-300 hover:bg-base-200 transition-colors shadow-md text-base-content"
-                                :class="{ 'opacity-50': geminiKey.searchUnavailable }" aria-label="Web search">
-                                <Globe :class="webSearch ? 'text-primary' : 'text-base-content/60'" class="w-4 h-4" />
-                            </button>
+                                : webSearch ? 'Web search: on' : 'Web search: off'">
+                        <button @click="toggleWebSearch"
+                            class="btn btn-circle btn-sm bg-base-100/80 backdrop-blur-sm border-base-300 hover:bg-base-200 transition-colors shadow-md text-base-content"
+                            :class="{ 'opacity-50': geminiKey.searchUnavailable }"
+                            aria-label="Web search">
+                            <Globe :class="webSearch ? 'text-primary' : 'text-base-content/60'" class="w-4 h-4" />
+                        </button>
 
                         </div>
 
                         <!-- Autoplay Voice Toggle -->
-                        <div class="tooltip tooltip-bottom"
-                            :data-tip="autoplayVoice ? 'Voice autoplay: on' : 'Voice autoplay: off'">
-                            <button @click="toggleAutoplay"
-                                class="btn btn-circle btn-sm bg-base-100/80 backdrop-blur-sm border-base-300 hover:bg-base-200 transition-colors shadow-md text-base-content"
-                                aria-label="Voice autoplay">
-                                <Volume2 v-if="autoplayVoice" class="w-4 h-4 text-primary" />
-                                <VolumeX v-else class="w-4 h-4 text-base-content/60" />
-                            </button>
+                        <div class="tooltip tooltip-bottom" :data-tip="autoplayVoice ? 'Voice autoplay: on' : 'Voice autoplay: off'">
+                        <button @click="toggleAutoplay"
+                            class="btn btn-circle btn-sm bg-base-100/80 backdrop-blur-sm border-base-300 hover:bg-base-200 transition-colors shadow-md text-base-content"
+                            aria-label="Voice autoplay">
+                            <Volume2 v-if="autoplayVoice" class="w-4 h-4 text-primary" />
+                            <VolumeX v-else class="w-4 h-4 text-base-content/60" />
+                        </button>
 
                         </div>
 
                         <!-- Fullscreen toggle -->
                         <div class="tooltip tooltip-bottom" :data-tip="isFullscreen ? 'Exit fullscreen' : 'Fullscreen'">
-                            <button @click="toggleFullscreen"
-                                class="btn btn-circle btn-sm bg-base-100/80 backdrop-blur-sm border-base-300 hover:bg-base-200 transition-colors shadow-md text-base-content"
-                                aria-label="Fullscreen">
-                                <Maximize2 v-if="!isFullscreen" class="w-4 h-4" />
-                                <Minimize2 v-else class="w-4 h-4" />
-                            </button>
+                        <button @click="toggleFullscreen"
+                            class="btn btn-circle btn-sm bg-base-100/80 backdrop-blur-sm border-base-300 hover:bg-base-200 transition-colors shadow-md text-base-content"
+                            aria-label="Fullscreen">
+                            <Maximize2 v-if="!isFullscreen" class="w-4 h-4" />
+                            <Minimize2 v-else class="w-4 h-4" />
+                        </button>
 
-                            <!-- Close button -->
+                        <!-- Close button -->
                         </div>
 
                         <div class="tooltip tooltip-bottom" data-tip="Close">
-                            <button @click="closeModal"
-                                class="btn btn-circle btn-sm bg-base-100/80 backdrop-blur-sm border-base-300 hover:bg-error hover:text-error-content hover:border-error transition-colors shadow-md"
-                                aria-label="Close">
-                                <X class="h-4 w-4" />
-                            </button>
+                        <button @click="closeModal"
+                            class="btn btn-circle btn-sm bg-base-100/80 backdrop-blur-sm border-base-300 hover:bg-error hover:text-error-content hover:border-error transition-colors shadow-md"
+                            aria-label="Close">
+                            <X class="h-4 w-4" />
+                        </button>
                         </div>
                     </div>
 
@@ -646,8 +646,8 @@ defineExpose({ showModal })
 
                     <!-- Input -->
                     <div class="relative z-10 shrink-0">
-                        <InputField v-if="friend" ref="input-ref" :friendId="friend.friend_id" @send="handleSend"
-                            @interrupt="handleInterrupt" />
+                        <InputField v-if="friend" ref="input-ref" :friendId="friend.friend_id"
+                            @send="handleSend" @interrupt="handleInterrupt" />
                     </div>
                 </div>
             </div>
