@@ -6,6 +6,7 @@ import ChatHistory from '@/components/character/chat_field/chat_history/ChatHist
 import CharacterPhotoField from '@/components/character/chat_field/character_photo_field/CharacterPhotoField.vue'
 import api from '@/js/http/api.js'
 import CONFIG_API from '@/js/config/config.js'
+import { useChatStream } from '@/composables/useChatStream.js'
 import { useGeminiKeyStore, isGeminiKeyError } from '@/stores/geminiKey.js'
 import { useToastStore } from '@/stores/toast'
 
@@ -46,6 +47,8 @@ async function showModal() {
 function closeModal() {
     isOpen.value = false
     isFullscreen.value = false
+    chatStream.abort()
+    stopCurrentMessageAudio()
     history.value = []
     isTyping.value = false
     inputRef.value?.close()
@@ -512,8 +515,44 @@ const stopCurrentMessageAudio = () => {
     }
 }
 
+const chatStream = useChatStream({
+    onContent: (delta) => handleAddToLastMessage(delta),
+    onMeta: (meta) => handleAddToLastMessage(null, meta),
+    onAudioChunk: handleAudioChunk,
+    onImagePending: handleImagePending,
+    onSystemNotice: handleSystemNotice,
+    onSearchSuggestions: handleSearchSuggestions,
+    onSearchUnavailable: handleSearchUnavailable,
+    onInterrupted: handleReplyInterrupted,
+    onFinally: () => inputRef.value?.focus(),
+})
+
+function handleInterrupt() {
+    chatStream.abort()
+    stopCurrentMessageAudio()
+}
+
+function handleSend({ text, photo }) {
+    if (!props.friend) return
+    handleInterrupt()
+
+    const now = new Date().toISOString()
+    handlePushBackMessage({ role: 'user', content: text, time: now })
+    handlePushBackMessage({ role: 'assistant', content: '', time: now })
+    initAudioStream()
+
+    chatStream.send({
+        friendId: props.friend.friend_id,
+        message: text,
+        voiceEnabled: autoplayVoice.value,
+        photo,
+        search: webSearch.value,
+    })
+}
+
 onUnmounted(() => {
     document.body.style.overflow = ''
+    chatStream.abort()
     activePollIntervals.value.forEach(interval => clearInterval(interval))
     stopCurrentMessageAudio()
     if (audioCtx && audioCtx.state !== 'closed') {
@@ -550,45 +589,45 @@ defineExpose({ showModal })
                         <!-- 按钮提示统一用 daisyUI tooltip（显示在按钮下方）；开关类设置点击后再用 toast 说明新状态 -->
                         <!-- Web Search Toggle -->
                         <div class="tooltip tooltip-bottom" :data-tip="geminiKey.searchUnavailable ? 'Web search needs a paid Gemini API key'
-                                : webSearch ? 'Web search: on' : 'Web search: off'">
-                        <button @click="toggleWebSearch"
-                            class="btn btn-circle btn-sm bg-base-100/80 backdrop-blur-sm border-base-300 hover:bg-base-200 transition-colors shadow-md text-base-content"
-                            :class="{ 'opacity-50': geminiKey.searchUnavailable }"
-                            aria-label="Web search">
-                            <Globe :class="webSearch ? 'text-primary' : 'text-base-content/60'" class="w-4 h-4" />
-                        </button>
+                            : webSearch ? 'Web search: on' : 'Web search: off'">
+                            <button @click="toggleWebSearch"
+                                class="btn btn-circle btn-sm bg-base-100/80 backdrop-blur-sm border-base-300 hover:bg-base-200 transition-colors shadow-md text-base-content"
+                                :class="{ 'opacity-50': geminiKey.searchUnavailable }" aria-label="Web search">
+                                <Globe :class="webSearch ? 'text-primary' : 'text-base-content/60'" class="w-4 h-4" />
+                            </button>
 
                         </div>
 
                         <!-- Autoplay Voice Toggle -->
-                        <div class="tooltip tooltip-bottom" :data-tip="autoplayVoice ? 'Voice autoplay: on' : 'Voice autoplay: off'">
-                        <button @click="toggleAutoplay"
-                            class="btn btn-circle btn-sm bg-base-100/80 backdrop-blur-sm border-base-300 hover:bg-base-200 transition-colors shadow-md text-base-content"
-                            aria-label="Voice autoplay">
-                            <Volume2 v-if="autoplayVoice" class="w-4 h-4 text-primary" />
-                            <VolumeX v-else class="w-4 h-4 text-base-content/60" />
-                        </button>
+                        <div class="tooltip tooltip-bottom"
+                            :data-tip="autoplayVoice ? 'Voice autoplay: on' : 'Voice autoplay: off'">
+                            <button @click="toggleAutoplay"
+                                class="btn btn-circle btn-sm bg-base-100/80 backdrop-blur-sm border-base-300 hover:bg-base-200 transition-colors shadow-md text-base-content"
+                                aria-label="Voice autoplay">
+                                <Volume2 v-if="autoplayVoice" class="w-4 h-4 text-primary" />
+                                <VolumeX v-else class="w-4 h-4 text-base-content/60" />
+                            </button>
 
                         </div>
 
                         <!-- Fullscreen toggle -->
                         <div class="tooltip tooltip-bottom" :data-tip="isFullscreen ? 'Exit fullscreen' : 'Fullscreen'">
-                        <button @click="toggleFullscreen"
-                            class="btn btn-circle btn-sm bg-base-100/80 backdrop-blur-sm border-base-300 hover:bg-base-200 transition-colors shadow-md text-base-content"
-                            aria-label="Fullscreen">
-                            <Maximize2 v-if="!isFullscreen" class="w-4 h-4" />
-                            <Minimize2 v-else class="w-4 h-4" />
-                        </button>
+                            <button @click="toggleFullscreen"
+                                class="btn btn-circle btn-sm bg-base-100/80 backdrop-blur-sm border-base-300 hover:bg-base-200 transition-colors shadow-md text-base-content"
+                                aria-label="Fullscreen">
+                                <Maximize2 v-if="!isFullscreen" class="w-4 h-4" />
+                                <Minimize2 v-else class="w-4 h-4" />
+                            </button>
 
-                        <!-- Close button -->
+                            <!-- Close button -->
                         </div>
 
                         <div class="tooltip tooltip-bottom" data-tip="Close">
-                        <button @click="closeModal"
-                            class="btn btn-circle btn-sm bg-base-100/80 backdrop-blur-sm border-base-300 hover:bg-error hover:text-error-content hover:border-error transition-colors shadow-md"
-                            aria-label="Close">
-                            <X class="h-4 w-4" />
-                        </button>
+                            <button @click="closeModal"
+                                class="btn btn-circle btn-sm bg-base-100/80 backdrop-blur-sm border-base-300 hover:bg-error hover:text-error-content hover:border-error transition-colors shadow-md"
+                                aria-label="Close">
+                                <X class="h-4 w-4" />
+                            </button>
                         </div>
                     </div>
 
@@ -607,15 +646,8 @@ defineExpose({ showModal })
 
                     <!-- Input -->
                     <div class="relative z-10 shrink-0">
-                        <InputField v-if="friend" ref="input-ref" :friendId="friend.friend_id"
-                            :voiceEnabled="autoplayVoice" @pushBackMessage="handlePushBackMessage"
-                            @addToLastMessage="handleAddToLastMessage"
-                            :webSearch="webSearch"
-                            @systemNotice="handleSystemNotice"
-                            @searchSuggestions="handleSearchSuggestions" @searchUnavailable="handleSearchUnavailable"
-                            @replyInterrupted="handleReplyInterrupted"
-                            @stopAudio="stopCurrentMessageAudio" @audioChunk="handleAudioChunk" @initAudioStream="initAudioStream"
-                            @imagePending="handleImagePending" />
+                        <InputField v-if="friend" ref="input-ref" :friendId="friend.friend_id" @send="handleSend"
+                            @interrupt="handleInterrupt" />
                     </div>
                 </div>
             </div>
