@@ -22,7 +22,7 @@ from django.core.files.storage import default_storage
 
 from web.models.friend import Message, MessageStatus
 from web.services import photo_service
-from web.services.agent_service import CHAT_MODEL
+from web.utils.ai_models import CHAT_MODEL
 from web.utils.gemini_key import classify_gemini_error
 from web.utils.tts import pcm_to_wav, synthesize_audio_stream
 

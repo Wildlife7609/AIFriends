@@ -9,11 +9,10 @@ from google.genai import types
 from pydantic import BaseModel, Field
 
 from web.models.friend import Friend, Message
+from web.utils.ai_models import MEMORY_MODEL
 from web.utils.gemini_key import GeminiKeyError, gemini_client, get_user_gemini_key
 
 logger = logging.getLogger('chat')
-
-MEMORY_MODEL = "gemini-3.6-flash"
 
 
 class MemoryUpdateSchema(BaseModel):

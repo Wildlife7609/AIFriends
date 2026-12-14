@@ -13,13 +13,12 @@ from langchain_core.tools import tool
 from langgraph.prebuilt import tools_condition
 
 from web.models.friend import Friend, Message, MessageStatus
+from web.utils.ai_models import CHAT_MODEL
 from web.utils.vector_db import query_character_lore
 from web.utils.tts import VALID_AUDIO_TAGS
 from web.utils.gemini_key import classify_gemini_error, GEMINI_TIMEOUT_SECONDS, GEMINI_MAX_RETRIES
 
 logger = logging.getLogger('chat')
-
-CHAT_MODEL = "gemini-3.6-flash"
 
 
 def _create_base_llm(api_key: str) -> ChatGoogleGenerativeAI:

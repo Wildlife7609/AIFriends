@@ -5,11 +5,10 @@ import logging
 from typing import Optional, Tuple
 import httpx
 from google.genai import types
+from web.utils.ai_models import TTS_MODEL
 from web.utils.gemini_key import gemini_client
 
 tts_logger = logging.getLogger('chat')
-
-TTS_MODEL = 'gemini-3.8-flash-lite-tts'
 
 # For a stream the client timeout limits the wait for the NEXT chunk, not the whole reply (checked 2026-10-20),
 # so long replies are unaffected. Chunks normally arrive well under a second apart, and the slowest first chunk

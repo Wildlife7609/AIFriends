@@ -9,6 +9,7 @@ import pyarrow as pa
 from django.conf import settings
 import logging
 from google.genai import types as google_types
+from web.utils.ai_models import EMBEDDING_MODEL
 from web.utils.gemini_key import gemini_client
 
 logger = logging.getLogger('chat')
@@ -92,7 +93,7 @@ class LoreVectorService:
         # 客户端必须存进变量：直接链式调用时它会在请求发出前被回收并关闭连接
         client = gemini_client(api_key)
         response = client.models.embed_content(
-            model="gemini-embedding-2",
+            model=EMBEDDING_MODEL,
             # One Content per text: gemini-embedding-2 is multimodal and reads a plain list of strings as the
             # parts of ONE content, returning a single combined vector for the whole list
             contents=[google_types.Content(parts=[google_types.Part(text=t)]) for t in texts],

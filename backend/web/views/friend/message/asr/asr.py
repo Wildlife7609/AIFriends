@@ -4,6 +4,7 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from google.genai import types
 from web.models.friend import Friend, Message
+from web.utils.ai_models import ASR_MODEL
 from web.utils.gemini_key import GeminiKeyError, get_user_gemini_key, classify_gemini_error, gemini_client
 
 logger = logging.getLogger('chat')
@@ -73,7 +74,7 @@ class ASRView(APIView):
             client = gemini_client(api_key)
             # 指令放在 system_instruction 里：放在内容里时模型不够遵守，偶尔会把普通话转写成繁体（实测）
             response = client.models.generate_content(
-                model='gemini-3.5-flash-lite',
+                model=ASR_MODEL,
                 contents=[
                     types.Part.from_bytes(
                         data=audio_data,
