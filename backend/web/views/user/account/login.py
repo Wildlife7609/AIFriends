@@ -5,6 +5,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from django.contrib.auth import authenticate
 from rest_framework.views import APIView
 from rest_framework.response import Response
+from web.services.auth_methods import get_auth_methods, has_usable_password
 
 logger = logging.getLogger('django')
 
@@ -28,7 +29,8 @@ class LoginView(APIView):
                     'msg': 'Login success.',
                     'data': {
                         'access_token': str(refresh.access_token),
-                        'has_usable_password': user.has_usable_password(),
+                        'has_usable_password': has_usable_password(user),
+                        'auth_methods': get_auth_methods(user),
                         # pyrefly: ignore [missing-attribute]
                         **user.userprofile.to_dict()
                     }

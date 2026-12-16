@@ -5,6 +5,7 @@ from rest_framework.views import APIView
 from web.utils.throttling import RealIPScopedRateThrottle
 from rest_framework_simplejwt.tokens import RefreshToken
 from django.contrib.auth.models import User
+from web.services.auth_methods import get_auth_methods, has_usable_password
 
 logger = logging.getLogger('django')
 
@@ -42,7 +43,8 @@ class RegisterView(APIView):
                 'msg': 'Register success.',
                 'data': {
                     'access_token': str(refresh_token.access_token),
-                    'has_usable_password': user.has_usable_password(),
+                    'has_usable_password': has_usable_password(user),
+                    'auth_methods': get_auth_methods(user),
                     # pyrefly: ignore [missing-attribute]
                     **user.userprofile.to_dict()
                 }

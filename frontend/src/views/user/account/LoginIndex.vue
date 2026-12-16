@@ -110,7 +110,7 @@ async function handleLogin() {
                     <input type="hidden" name="csrfmiddlewaretoken" :value="csrfToken" />
                     <button type="submit" class="btn w-full">Continue with Google</button>
                 </form>
-                <p class="text-sm text-base-content/70 mt-2">The first sign-in with an unlinked Google account creates a separate account. Linking an existing account is not currently available.</p>
+                <p class="text-sm text-base-content/70 mt-2">The first sign-in with an unlinked Google account creates a separate account. Existing users can link Google in Profile → Account Security.</p>
             </div>
 
             <!-- Footer -->

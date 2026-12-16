@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted, useTemplateRef, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useToastStore } from '@/stores/toast'
 import api from '@/js/http/api'
@@ -9,12 +9,38 @@ import Username from './components/Username.vue'
 import Photo from '@/components/photo/Photo.vue'
 import Profile from './components/Profile.vue'
 import Password from './components/Password.vue'
+import GoogleAuth from './components/GoogleAuth.vue'
 import GeminiKey from './components/GeminiKey.vue'
 import DeleteAccount from './components/DeleteAccount.vue'
 
-// 从全局提示条跳转过来（/profile#gemini-key）时，直接滚动到 Key 设置卡片
+const GOOGLE_CONNECT_MESSAGES = {
+    success: { msg: 'Google account connected successfully.', ok: true },
+    already_connected: { msg: 'This Google account is already connected to your account.', ok: true },
+    already_linked: { msg: 'This Google account is already linked to another account.', ok: false },
+    already_has_google: { msg: 'Your account is already connected to a Google account. Disconnect it first to link another.', ok: false },
+    cancelled: { msg: 'Google connection was cancelled.', ok: false },
+    expired: { msg: 'The Google connection request expired. Please try again.', ok: false },
+    error: { msg: 'Could not connect Google account. Please try again.', ok: false },
+}
+
+// 从全局提示条跳转过来（/profile#gemini-key）或 OAuth 回调跳回（/profile?google_connect=...#security）
 const route = useRoute()
-onMounted(() => {
+const router = useRouter()
+onMounted(async () => {
+    const connectCode = route.query.google_connect
+    if (typeof connectCode === 'string' && connectCode) {
+        const entry = GOOGLE_CONNECT_MESSAGES[connectCode] || GOOGLE_CONNECT_MESSAGES.error
+        if (connectCode === 'success' || connectCode === 'already_connected') {
+            try {
+                const { data } = await api.get('/api/user/account/get_user_info/')
+                if (data.result && data.data) user.setUserInfo(data.data)
+            } catch { /* Toast still informs the user of the callback result. */ }
+        }
+        showToast(entry.msg, entry.ok)
+        const nextQuery = { ...route.query }
+        delete nextQuery.google_connect
+        router.replace({ query: nextQuery, hash: route.hash }).catch(() => {})
+    }
     if (route.hash) document.querySelector(route.hash)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 })
 
@@ -64,7 +90,7 @@ async function saveChanges() {
         const data = res.data
 
         if (data.result) {
-            user.setUserInfo(data.data)
+            user.setProfile(data.data)
             showToast('Profile updated successfully!', true)
         } else {
             showToast(data.msg || 'Update failed', false)
@@ -128,8 +154,8 @@ async function saveChanges() {
             </div>
         </div>
 
-        <!-- Card 3: Account Security / Change Password -->
-        <div
+        <!-- Card 3: Account Security / Sign-in Methods -->
+        <div id="security"
             class="card bg-base-100 shadow-2xl w-full max-w-4xl border border-base-200/60 mb-8">
             <div class="card-body p-8 sm:p-10">
                 <div class="border-b border-base-200 pb-4 mb-8">
@@ -137,11 +163,27 @@ async function saveChanges() {
                         class="text-3xl font-extrabold bg-clip-text text-transparent bg-gradient-to-r from-primary to-secondary">
                         Account Security
                     </h2>
-                    <p class="text-base-content/60 mt-1">Change your account password securely.</p>
+                    <p class="text-base-content/60 mt-1">Manage your sign-in methods and account security.</p>
                 </div>
 
-                <Password v-if="user.hasUsablePassword" @toast="showToast" />
-                <p v-else>Sign in with Google to access this account. Password setup is not yet available.</p>
+                <!-- Sign-in Method 1: Password -->
+                <div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                        <h3 class="text-lg font-bold">Password</h3>
+                        <span v-if="user.authMethods.password" class="badge badge-success badge-soft">Configured</span>
+                        <span v-else class="badge badge-ghost">Not set</span>
+                    </div>
+
+                    <Password v-if="user.authMethods.password" @toast="showToast" />
+                    <p v-else class="text-base-content/70">
+                        Sign in with Google to access this account. Password setup is not yet available.
+                    </p>
+                </div>
+
+                <!-- Sign-in Method 2: Google -->
+                <div v-if="user.authMethods.google.enabled" class="mt-8 pt-8 border-t border-base-200">
+                    <GoogleAuth @toast="showToast" />
+                </div>
             </div>
         </div>
 

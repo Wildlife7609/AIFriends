@@ -2,6 +2,7 @@ import logging
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
+from web.services.google_auth import clear_auth_flow_session_markers
 
 logger = logging.getLogger('django')
 
@@ -26,6 +27,7 @@ class ChangePasswordView(APIView):
 
             user.set_password(new_password)
             user.save()
+            clear_auth_flow_session_markers(request._request.session)
 
             return Response({'result': True, 'msg': 'Password changed successfully!'})
         except Exception as e:

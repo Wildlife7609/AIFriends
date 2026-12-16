@@ -220,6 +220,7 @@ REST_FRAMEWORK = {
         'anon': '20/minute',
         'user': '60/minute',
         'login': '5/minute',
+        'account_security': '5/minute',
         # 保存 Key 时会请求 Google 验证，限流防止被当作批量验证 Key 的工具
         'gemini_key': '10/minute',
         # 生成背景图花的是用户自己 Key 的钱，防止连点或脚本一下子刷掉很多

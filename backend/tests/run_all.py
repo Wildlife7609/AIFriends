@@ -34,6 +34,8 @@ DJANGO_TEST_MODULES = [
     'tests.test_account_deletion_cascade',
     'tests.test_google_login_scaffold',
     'tests.test_google_login_flow',
+    'tests.test_auth_methods',
+    'tests.test_google_connect_flow',
 ]
 
 
