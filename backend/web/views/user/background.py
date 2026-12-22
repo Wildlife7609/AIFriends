@@ -12,7 +12,7 @@ from web.utils.gemini_key import get_user_gemini_key, gemini_client, translate_g
 from web.utils.image_models import background_image_request
 from web.utils.throttling import RealIPScopedRateThrottle
 from web.utils.uploads import cleaned_upload
-from web.views.utils.photo import remove_old_photo
+from web.utils.storage import remove_old_photo
 
 logger = logging.getLogger('django')
 

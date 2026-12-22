@@ -7,7 +7,7 @@ from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from web.models.friend import Message
 from web.utils.errors import BadRequestError, ErrorCode, NotFoundError
-from web.utils.tts import synthesize_audio
+from web.services.tts_service import synthesize_audio
 from web.utils.gemini_key import get_user_gemini_key, translate_gemini_errors
 
 

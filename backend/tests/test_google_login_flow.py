@@ -78,7 +78,7 @@ class GoogleLoginFlowTests(TestCase):
 
     def test_bridge_failure_clears_session(self):
         self._callback()
-        with patch('web.services.google_auth.RefreshToken.for_user', side_effect=RuntimeError('injected')):
+        with patch('web.views.user.account.google.RefreshToken.for_user', side_effect=RuntimeError('injected')):
             self.client.raise_request_exception = False
             response = self.client.get('/api/user/account/google/bridge/')
         self.assertEqual(response.status_code, 500)
@@ -90,14 +90,14 @@ class GoogleLoginFlowTests(TestCase):
         session = self.client.session
         session['aifriends_google_bridge'] = {'sub': 'fixture'}
         session.save()
-        with patch('web.services.google_auth.oauth2_callback', side_effect=RuntimeError('secret fixture')):
+        with patch('web.views.user.account.google.oauth2_callback', side_effect=RuntimeError('secret fixture')):
             response = self.client.get('/accounts/google/login/callback/')
         self.assertEqual(response['Location'], '/login?error=google_error')
         self.assertNotIn('_auth_user_id', self.client.session)
         self.assertNotIn('aifriends_google_bridge', self.client.session)
 
     def test_other_bridge_failures_clear_session(self):
-        for target in ('web.services.google_auth.HttpResponseRedirect', 'django.http.HttpResponse.set_cookie'):
+        for target in ('web.views.user.account.google.HttpResponseRedirect', 'django.http.HttpResponse.set_cookie'):
             with self.subTest(target=target):
                 self.client = Client()
                 self._callback(subject='sub-' + target)

@@ -1,11 +1,11 @@
 import logging
-from django.conf import settings
 from django.contrib.auth.models import User
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.settings import api_settings
 from rest_framework_simplejwt.tokens import RefreshToken
+from web.services.auth_methods import set_refresh_cookie
 from web.utils.errors import ErrorCode
 
 logger = logging.getLogger('django')
@@ -49,14 +49,7 @@ class RefreshTokenView(APIView):
                 'msg': 'Refresh token success.',
                 'access': str(new.access_token)
             })
-            response.set_cookie(
-                key='refresh_token',
-                value=str(new),
-                httponly=True,
-                samesite='Lax',
-                secure=not settings.DEBUG,  # 生产环境仅通过 HTTPS 发送
-                max_age=86400 * 7
-            )
+            set_refresh_cookie(response, new)
             return response
 
         except Exception as e:

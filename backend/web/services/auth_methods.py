@@ -76,3 +76,28 @@ def can_disconnect_provider(user, provider: str) -> bool:
     after disconnecting `provider`.
     """
     return count_usable_auth_methods(user, exclude_provider=provider) >= 1
+
+
+def set_refresh_cookie(response, refresh_token) -> None:
+    """Attach the HttpOnly JWT refresh_token cookie with uniform security attributes."""
+    response.set_cookie(
+        key='refresh_token',
+        value=str(refresh_token),
+        httponly=True,
+        samesite='Lax',
+        secure=not settings.DEBUG,  # 生产环境仅通过 HTTPS 发送
+        max_age=86400 * 7,
+    )
+
+
+def build_user_auth_payload(user, access_token=None) -> dict:
+    """Assemble the standard authenticated user payload (profile + auth methods)."""
+    data = {
+        # pyrefly: ignore [missing-attribute]
+        **user.userprofile.to_dict(),
+        'has_usable_password': has_usable_password(user),
+        'auth_methods': get_auth_methods(user),
+    }
+    if access_token is not None:
+        data['access_token'] = str(access_token)
+    return data

@@ -196,8 +196,6 @@ class RefreshTokenAndLogoutTests(TestCase):
             'aifriends_google_bridge',
             'aifriends_google_connect_intent',
             'aifriends_oauth_intents',
-            'aifriends_google_reauth_intent',
-            'aifriends_google_reauth_verified',
             'socialaccount_states',
         )
         session = self.client.session

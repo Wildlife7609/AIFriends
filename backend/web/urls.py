@@ -12,7 +12,7 @@ from web.views.user.account.delete_account import DeleteAccountView
 from web.views.user.profile.update import UpdateProfileView
 from web.views.user.gemini_key import GeminiKeyView
 from web.views.user.background import BackgroundView, BackgroundGenerateView
-from web.services.google_auth import GoogleConfigView, GoogleConnectInitView
+from web.views.user.account.google import GoogleConfigView, GoogleConnectInitView
 
 # ── 2. Character CRUD Views ──────────────────────────────────────────
 from web.views.create.character.create import CharacterCreateView

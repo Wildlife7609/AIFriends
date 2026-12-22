@@ -33,7 +33,7 @@ def accounts_unavailable(request):
     return HttpResponseNotFound()
 
 
-from web.services.google_auth import google_start, google_connect_start, google_callback, google_bridge
+from web.views.user.account.google import google_start, google_connect_start, google_callback, google_bridge
 
 urlpatterns = [
     path('admin/', admin.site.urls),

@@ -24,7 +24,7 @@ from web.models.friend import Message, MessageStatus
 from web.services import photo_service
 from web.utils.ai_models import CHAT_MODEL
 from web.utils.gemini_key import classify_gemini_error
-from web.utils.tts import pcm_to_wav, synthesize_audio_stream
+from web.services.tts_service import pcm_to_wav, synthesize_audio_stream
 
 logger = logging.getLogger('chat')
 

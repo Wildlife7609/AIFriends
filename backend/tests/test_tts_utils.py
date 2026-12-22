@@ -1,7 +1,7 @@
 import sys
 sys.path.append("backend")
 from unittest import TestCase
-from web.utils.tts import clean_text_for_tts, _resolve_tts_config
+from web.services.tts_service import clean_text_for_tts, _resolve_tts_config
 
 class TTSUtilsTestCase(TestCase):
     def test_resolve_tts_config(self):
@@ -52,7 +52,7 @@ class TTSUtilsTestCase(TestCase):
         self.assertEqual(clean_text_for_tts("……好的！"), "好的！")
 
     def test_build_tts_style(self):
-        from web.utils.tts import build_tts_style
+        from web.services.tts_service import build_tts_style
         self.assertEqual(build_tts_style({"style": "warm", "pace": "slow", "accent": "British"}),
                          "warm; slow pace; British accent")
         self.assertEqual(build_tts_style({"style": "", "pace": "none", "accent": ""}), "")
@@ -62,13 +62,13 @@ class TTSUtilsTestCase(TestCase):
         # The request uses the 3.8 model, the chosen voice, and the preset as speech_metadata.style
         from types import SimpleNamespace
         from unittest.mock import MagicMock, patch
-        from web.utils.tts import TTS_MODEL, call_google_tts_stream
+        from web.services.tts_service import TTS_MODEL, call_google_tts_stream
 
         audio_part = SimpleNamespace(inline_data=SimpleNamespace(data=b"pcm"))
         chunk = SimpleNamespace(candidates=[SimpleNamespace(content=SimpleNamespace(parts=[audio_part]))])
         client = MagicMock()
         client.models.generate_content_stream.return_value = iter([chunk])
-        with patch("web.utils.tts.gemini_client", return_value=client) as make_client:
+        with patch("web.services.tts_service.gemini_client", return_value=client) as make_client:
             chunks = list(call_google_tts_stream("你好<laugh>", "kore", {"style": "cheerful"}, api_key="k"))
         self.assertEqual(chunks, [b"pcm"])
         # Gives up after 10s without a new chunk, instead of waiting ~60s for Google's own 504
@@ -87,7 +87,7 @@ class TTSUtilsTestCase(TestCase):
         # or the listener hears the start twice (and it is saved that way)
         from types import SimpleNamespace
         from unittest.mock import MagicMock, patch
-        from web.utils.tts import call_google_tts_stream
+        from web.services.tts_service import call_google_tts_stream
 
         audio_part = SimpleNamespace(inline_data=SimpleNamespace(data=b"pcm"))
         chunk = SimpleNamespace(candidates=[SimpleNamespace(content=SimpleNamespace(parts=[audio_part]))])
@@ -102,7 +102,7 @@ class TTSUtilsTestCase(TestCase):
 
         client = MagicMock()
         client.models.generate_content_stream.side_effect = [refused(), iter([chunk])]
-        with patch("web.utils.tts.gemini_client", return_value=client):
+        with patch("web.services.tts_service.gemini_client", return_value=client):
             self.assertEqual(list(call_google_tts_stream("hi", "kore", {"style": "lazy"}, api_key="k")), [b"pcm"])
         calls = client.models.generate_content_stream.call_args_list
         self.assertEqual(len(calls), 2)
@@ -111,7 +111,7 @@ class TTSUtilsTestCase(TestCase):
         client = MagicMock()
         client.models.generate_content_stream.side_effect = [cut_off(), iter([chunk])]
         received = []
-        with patch("web.utils.tts.gemini_client", return_value=client):
+        with patch("web.services.tts_service.gemini_client", return_value=client):
             with self.assertRaises(RuntimeError):
                 for pcm in call_google_tts_stream("hi", "kore", {"style": "lazy"}, api_key="k"):
                     received.append(pcm)
@@ -127,25 +127,25 @@ class TTSUtilsTestCase(TestCase):
 
         client = MagicMock()
         client.models.generate_content_stream.side_effect = [stalled(), iter([chunk])]
-        with patch("web.utils.tts.gemini_client", return_value=client):
+        with patch("web.services.tts_service.gemini_client", return_value=client):
             with self.assertRaises(httpx.ReadTimeout):
                 list(call_google_tts_stream("hi", "kore", {"style": "lazy"}, api_key="k"))
         self.assertEqual(client.models.generate_content_stream.call_count, 1)
 
     def test_synthesize_audio_empty_text(self):
-        from web.utils.tts import synthesize_audio
+        from web.services.tts_service import synthesize_audio
         audio_bytes, fmt = synthesize_audio("   ", api_key="test-key")
         self.assertEqual(audio_bytes, b"")
         self.assertEqual(fmt, "wav")
 
     def test_synthesize_audio_combines_stream_chunks(self):
         from unittest.mock import patch
-        from web.utils.tts import synthesize_audio
+        from web.services.tts_service import synthesize_audio
 
         # Mock call_google_tts_stream to yield two chunks of dummy PCM bytes
         fake_pcm_1 = b"\x00\x01" * 100
         fake_pcm_2 = b"\x02\x03" * 100
-        with patch("web.utils.tts.call_google_tts_stream", return_value=iter([fake_pcm_1, fake_pcm_2])):
+        with patch("web.services.tts_service.call_google_tts_stream", return_value=iter([fake_pcm_1, fake_pcm_2])):
             audio_bytes, fmt = synthesize_audio("你好呀", api_key="test-key")
             self.assertEqual(fmt, "wav")
             # Should have standard 44-byte WAV header + 400 bytes PCM = 444 bytes

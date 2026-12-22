@@ -3,7 +3,7 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from django.db import transaction
 from django.contrib.auth.models import User
-from web.views.utils.photo import remove_old_photo
+from web.utils.storage import remove_old_photo
 from web.utils.errors import BadRequestError
 from web.utils.uploads import AVATAR_SIDE, cleaned_upload
 

@@ -18,7 +18,7 @@ django.setup()
 
 from google import genai  # noqa: E402
 from google.genai import types  # noqa: E402
-from web.utils.tts import pcm_to_wav  # noqa: E402
+from web.services.tts_service import pcm_to_wav  # noqa: E402
 from web.utils.gemini_key import classify_gemini_error  # noqa: E402
 from web.utils.image_models import image_request  # noqa: E402
 from tests.diagnostics.diag_utils import load_test_key  # noqa: E402

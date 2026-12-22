@@ -15,7 +15,7 @@ from langgraph.prebuilt import tools_condition
 from web.models.friend import Friend, Message, MessageStatus
 from web.utils.ai_models import CHAT_MODEL
 from web.utils.vector_db import query_character_lore
-from web.utils.tts import VALID_AUDIO_TAGS
+from web.services.tts_service import VALID_AUDIO_TAGS
 from web.utils.gemini_key import classify_gemini_error, GEMINI_TIMEOUT_SECONDS, GEMINI_MAX_RETRIES
 
 logger = logging.getLogger('chat')

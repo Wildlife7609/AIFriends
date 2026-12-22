@@ -1,5 +1,6 @@
 import logging
 from django.core.cache import cache
+from django.core.files.storage import default_storage
 from storages.backends.gcloud import GoogleCloudStorage
 from storages.utils import clean_name
 
@@ -55,8 +56,6 @@ def resolve_image_url(output: str | None) -> str:
     if not output:
         return ""
 
-    from django.core.files.storage import default_storage
-
     if 'selfies/' in output:
         filename = output.split('selfies/', 1)[1].split('?')[0].split('#')[0]
         storage_path = f"selfies/{filename}"
@@ -73,4 +72,11 @@ def resolve_image_url(output: str | None) -> str:
         return default_storage.url(output)
     except Exception:
         return output
+
+
+def remove_old_photo(photo):
+    """删除已被替换的旧图片文件（保留默认头像）。"""
+    if photo and photo.name != "user/photos/default.png":
+        if default_storage.exists(photo.name):
+            default_storage.delete(photo.name)
 

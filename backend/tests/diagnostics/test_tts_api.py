@@ -18,7 +18,7 @@ def test_tts_api():
     from tests.diagnostics.diag_utils import load_test_key
     api_key = load_test_key()
 
-    from web.utils.tts import call_google_tts_stream, pcm_to_wav
+    from web.services.tts_service import call_google_tts_stream, pcm_to_wav
     test_text = "你好！很高兴遇见你，这是一段完整的原生流式语音合成测试音频。"
     
     try:

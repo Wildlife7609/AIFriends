@@ -4,7 +4,7 @@ from rest_framework.views import APIView
 from web.utils.throttling import RealIPScopedRateThrottle
 from rest_framework_simplejwt.tokens import RefreshToken
 from django.contrib.auth.models import User
-from web.services.auth_methods import get_auth_methods, has_usable_password
+from web.services.auth_methods import build_user_auth_payload, set_refresh_cookie
 from web.utils.errors import BadRequestError
 
 
@@ -35,20 +35,7 @@ class RegisterView(APIView):
         response = Response({
             'result': True,
             'msg': 'Register success.',
-            'data': {
-                'access_token': str(refresh_token.access_token),
-                'has_usable_password': has_usable_password(user),
-                'auth_methods': get_auth_methods(user),
-                # pyrefly: ignore [missing-attribute]
-                **user.userprofile.to_dict()
-            }
+            'data': build_user_auth_payload(user, access_token=refresh_token.access_token),
         })
-        response.set_cookie(
-            key='refresh_token',
-            value=str(refresh_token),
-            httponly=True,
-            samesite='Lax',
-            secure=not settings.DEBUG,  # 生产环境仅通过 HTTPS 发送
-            max_age=86400 * 7
-        )
+        set_refresh_cookie(response, refresh_token)
         return response

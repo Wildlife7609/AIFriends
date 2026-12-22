@@ -181,7 +181,7 @@ const SANITIZE_OPTIONS = {
     FORBID_ATTR: ['style'],
 }
 
-// 语音用的声音标签（Gemini 3.8 TTS，如 <laugh>），与后端 web/utils/tts.py 的 VALID_AUDIO_TAGS 一致；只给语音用，不显示
+// 语音用的声音标签（Gemini 3.8 TTS，如 <laugh>），与后端 web/services/tts_service.py 的 VALID_AUDIO_TAGS 一致；只给语音用，不显示
 const AUDIO_TAG_RE = /<\s*(laugh|chuckle|giggle|snicker|sigh|gasp|groan|whispers|cry|sob|whimper|scream|shout|yawn|breath|exhales|phew|tsk|short\s+pause|long\s+pause)\s*>/gi
 
 const renderMarkdown = (text) => {

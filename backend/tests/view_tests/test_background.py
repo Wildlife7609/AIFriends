@@ -45,7 +45,7 @@ def _patched_storage():
     field = UserProfile._meta.get_field('background_image')
     return storage, (
         patch.object(field, 'storage', storage),
-        patch('web.views.utils.photo.default_storage', storage),
+        patch('web.utils.storage.default_storage', storage),
         patch('web.views.user.background.transaction.on_commit', lambda fn: fn()),
     )
 
