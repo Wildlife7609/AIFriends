@@ -4,6 +4,7 @@ import { computed, ref, useTemplateRef } from 'vue';
 import api from '@/js/http/api.js';
 import ChatField from './chat_field/ChatField.vue';
 import { useUserStore } from '@/stores/user';
+import { useToastStore } from '@/stores/toast';
 
 const props = defineProps({
     character: {
@@ -22,6 +23,7 @@ const props = defineProps({
 
 const emit = defineEmits(['author-click']);
 const userStore = useUserStore();
+const toast = useToastStore();
 
 const chatFieldRef = useTemplateRef('chat-field-ref')
 const isLoadingFriend = ref(false)
@@ -56,6 +58,9 @@ const openChat = async () => {
             }
         } catch (err) {
             console.error(err)
+            if (!err.handledByBanner) {
+                toast.show(err.message, 'error', 4000)
+            }
             return
         } finally {
             isLoadingFriend.value = false

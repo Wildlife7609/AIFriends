@@ -12,6 +12,10 @@ const props = defineProps({
     error: {
         type: String,
         default: ''
+    },
+    fieldError: {
+        type: String,
+        default: ''
     }
 })
 
@@ -84,9 +88,6 @@ const processFile = (file) => {
     uploadedFileName.value = ''
     if (!file.name.endsWith('.txt')) {
         localError.value = 'Only .txt files are supported for Lore upload.'
-        setTimeout(() => {
-            localError.value = ''
-        }, 5000)
         return
     }
 
@@ -224,11 +225,11 @@ const showTipsModal = ref(false)
             </template>
         </div>
 
-        <!-- Local Error Notification -->
-        <div v-if="localError"
+        <!-- Local / Server Field Error Notification -->
+        <div v-if="localError || fieldError" role="alert" :data-error-field="'true'"
             class="alert alert-error py-2 px-4 text-xs font-semibold flex gap-2">
             <CircleX class="shrink-0 h-4 w-4" />
-            <span>{{ localError }}</span>
+            <span>{{ localError || fieldError }}</span>
         </div>
 
         <!-- Over the length limit: the server will refuse to save it -->

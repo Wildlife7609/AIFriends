@@ -3,6 +3,7 @@ import { ref, onMounted, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useToastStore } from '@/stores/toast'
+import { useFormErrors } from '@/composables/useFormErrors'
 import api from '@/js/http/api'
 
 import Username from './components/Username.vue'
@@ -51,11 +52,15 @@ const form = ref({
     username: user.username || '',
     profile: user.profile || ''
 })
+const { fieldErrors, formError, clear, clearField, setField, applyApiError } = useFormErrors()
 
 watch(() => [user.username, user.profile], ([newUsername, newProfile]) => {
     form.value.username = newUsername || ''
     form.value.profile = newProfile || ''
 }, { immediate: true })
+
+watch(() => form.value.username, () => clearField('username'))
+watch(() => form.value.profile, () => clearField('profile'))
 
 // Child components report through emit('toast', msg, isSuccess); all of it goes to the one global toast
 const globalToast = useToastStore()
@@ -64,17 +69,20 @@ const showToast = (msg, isSuccess = true) => {
 }
 
 async function saveChanges() {
+    clear()
     const currentUsername = form.value.username?.trim()
     const currentProfile = form.value.profile?.trim()
 
+    let hasClientError = false
     if (!currentUsername) {
-        showToast('Please enter a username', false)
-        return
+        setField('username', 'Please enter a username.')
+        hasClientError = true
     }
     if (!currentProfile) {
-        showToast('Please enter a profile', false)
-        return
+        setField('profile', 'Please enter a bio.')
+        hasClientError = true
     }
+    if (hasClientError) return
 
     const formData = new FormData()
     formData.append('username', currentUsername)
@@ -90,7 +98,7 @@ async function saveChanges() {
         const res = await api.post('/api/user/profile/update/', formData)
         data = res.data
     } catch (error) {
-        showToast(error.message, false)
+        applyApiError(error, ['username', 'profile', 'photo'])
         return
     }
 
@@ -98,7 +106,7 @@ async function saveChanges() {
         user.setProfile(data.data)
         showToast('Profile updated successfully!', true)
     } else {
-        showToast(data.msg || 'Update failed', false)
+        formError.value = data.msg || 'Update failed'
     }
 }
 </script>
@@ -119,13 +127,16 @@ async function saveChanges() {
                 <div class="flex flex-col lg:flex-row gap-12">
                     <!-- Left Column: Photo (1/3 width on large screens) -->
                     <div class="flex flex-col items-center lg:w-1/3">
-                        <Photo ref="photoRef" :photo="user.photo" label="Profile photo" @toast="showToast"></Photo>
+                        <Photo ref="photoRef" :photo="user.photo" label="Profile photo" :error="fieldErrors.photo"
+                            @update-photo-file="clearField('photo')"></Photo>
                     </div>
 
                     <!-- Right Column: Details (2/3 width on large screens) -->
                     <div class="flex flex-col gap-6 lg:w-2/3">
-                        <Username v-model="form.username" />
-                        <Profile v-model="form.profile" />
+                        <Username v-model="form.username" :error="fieldErrors.username" />
+                        <Profile v-model="form.profile" :error="fieldErrors.profile" />
+
+                        <p v-if="formError" role="alert" class="text-sm text-error">{{ formError }}</p>
 
                         <div class="card-actions justify-end mt-4 pt-6 border-t border-base-200">
                             <button class="btn btn-ghost hover:bg-base-200 transition-transform">Cancel</button>
@@ -181,7 +192,7 @@ async function saveChanges() {
 
                 <!-- Sign-in Method 2: Google -->
                 <div v-if="user.authMethods.google.enabled" class="mt-8 pt-8 border-t border-base-200">
-                    <GoogleAuth @toast="showToast" />
+                    <GoogleAuth />
                 </div>
             </div>
         </div>
@@ -193,7 +204,7 @@ async function saveChanges() {
                     <h2 class="text-2xl font-extrabold text-error">Delete Account</h2>
                 </div>
 
-                <DeleteAccount @toast="showToast" />
+                <DeleteAccount />
             </div>
         </div>
     </div>

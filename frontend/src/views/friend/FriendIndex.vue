@@ -1,5 +1,5 @@
 <script setup>
-import { MessagesSquare, UserMinus } from '@lucide/vue'
+import { MessagesSquare, RotateCw, TriangleAlert, UserMinus } from '@lucide/vue'
 import { ref, nextTick, onMounted, onBeforeUnmount, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
 import api from '@/js/http/api'
@@ -13,6 +13,7 @@ const toast = useToastStore()
 const friends = ref([])
 const isLoading = ref(false)
 const hasMore = ref(true)
+const loadError = ref('')
 const sentinelRef = useTemplateRef('sentinel-ref')
 
 let observer = null
@@ -26,7 +27,9 @@ function checkSentinelVisible() {
 async function loadMore() {
     if (isLoading.value || !hasMore.value) return
     isLoading.value = true
+    loadError.value = ''
     let newFriends = []
+    let succeeded = false
 
     try {
         const res = await api.get('/api/friend/get_list/', {
@@ -34,16 +37,22 @@ async function loadMore() {
         })
         if (res.data.result) {
             newFriends = res.data.data || []
+            succeeded = true
+        } else {
+            loadError.value = res.data.msg || 'Failed to load friends.'
         }
     } catch (err) {
         console.error(err)
+        loadError.value = err.message
     } finally {
         isLoading.value = false
-        if (newFriends.length < 20) hasMore.value = false
-        if (newFriends.length > 0) {
-            friends.value.push(...newFriends)
-            await nextTick()
-            if (checkSentinelVisible()) await loadMore()
+        if (succeeded) {
+            if (newFriends.length < 20) hasMore.value = false
+            if (newFriends.length > 0) {
+                friends.value.push(...newFriends)
+                await nextTick()
+                if (checkSentinelVisible()) await loadMore()
+            }
         }
     }
 }
@@ -84,7 +93,7 @@ onMounted(async () => {
     observer = new IntersectionObserver(
         entries => {
             entries.forEach(entry => {
-                if (entry.isIntersecting) loadMore()
+                if (entry.isIntersecting && !loadError.value) loadMore()
             })
         },
         { root: null, rootMargin: '2px', threshold: 0 }
@@ -113,7 +122,7 @@ onBeforeUnmount(() => {
             </div>
 
             <!-- Empty state -->
-            <div v-if="!isLoading && friends.length === 0 && !hasMore"
+            <div v-if="!isLoading && !loadError && friends.length === 0 && !hasMore"
                 class="flex flex-col items-center justify-center py-24 gap-5 text-base-content/40">
                 <MessagesSquare class="h-12 w-12 opacity-30" />
                 <p class="text-xl font-semibold">No friends yet</p>
@@ -139,12 +148,25 @@ onBeforeUnmount(() => {
                 </Character>
             </div>
 
-            <!-- Infinite scroll sentinel -->
-            <div v-if="hasMore" ref="sentinel-ref" class="h-2 mt-8 w-full"></div>
+            <!-- Infinite scroll sentinel (kept mounted so IntersectionObserver stays attached across retries) -->
+            <div ref="sentinel-ref" class="h-2 mt-8 w-full"></div>
 
             <!-- Loading -->
             <div v-if="isLoading" class="flex justify-center mt-4">
                 <span class="loading loading-dots loading-lg text-primary"></span>
+            </div>
+
+            <!-- Load error -->
+            <div v-else-if="loadError" role="alert"
+                class="flex flex-col items-center justify-center py-12 gap-3 text-center">
+                <div class="alert alert-error alert-soft max-w-md justify-center">
+                    <TriangleAlert class="h-5 w-5 shrink-0" />
+                    <span class="text-sm">{{ loadError }}</span>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline gap-2" @click="loadMore">
+                    <RotateCw class="h-4 w-4" />
+                    Retry
+                </button>
             </div>
 
             <!-- End of list -->

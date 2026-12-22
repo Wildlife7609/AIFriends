@@ -37,16 +37,19 @@ def _has_transparency(img: Image.Image) -> bool:
     return img.getchannel('A').getextrema()[0] < 255
 
 
-def clean_image(uploaded, label: str, max_side: int) -> ContentFile:
+def clean_image(uploaded, label: str, max_side: int, field: str | None = None) -> ContentFile:
     """Return the upload as a new JPEG/PNG no larger than max_side, or raise InvalidUpload."""
+    def _fail(msg: str):
+        raise InvalidUpload(msg, details={field: [msg]} if field else None)
+
     if uploaded.size > MAX_UPLOAD_MB * 1024 * 1024:
-        raise InvalidUpload(f"{label} must be smaller than {MAX_UPLOAD_MB} MB.")
+        _fail(f"{label} must be smaller than {MAX_UPLOAD_MB} MB.")
     try:
         with Image.open(uploaded) as img:
             if img.format not in ALLOWED_FORMATS:
-                raise InvalidUpload(f"{label} must be a JPEG, PNG, WebP or GIF image.")
+                _fail(f"{label} must be a JPEG, PNG, WebP or GIF image.")
             if img.width * img.height > MAX_PIXELS:
-                raise InvalidUpload(f"{label} is too large. Please use an image under 40 megapixels.")
+                _fail(f"{label} is too large. Please use an image under 40 megapixels.")
             img.load()  # 完整解码一次，损坏或伪装的文件会在这里报错
             img = ImageOps.exif_transpose(img)  # 按拍摄方向摆正（重新保存后 EXIF 会被去掉）
             img.thumbnail((max_side, max_side))
@@ -61,7 +64,7 @@ def clean_image(uploaded, label: str, max_side: int) -> ContentFile:
     except InvalidUpload:
         raise
     except (UnidentifiedImageError, Image.DecompressionBombError, OSError, ValueError, SyntaxError):
-        raise InvalidUpload(f"{label} must be a JPEG, PNG, WebP or GIF image.")
+        _fail(f"{label} must be a JPEG, PNG, WebP or GIF image.")
     # 扩展名由我们决定，upload_to 会据此生成存储路径
     return ContentFile(buffer.getvalue(), name=f'upload.{ext}')
 
@@ -69,4 +72,4 @@ def clean_image(uploaded, label: str, max_side: int) -> ContentFile:
 def cleaned_upload(request, field: str, label: str, max_side: int) -> ContentFile | None:
     """The cleaned image for request.FILES[field], or None if that field wasn't uploaded."""
     uploaded = request.FILES.get(field)
-    return clean_image(uploaded, label, max_side) if uploaded else None
+    return clean_image(uploaded, label, max_side, field=field) if uploaded else None

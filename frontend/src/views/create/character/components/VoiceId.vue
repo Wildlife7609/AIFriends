@@ -1,10 +1,7 @@
 <script setup>
-import { Play, Settings2, Volume2 } from '@lucide/vue'
+import { Play, Settings2, TriangleAlert, Volume2 } from '@lucide/vue'
 import { ref, computed, watch, onUnmounted } from 'vue'
 import api from '@/js/http/api.js'
-import { useToastStore } from '@/stores/toast'
-
-const toast = useToastStore()
 
 const modelValue = defineModel()
 const props = defineProps({
@@ -21,6 +18,7 @@ const props = defineProps({
 const isModalOpen = ref(false)
 const previewLoadingId = ref(null)
 const previewPlayingId = ref(null)
+const previewError = ref('')
 
 // 音频缓存与播放控制器
 const audioCache = new Map() // cacheKey → base64 audioUrl
@@ -104,6 +102,7 @@ function stopPreview() {
 
 function closeModal() {
     isModalOpen.value = false
+    previewError.value = ''
     stopPreview()
 }
 
@@ -113,6 +112,7 @@ function selectVoice(name) {
 }
 
 async function togglePreview(voice) {
+    previewError.value = ''
     if (previewPlayingId.value === voice.name) {
         stopPreview()
         return
@@ -145,7 +145,9 @@ async function togglePreview(voice) {
         } catch (e) {
             if (e.name !== 'CanceledError' && e.name !== 'AbortError') {
                 console.error('Preview failed:', e)
-                toast.show(e.message, 'error', 4000)
+                if (!e.handledByBanner) {
+                    previewError.value = e.message
+                }
             }
             stopPreview()
             return
@@ -209,6 +211,11 @@ onUnmounted(() => {
                     <Volume2 class="w-6 h-6 text-primary shrink-0" />
                     Character Voice Marketplace
                 </h3>
+
+                <div v-if="previewError" role="alert" class="alert alert-error alert-soft text-sm mb-3 py-2">
+                    <TriangleAlert class="w-4 h-4 shrink-0" />
+                    <span>{{ previewError }}</span>
+                </div>
 
                 <!-- Tab Content: Presets -->
                 <div class="flex-1 overflow-y-auto pr-1 space-y-4 min-h-0">

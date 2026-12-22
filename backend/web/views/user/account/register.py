@@ -20,13 +20,24 @@ class RegisterView(APIView):
         password = request.data.get('password', '').strip()
 
         if not username or not password:
-            raise BadRequestError('Username and password cannot be empty.')
+            details = {}
+            if not username:
+                details['username'] = ['Please fill in your username.']
+            if not password:
+                details['password'] = ['Please fill in your password.']
+            raise BadRequestError('Username and password cannot be empty.', details=details)
 
         if len(password) < 6:
-            raise BadRequestError('The password must be at least 6 characters long.')
+            raise BadRequestError(
+                'The password must be at least 6 characters long.',
+                details={'password': ['The password must be at least 6 characters long.']},
+            )
 
         if User.objects.filter(username=username).exists():
-            raise BadRequestError('Username already exists.')
+            raise BadRequestError(
+                'Username already exists.',
+                details={'username': ['Username already exists.']},
+            )
 
         # 创建用户
         user = User.objects.create_user(username=username, password=password)

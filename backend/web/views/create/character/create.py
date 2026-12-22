@@ -19,21 +19,21 @@ class CharacterCreateView(APIView):
         # 背景资料超长就直接拒绝，不再去处理上传的图片
         lore_text = request.data.get('lore_text', '').strip()
         if len(lore_text) > LORE_MAX_CHARS:
-            raise BadRequestError(LORE_TOO_LONG_MSG)
+            raise BadRequestError(LORE_TOO_LONG_MSG, details={'lore_text': [LORE_TOO_LONG_MSG]})
         # 只接受真正的图片，重新保存为 JPEG/PNG（见 web/utils/uploads.py）
         photo = cleaned_upload(request, 'photo', 'Photo', AVATAR_SIDE)
         background_image = cleaned_upload(request, 'background_image', 'Background image', BACKGROUND_SIDE)
         preview_image = cleaned_upload(request, 'preview_image', 'Preview image', PREVIEW_SIDE)
 
         required_checks = [
-            (name, 'Name is required.'),
-            (photo, 'Photo is required.'),
-            (background_image, 'Background image is required.'),
-            (profile, 'Profile is required.'),
+            ('name', name, 'Name is required.'),
+            ('photo', photo, 'Photo is required.'),
+            ('background_image', background_image, 'Background image is required.'),
+            ('profile', profile, 'Profile is required.'),
         ]
-        for val, msg in required_checks:
+        for field, val, msg in required_checks:
             if not val:
-                raise BadRequestError(msg)
+                raise BadRequestError(msg, details={field: [msg]})
 
         # 2. Get UserProfile
         user_profile = getattr(request.user, 'userprofile', None)

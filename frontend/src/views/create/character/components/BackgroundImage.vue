@@ -5,14 +5,16 @@ import { Camera } from '@lucide/vue'
 
 const props = defineProps({
     image: { type: String, default: null },
+    error: { type: String, default: '' },
 })
 
-const emit = defineEmits(['toast'])
+const emit = defineEmits(['updateBackgroundFile'])
 
 const fileInputRef = useTemplateRef('fileInputRef')
 const cropModal = useTemplateRef('cropModal')
 const previewUrl = ref(props.image)
 const selectedFile = ref(null)
+const localError = ref('')
 
 watch(() => props.image, (newImage) => {
     previewUrl.value = newImage
@@ -22,6 +24,7 @@ const handleFileChange = (event) => {
     const file = event.target.files[0]
     event.target.value = ''
     if (!file) return
+    localError.value = ''
     const reader = new FileReader()
     reader.onload = (e) => {
         cropModal.value?.showModal(e.target.result)
@@ -30,12 +33,19 @@ const handleFileChange = (event) => {
 }
 
 const onCrop = (croppedBase64) => {
+    localError.value = ''
     previewUrl.value = croppedBase64
     fetch(croppedBase64)
         .then(res => res.blob())
         .then(blob => {
-            selectedFile.value = new File([blob], 'background.png', { type: 'image/png' })
+            const file = new File([blob], 'background.png', { type: 'image/png' })
+            selectedFile.value = file
+            emit('updateBackgroundFile', file)
         })
+}
+
+const onInvalid = () => {
+    localError.value = 'Background image must be a JPEG, PNG, WebP or GIF image.'
 }
 
 const triggerFileInput = () => {
@@ -49,9 +59,11 @@ defineExpose({
 </script>
 
 <template>
-    <div class="form-control w-full lg:h-full lg:flex lg:flex-col">
+    <div class="form-control w-full lg:h-full lg:flex lg:flex-col"
+        :data-error-field="(error || localError) ? 'true' : null">
         <div @click="triggerFileInput"
-            class="relative w-full max-w-[272px] mx-auto bg-base-200 rounded-box overflow-hidden cursor-pointer border-2 border-dashed border-base-300 hover:border-primary transition-colors flex flex-col items-center justify-center group aspect-[9/16] lg:aspect-auto lg:h-full lg:flex-1 lg:w-full">
+            class="relative w-full max-w-[272px] mx-auto bg-base-200 rounded-box overflow-hidden cursor-pointer border-2 border-dashed transition-colors flex flex-col items-center justify-center group aspect-[9/16] lg:aspect-auto lg:h-full lg:flex-1 lg:w-full"
+            :class="(error || localError) ? 'border-error hover:border-error' : 'border-base-300 hover:border-primary'">
             <!-- Hidden file input -->
             <input type="file" ref="fileInputRef" class="hidden" accept="image/*" @change="handleFileChange" />
 
@@ -76,10 +88,13 @@ defineExpose({
             </div>
         </div>
 
+        <p v-if="localError || error" role="alert" class="text-xs text-error text-center mt-2">
+            {{ localError || error }}
+        </p>
+
         <Modal ref="cropModal" :viewportWidth="180" :viewportHeight="320" viewportType="square" :boundaryWidth="260"
             :boundaryHeight="400" :scaleFactor="6" title="Adjust Background"
-            subtitle="Drag and zoom to frame your background image" @crop="onCrop"
-            @invalid="emit('toast', 'Background image must be a JPEG, PNG, WebP or GIF image.', false)" />
+            subtitle="Drag and zoom to frame your background image" @crop="onCrop" @invalid="onInvalid" />
     </div>
 </template>
 

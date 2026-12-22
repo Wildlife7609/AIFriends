@@ -28,9 +28,11 @@ defineProps({
     initialPreviewUrl: { type: String, default: null },
     loreStatus: { type: String, default: 'pending' },
     loreError: { type: String, default: '' },
+    fieldErrors: { type: Object, default: () => ({}) },
+    formError: { type: String, default: '' },
 })
 
-const emit = defineEmits(['submit', 'cancel', 'toast'])
+const emit = defineEmits(['submit', 'cancel', 'clearField'])
 
 const photoRef = useTemplateRef('photoRef')
 const bgRef = useTemplateRef('bgRef')
@@ -66,7 +68,8 @@ const handleSubmit = () => {
                             <UserRound class="h-6 w-6 text-primary" />
                             Avatar Photo <span class="text-error">*</span>
                         </h3>
-                        <Photo ref="photoRef" :photo="initialPhoto" @toast="(msg, ok) => emit('toast', msg, ok)"></Photo>
+                        <Photo ref="photoRef" :photo="initialPhoto" :error="fieldErrors.photo"
+                            @update-photo-file="emit('clearField', 'photo')"></Photo>
                     </div>
                     <!-- Identity Details Column (2/3) -->
                     <div class="w-full lg:w-2/3 flex flex-col gap-4">
@@ -74,9 +77,9 @@ const handleSubmit = () => {
                             <IdCard class="h-6 w-6 text-primary" />
                             Identity & Personality
                         </h3>
-                        <Name v-model="character.name"></Name>
+                        <Name v-model="character.name" :error="fieldErrors.name"></Name>
                         <Gender v-model="character.gender"></Gender>
-                        <Profile v-model="character.profile"></Profile>
+                        <Profile v-model="character.profile" :error="fieldErrors.profile"></Profile>
                     </div>
                 </div>
 
@@ -91,8 +94,9 @@ const handleSubmit = () => {
                             <ImageIcon class="h-6 w-6 text-primary" />
                             Background Image <span class="text-error">*</span>
                         </h3>
-                        <BackgroundImage ref="bgRef" :image="initialBackground" class="min-h-[525px] max-h-[525px]"
-                            @toast="(msg, ok) => emit('toast', msg, ok)"></BackgroundImage>
+                        <BackgroundImage ref="bgRef" :image="initialBackground" :error="fieldErrors.background_image"
+                            class="min-h-[525px] max-h-[525px]"
+                            @update-background-file="emit('clearField', 'background_image')"></BackgroundImage>
                     </div>
                     <!-- Configuration Details Column (2/3) -->
                     <div class="w-full lg:w-2/3 flex flex-col gap-4">
@@ -125,8 +129,11 @@ const handleSubmit = () => {
                 <!-- Row 3: Character Lore (Full Width) -->
                 <div class="w-full">
                     <Lore v-model="character.lore_text" :status="loreStatus" :error="loreError"
-                        @retry="handleSubmit"></Lore>
+                        :field-error="fieldErrors.lore_text" @retry="handleSubmit"></Lore>
                 </div>
+
+                <!-- Form-level error -->
+                <p v-if="formError" role="alert" class="text-sm text-error text-right -mb-2">{{ formError }}</p>
 
                 <!-- Actions -->
                 <div class="card-actions justify-end mt-6 pt-6 border-t border-base-200">

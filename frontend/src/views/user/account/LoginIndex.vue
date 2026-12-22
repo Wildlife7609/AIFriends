@@ -1,8 +1,9 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useBackgroundStore } from '@/stores/background'
+import { useFormErrors } from '@/composables/useFormErrors'
 import api from '@/js/http/api'
 
 const router = useRouter()
@@ -11,10 +12,13 @@ const user = useUserStore()
 const background = useBackgroundStore()
 const username = ref('')
 const password = ref('')
-const errorMessage = ref('')
+const { fieldErrors, formError, clear, clearField, setField, applyApiError } = useFormErrors()
 const isLoading = ref(false)
 const googleEnabled = ref(false)
 const csrfToken = ref('')
+
+watch(username, () => clearField('username'))
+watch(password, () => clearField('password'))
 
 onMounted(async () => {
     const messages = {
@@ -23,7 +27,7 @@ onMounted(async () => {
         google_state_invalid: 'The sign-in request expired. Please try again.',
         google_error: 'Google sign-in failed. Please try again.',
     }
-    if (route.query.error) errorMessage.value = messages[route.query.error] || 'Google sign-in failed. Please try again.'
+    if (route.query.error) formError.value = messages[route.query.error] || 'Google sign-in failed. Please try again.'
     try {
         const { data } = await api.get('/api/user/account/google/config/')
         googleEnabled.value = data.enabled
@@ -32,17 +36,18 @@ onMounted(async () => {
 })
 
 async function handleLogin() {
-    errorMessage.value = ''
+    clear()
 
-    // 卫语句校验，扁平化流程
+    let hasClientError = false
     if (!username.value.trim()) {
-        errorMessage.value = 'Please fill in your username'
-        return
+        setField('username', 'Please fill in your username.')
+        hasClientError = true
     }
     if (!password.value.trim()) {
-        errorMessage.value = 'Please fill in your password'
-        return
+        setField('password', 'Please fill in your password.')
+        hasClientError = true
     }
+    if (hasClientError) return
 
     let data
     isLoading.value = true
@@ -53,7 +58,7 @@ async function handleLogin() {
         })
         data = res.data
     } catch (error) {
-        errorMessage.value = error.message
+        applyApiError(error, ['username', 'password'])
         return
     } finally {
         isLoading.value = false
@@ -65,7 +70,7 @@ async function handleLogin() {
         background.load().catch(() => { })  // the account's background replaces this device's
         await router.push({ name: 'homepage' })
     } else {
-        errorMessage.value = data.msg || 'Login failed'
+        formError.value = data.msg || 'Login failed'
     }
 }
 </script>
@@ -87,17 +92,29 @@ async function handleLogin() {
                 <fieldset class="fieldset p-0">
                     <legend class="fieldset-legend text-base">Username</legend>
                     <input v-model="username" name="username" type="text" autocomplete="username"
-                        class="input input-bordered input-primary w-full" placeholder="Enter your username" />
+                        :aria-invalid="!!fieldErrors.username"
+                        class="input input-bordered w-full"
+                        :class="fieldErrors.username ? 'input-error' : 'input-primary'"
+                        placeholder="Enter your username" />
+                    <p v-if="fieldErrors.username" role="alert" class="text-xs text-error mt-1">
+                        {{ fieldErrors.username }}
+                    </p>
                 </fieldset>
                 <fieldset class="fieldset p-0">
                     <legend class="fieldset-legend text-base">Password</legend>
                     <input v-model="password" name="password" type="password" autocomplete="current-password"
-                        class="input input-bordered input-primary w-full" placeholder="Enter your password" />
+                        :aria-invalid="!!fieldErrors.password"
+                        class="input input-bordered w-full"
+                        :class="fieldErrors.password ? 'input-error' : 'input-primary'"
+                        placeholder="Enter your password" />
+                    <p v-if="fieldErrors.password" role="alert" class="text-xs text-error mt-1">
+                        {{ fieldErrors.password }}
+                    </p>
                 </fieldset>
 
-                <!-- Error from backend -->
+                <!-- Form-level error (e.g. invalid credentials or OAuth redirect error) -->
                 <div class="min-h-[1.25rem] text-error text-center text-sm">
-                    <p v-if="errorMessage" class="m-0">{{ errorMessage }}</p>
+                    <p v-if="formError" role="alert" class="m-0">{{ formError }}</p>
                 </div>
 
                 <button type="submit" :disabled="isLoading" class="btn btn-primary w-full">

@@ -26,16 +26,17 @@ export const useGeminiKeyStore = defineStore('geminiKey', () => {
         // 只在本次打开网站期间记住：开通结算后刷新页面就能重试
         if (code === 'gemini_paid_required') {
             photoUnavailable.value = true
-            return
+            return false
         }
         if (code === 'gemini_search_unavailable') {
             searchUnavailable.value = true
-            return
+            return false
         }
         // 其余是 Key 本身的问题（没有、无效、没有权限、额度用完），所有 AI 功能都受影响
         if (code === 'gemini_key_missing') hasKey.value = false
         problem.value = msg || ''
         problemCode.value = code || ''
+        return true
     }
 
     function clearProblem() {

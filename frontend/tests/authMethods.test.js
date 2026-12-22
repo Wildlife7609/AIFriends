@@ -195,9 +195,9 @@ describe('GoogleAuth connect flow & ProfileIndex callback toasts', () => {
         await wrapper.find('form').trigger('submit.prevent')
         await flushPromises()
 
-        expect(wrapper.emitted('toast')).toEqual([
-            ['Too many attempts. Please wait 42 seconds and try again.', false],
-        ])
+        expect(wrapper.find('[role="alert"]').text()).toBe(
+            'Too many attempts. Please wait 42 seconds and try again.'
+        )
     })
 
     const callbackCases = [

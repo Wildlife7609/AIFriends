@@ -53,14 +53,16 @@ describe('useChatStream', () => {
         expect(handlers.onFinally).toHaveBeenCalledTimes(1)
     })
 
-    it('reports Gemini key warnings/errors and disables search when unavailable', async () => {
+    it('reports Gemini key warnings/errors and suppresses duplicate chat notice when handled by global banner', async () => {
         const fakeStream = createFakeStream([
             { type: 'warning', msg: 'Search needs billing', code: 'gemini_search_unavailable' },
             { type: 'error', msg: 'Invalid key', code: 'gemini_key_invalid' },
         ])
-        const reportProblem = vi.fn()
+        // Simulate real store behavior: search_unavailable returns false (no banner), key_invalid returns true (banner)
+        const reportProblem = vi.fn((code) => code !== 'gemini_search_unavailable' && code !== 'gemini_paid_required')
         const handlers = {
             onSystemNotice: vi.fn(),
+            onClearPendingReply: vi.fn(),
             onSearchUnavailable: vi.fn(),
         }
 
@@ -71,9 +73,10 @@ describe('useChatStream', () => {
 
         await send({ friendId: 1, message: 'hi', voiceEnabled: false })
 
-        expect(handlers.onSystemNotice).toHaveBeenNthCalledWith(1, 'Search needs billing', 'warning')
+        expect(handlers.onSystemNotice).toHaveBeenCalledTimes(1)
+        expect(handlers.onSystemNotice).toHaveBeenCalledWith('Search needs billing', 'warning')
         expect(handlers.onSearchUnavailable).toHaveBeenCalledTimes(1)
-        expect(handlers.onSystemNotice).toHaveBeenNthCalledWith(2, 'Invalid key', 'error')
+        expect(handlers.onClearPendingReply).toHaveBeenCalledTimes(1)
         expect(reportProblem).toHaveBeenCalledWith('gemini_search_unavailable', 'Search needs billing')
         expect(reportProblem).toHaveBeenCalledWith('gemini_key_invalid', 'Invalid key')
     })
@@ -124,6 +127,19 @@ describe('useChatStream', () => {
             getGeminiKey: () => ({ reportProblem: vi.fn() }),
         }).send({ friendId: 1, message: 'hi', voiceEnabled: false })
         expect(onSystemNotice).toHaveBeenCalledWith("Couldn't get a reply. Please try again.", 'error')
+
+        onSystemNotice.mockClear()
+        const onClearPendingReply = vi.fn()
+        const bannerErr = Object.assign(new Error('Your Gemini API key is invalid.'), {
+            code: 'gemini_key_invalid',
+            handledByBanner: true,
+        })
+        await useChatStream({ onSystemNotice, onClearPendingReply }, {
+            streamApi: createFakeStream([], { error: bannerErr }),
+            getGeminiKey: () => ({ reportProblem: vi.fn() }),
+        }).send({ friendId: 1, message: 'hi', voiceEnabled: false })
+        expect(onSystemNotice).not.toHaveBeenCalled()
+        expect(onClearPendingReply).toHaveBeenCalledTimes(1)
 
         onSystemNotice.mockClear()
         const abortErr = Object.assign(new Error('Aborted'), { name: 'AbortError' })

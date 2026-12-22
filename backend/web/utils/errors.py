@@ -43,23 +43,34 @@ class AppError(Exception):
     status_code: int = 400
     default_code: ErrorCode | None = None
 
-    def __init__(self, msg: str, code: ErrorCode | None = None):
+    def __init__(
+        self,
+        msg: str,
+        code: ErrorCode | None = None,
+        details: dict[str, Any] | None = None,
+    ):
         if not isinstance(msg, str) or not msg.strip():
             raise ValueError('msg must be a non-empty string.')
         resolved_code = self.default_code if code is None else code
         if not isinstance(resolved_code, ErrorCode):
             raise TypeError('code must be an ErrorCode.')
+        if details is not None and not isinstance(details, dict):
+            raise TypeError('details must be a dict or None.')
 
         super().__init__(msg)
         self.msg = msg
         self.code = resolved_code
+        self.details = details
 
     def to_payload(self) -> dict[str, Any]:
-        return {
+        payload: dict[str, Any] = {
             'result': False,
             'code': self.code,
             'msg': self.msg,
         }
+        if self.details:
+            payload['details'] = self.details
+        return payload
 
 
 class BadRequestError(AppError):

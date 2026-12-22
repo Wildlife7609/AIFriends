@@ -1,8 +1,9 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useToastStore } from '@/stores/toast'
+import { useFormErrors } from '@/composables/useFormErrors'
 import api from '@/js/http/api.js'
 import CharacterForm from './components/CharacterForm.vue'
 
@@ -19,19 +20,37 @@ const character = ref({
 })
 
 const isSubmitting = ref(false)
+const { fieldErrors, formError, clear, clearField, setField, applyApiError, scrollToFirstError } = useFormErrors()
 
-// Child components report through emit('toast', msg, isSuccess); all of it goes to the one global toast
-const showToast = (msg, isSuccess = true) => {
-    globalToast.show(msg, isSuccess ? 'success' : 'error', isSuccess ? 2000 : 3000)
-}
+watch(() => character.value?.name, () => clearField('name'))
+watch(() => character.value?.profile, () => clearField('profile'))
+watch(() => character.value?.lore_text, () => clearField('lore_text'))
 
 const submitCharacter = async ({ photoFile, bgFile, previewFile }) => {
+    clear()
     const { tts_preset, is_public, ...fields } = character.value
 
-    if (!fields.name) return showToast('Character Name is required', false)
-    if (!fields.profile) return showToast('Profile Description is required', false)
-    if (!photoFile) return showToast('Avatar Photo is required', false)
-    if (!bgFile) return showToast('Background Image is required', false)
+    let hasClientError = false
+    if (!fields.name?.trim()) {
+        setField('name', 'Character Name is required.')
+        hasClientError = true
+    }
+    if (!fields.profile?.trim()) {
+        setField('profile', 'Profile Description is required.')
+        hasClientError = true
+    }
+    if (!photoFile) {
+        setField('photo', 'Avatar Photo is required.')
+        hasClientError = true
+    }
+    if (!bgFile) {
+        setField('background_image', 'Background Image is required.')
+        hasClientError = true
+    }
+    if (hasClientError) {
+        await scrollToFirstError()
+        return
+    }
 
     const formData = new FormData()
     const payload = {
@@ -55,7 +74,8 @@ const submitCharacter = async ({ photoFile, bgFile, previewFile }) => {
         const res = await api.post('/api/create/character/create/', formData)
         data = res.data
     } catch (error) {
-        showToast(error.message, false)
+        const mapped = applyApiError(error, ['name', 'profile', 'photo', 'background_image', 'lore_text'])
+        if (mapped) await scrollToFirstError()
         return
     } finally {
         isSubmitting.value = false
@@ -66,7 +86,7 @@ const submitCharacter = async ({ photoFile, bgFile, previewFile }) => {
         globalToast.show('Character created successfully!')
         router.push(`/space/${userStore.id}`)
     } else {
-        showToast(data.msg || 'Creation failed', false)
+        formError.value = data.msg || 'Creation failed.'
     }
 }
 </script>
@@ -79,9 +99,11 @@ const submitCharacter = async ({ photoFile, bgFile, previewFile }) => {
             subtitle="Design a new AI companion with a unique personality and appearance."
             submit-label="Create Character"
             :is-submitting="isSubmitting"
+            :field-errors="fieldErrors"
+            :form-error="formError"
+            @clear-field="clearField"
             @submit="submitCharacter"
             @cancel="router.push('/')"
-            @toast="showToast"
         />
     </div>
 </template>

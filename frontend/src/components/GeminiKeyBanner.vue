@@ -37,7 +37,7 @@ const message = computed(() => {
 })
 
 const visible = computed(() =>
-    user.isLogin() && !dismissed.value && !!message.value && route.name !== 'profile'
+    user.isLogin() && !dismissed.value && !!message.value && (route.name !== 'profile' || !!geminiKey.problem)
 )
 
 function dismiss() {

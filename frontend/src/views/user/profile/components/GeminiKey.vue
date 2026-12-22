@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import api from '@/js/http/api'
 import { useGeminiKeyStore } from '@/stores/geminiKey'
 import { useConfirmStore } from '@/stores/confirm'
@@ -9,8 +9,13 @@ const geminiKey = useGeminiKeyStore()
 const confirmDialog = useConfirmStore()
 
 const newKey = ref('')
+const keyError = ref('')
 const isSaving = ref(false)
 const isRemoving = ref(false)
+
+watch(newKey, () => {
+    if (keyError.value) keyError.value = ''
+})
 
 const updatedAt = computed(() =>
     geminiKey.updateTime ? new Date(geminiKey.updateTime).toLocaleString() : ''
@@ -26,16 +31,21 @@ onMounted(async () => {
 })
 
 async function saveKey() {
+    keyError.value = ''
     if (!newKey.value.trim()) {
-        emit('toast', 'Please paste your Gemini API key', false)
+        keyError.value = 'Please paste your Gemini API key.'
         return
     }
     let res
     isSaving.value = true
     try {
-        res = await api.post('/api/user/gemini_key/', { api_key: newKey.value.trim() })
+        res = await api.post(
+            '/api/user/gemini_key/',
+            { api_key: newKey.value.trim() },
+            { suppressGlobalBanner: true },
+        )
     } catch (err) {
-        emit('toast', err.message, false)
+        keyError.value = err.message
         return
     } finally {
         isSaving.value = false
@@ -46,7 +56,7 @@ async function saveKey() {
         newKey.value = ''
         emit('toast', 'Key verified and saved!', true)
     } else {
-        emit('toast', res.data.msg || 'Failed to save the key', false)
+        keyError.value = res.data.msg || 'Failed to save the key.'
     }
 }
 
@@ -91,19 +101,24 @@ async function removeKey() {
         </div>
 
         <!-- Save / replace -->
-        <form class="flex flex-col sm:flex-row gap-3" @submit.prevent="saveKey">
-            <input v-model="newKey" type="password" autocomplete="off" spellcheck="false"
-                :placeholder="geminiKey.hasKey ? 'Paste a new key to replace the current one' : 'Paste your Gemini API key'"
-                class="input input-bordered input-primary w-full font-mono" />
-            <button type="submit" :disabled="isSaving" class="btn btn-primary px-6 shrink-0">
-                <span v-if="isSaving" class="loading loading-spinner loading-xs"></span>
-                Verify &amp; Save
-            </button>
-            <button v-if="geminiKey.hasKey" type="button" :disabled="isRemoving" @click="removeKey"
-                class="btn btn-outline btn-error shrink-0">
-                <span v-if="isRemoving" class="loading loading-spinner loading-xs"></span>
-                Remove
-            </button>
+        <form class="flex flex-col gap-2" @submit.prevent="saveKey">
+            <div class="flex flex-col sm:flex-row gap-3">
+                <input v-model="newKey" type="password" autocomplete="off" spellcheck="false"
+                    :aria-invalid="!!keyError"
+                    :placeholder="geminiKey.hasKey ? 'Paste a new key to replace the current one' : 'Paste your Gemini API key'"
+                    class="input input-bordered w-full font-mono"
+                    :class="keyError ? 'input-error' : 'input-primary'" />
+                <button type="submit" :disabled="isSaving" class="btn btn-primary px-6 shrink-0">
+                    <span v-if="isSaving" class="loading loading-spinner loading-xs"></span>
+                    Verify &amp; Save
+                </button>
+                <button v-if="geminiKey.hasKey" type="button" :disabled="isRemoving" @click="removeKey"
+                    class="btn btn-outline btn-error shrink-0">
+                    <span v-if="isRemoving" class="loading loading-spinner loading-xs"></span>
+                    Remove
+                </button>
+            </div>
+            <p v-if="keyError" role="alert" class="text-xs text-error">{{ keyError }}</p>
         </form>
 
         <!-- Guide -->

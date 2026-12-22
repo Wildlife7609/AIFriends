@@ -98,13 +98,18 @@ function handlePushBackMessage(msg) {
     chatHistoryRef.value?.scrollToBottom()
 }
 
-// 系统提示（不是角色说的话、不保存）：居中显示。如果角色那条回复还是空的"正在输入"占位，先移除它
-// level: 'error' = it failed, 'warning' = it worked differently or needs the user's attention
-function handleSystemNotice(text, level = 'warning') {
+// 移除尚未出字的"正在输入"占位气泡（如全局横幅接管报错或插入系统提示前）
+function clearEmptyPendingReply() {
     const last = history.value[history.value.length - 1]
     if (last && last.role === 'assistant' && !last.content && last.message_type !== 'image') {
         history.value.pop()
     }
+}
+
+// 系统提示（不是角色说的话、不保存）：居中显示。如果角色那条回复还是空的"正在输入"占位，先移除它
+// level: 'error' = it failed, 'warning' = it worked differently or needs the user's attention
+function handleSystemNotice(text, level = 'warning') {
+    clearEmptyPendingReply()
     history.value.push({ role: 'system', content: text, level, time: new Date().toISOString() })
     chatHistoryRef.value?.scrollToBottom()
 }
@@ -217,11 +222,13 @@ function handleImagePending(parentMessageId) {
                 if (!replaceImagePlaceholder(parentMessageId, imageMsg)) handlePushBackMessage(imageMsg)
                 chatHistoryRef.value?.scrollToBottom()
             } else if (res.data.result && res.data.status === 'failed') {
-                // 生图失败：移除占位，在对话里说明原因
+                // 生图失败：移除占位；若已由全局横幅接管，不再在对话里重复插入错误提示
                 stop()
                 replaceImagePlaceholder(parentMessageId, null)
-                handleSystemNotice(res.data.msg, 'error')
-                if (isGeminiKeyError(res.data.code)) geminiKey.reportProblem(res.data.code, res.data.msg)
+                const handledByBanner = isGeminiKeyError(res.data.code) && geminiKey.reportProblem(res.data.code, res.data.msg)
+                if (!handledByBanner) {
+                    handleSystemNotice(res.data.msg, 'error')
+                }
             } else {
                 console.log(`📸 [handleImagePending] Image still generating... (Attempt ${attempts}/${maxAttempts})`)
             }
@@ -494,7 +501,9 @@ const playMessageAudio = async (msg) => {
         } catch (err) {
             if (!isOpen.value || playToken !== audioPlayToken) return
             console.error("Failed to play message audio:", err)
-            toast.show(err.message, 'error', 4000)
+            if (!err.handledByBanner) {
+                toast.show(err.message, 'error', 4000)
+            }
             stopCurrentMessageAudio()
             return
         }
@@ -559,6 +568,7 @@ const chatStream = useChatStream({
     onAudioChunk: handleAudioChunk,
     onImagePending: handleImagePending,
     onSystemNotice: handleSystemNotice,
+    onClearPendingReply: clearEmptyPendingReply,
     onSearchSuggestions: handleSearchSuggestions,
     onSearchUnavailable: handleSearchUnavailable,
     onInterrupted: handleReplyInterrupted,

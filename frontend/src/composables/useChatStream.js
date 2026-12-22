@@ -40,14 +40,20 @@ export function useChatStream(handlers = {}, deps = {}) {
                     if (isDone) return
                     switch (json.type) {
                         case 'error':
-                            // 回复失败（如 Gemini Key 失效）：以系统提示显示原因，而不是写进角色的气泡
-                            handlers.onSystemNotice?.(json.msg, 'error')
-                            if (isGeminiKeyError(json.code)) getGeminiKey().reportProblem(json.code, json.msg)
+                            // 回复失败：若已交给顶部全局横幅接管，只清理占位气泡，避免横幅+聊天红字双重展示
+                            if (isGeminiKeyError(json.code) && getGeminiKey().reportProblem(json.code, json.msg)) {
+                                handlers.onClearPendingReply?.()
+                            } else {
+                                handlers.onSystemNotice?.(json.msg, 'error')
+                            }
                             break
                         case 'warning':
-                            // 文字已回复，但联网、照片或语音没成功：在对话里提示原因
-                            handlers.onSystemNotice?.(json.msg, 'warning')
-                            if (isGeminiKeyError(json.code)) getGeminiKey().reportProblem(json.code, json.msg)
+                            // 文字已回复，但联网、照片或语音没成功：免费版限制不弹横幅，只在对话里提示原因
+                            if (isGeminiKeyError(json.code) && getGeminiKey().reportProblem(json.code, json.msg)) {
+                                // 全局横幅已接管
+                            } else {
+                                handlers.onSystemNotice?.(json.msg, 'warning')
+                            }
                             // 联网用不了（免费 Key 等）：关掉这个对话的联网开关，避免每条消息都重复失败
                             if (json.code === 'gemini_search_unavailable') handlers.onSearchUnavailable?.()
                             break
@@ -72,6 +78,10 @@ export function useChatStream(handlers = {}, deps = {}) {
                 onerror(err) {
                     if (err.name === 'AbortError') return
                     console.error(err)
+                    if (err.handledByBanner) {
+                        handlers.onClearPendingReply?.()
+                        return
+                    }
                     const msg = isGeminiKeyError(err.code) ? err.message : "Couldn't get a reply. Please try again."
                     handlers.onSystemNotice?.(msg, 'error')
                 },

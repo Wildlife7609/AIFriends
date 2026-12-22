@@ -1,5 +1,5 @@
 <script setup>
-import { Pencil, Trash2 } from '@lucide/vue'
+import { Pencil, RotateCw, Trash2, TriangleAlert } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useUserStore } from '@/stores/user';
@@ -13,6 +13,7 @@ const userProfile = ref(null)
 const characters = ref([])
 const isLoading = ref(false)
 const hasCharacters = ref(true)
+const loadError = ref('')
 const sentinelRef = useTemplateRef('sentinel-ref')
 const route = useRoute()
 const router = useRouter()
@@ -28,6 +29,7 @@ function reset() {
     userProfile.value = null
     characters.value = []
     hasCharacters.value = true
+    loadError.value = ''
     loadMore()
 }
 
@@ -45,7 +47,9 @@ async function loadMore() {
     if (isLoading.value || !hasCharacters.value) return;
 
     isLoading.value = true;
+    loadError.value = '';
     let newCharacters = []
+    let succeeded = false
     try {
         const res = await api.get('/api/create/character/get_list/', {
             params: {
@@ -58,19 +62,25 @@ async function loadMore() {
         if (data.result === true) {
             userProfile.value = data.user_profile
             newCharacters = data.data || []
+            succeeded = true
+        } else {
+            loadError.value = data.msg || 'Failed to load characters.'
         }
     } catch (err) {
         console.error('Failed to load characters:', err)
+        loadError.value = err.message
     } finally {
         isLoading.value = false;
-        if (newCharacters.length < 1) {
-            hasCharacters.value = false
-        } else {
-            characters.value.push(...newCharacters)
-            await nextTick()
+        if (succeeded) {
+            if (newCharacters.length < 1) {
+                hasCharacters.value = false
+            } else {
+                characters.value.push(...newCharacters)
+                await nextTick()
 
-            if (checkSentinelVisible()) {
-                await loadMore()
+                if (checkSentinelVisible()) {
+                    await loadMore()
+                }
             }
         }
     }
@@ -83,7 +93,7 @@ onMounted(async () => {
     observer = new IntersectionObserver(
         entries => {
             entries.forEach(entry => {
-                if (entry.isIntersecting) {
+                if (entry.isIntersecting && !loadError.value) {
                     loadMore()
                 }
             })
@@ -164,6 +174,17 @@ const handleAuthorClick = (authorId) => {
             </div>
             <div ref="sentinel-ref" class="h-2"></div>
             <div v-if="isLoading" class="text-center text-base-content/60 mt-4 font-medium">Loading...</div>
+            <div v-else-if="loadError" role="alert"
+                class="flex flex-col items-center justify-center py-12 gap-3 text-center">
+                <div class="alert alert-error alert-soft max-w-md justify-center">
+                    <TriangleAlert class="h-5 w-5 shrink-0" />
+                    <span class="text-sm">{{ loadError }}</span>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline gap-2" @click="loadMore">
+                    <RotateCw class="h-4 w-4" />
+                    Retry
+                </button>
+            </div>
             <div v-else-if="!hasCharacters" class="text-center text-base-content/60 mt-4 font-medium">No more characters
             </div>
         </div>

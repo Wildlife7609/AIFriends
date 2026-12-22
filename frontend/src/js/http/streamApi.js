@@ -64,7 +64,9 @@ export default async function streamApi(url, options = {}) {
                             error.code = errorData.code.trim();
                         }
                         if (isGeminiKeyError(error.code)) {
-                            useGeminiKeyStore().reportProblem(error.code, error.message);
+                            if (useGeminiKeyStore().reportProblem(error.code, error.message)) {
+                                error.handledByBanner = true;
+                            }
                         }
                         throw error;
                     }

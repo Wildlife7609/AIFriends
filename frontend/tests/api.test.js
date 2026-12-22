@@ -73,7 +73,7 @@ describe('api.js refreshAccessToken & response interceptor', () => {
         user.setAccessToken('old-token')
         const logoutSpy = vi.spyOn(user, 'logout')
 
-        // 429: show warning toast once, do NOT log out, reject with normalized Error
+        // 429: do NOT log out and do NOT show a side-effect toast in api.js (caller displays once)
         const rateLimitErr = Object.assign(new Error('Request failed with status code 429'), {
             response: { status: 429, data: { code: 'throttled', msg: 'Please wait 30 seconds.' } },
         })
@@ -85,9 +85,7 @@ describe('api.js refreshAccessToken & response interceptor', () => {
             isApiError: true,
         })
         expect(logoutSpy).not.toHaveBeenCalled()
-        expect(toast.visible).toBe(true)
-        expect(toast.type).toBe('warning')
-        expect(toast.message).toBe('Please wait 30 seconds.')
+        expect(toast.visible).toBe(false)
 
         // 429 without msg falls back to rate-limit message
         mockAxiosPost.mockRejectedValueOnce(
@@ -98,7 +96,7 @@ describe('api.js refreshAccessToken & response interceptor', () => {
             status: 429,
             isApiError: true,
         })
-        expect(toast.message).toBe('Too many requests. Please wait a moment and try again.')
+        expect(toast.visible).toBe(false)
 
         // 200 without access: reject with safe fallback without logging out or leaking internal detail
         mockAxiosPost.mockResolvedValueOnce({ status: 200, data: { result: true } })
@@ -224,21 +222,25 @@ describe('api.js refreshAccessToken & response interceptor', () => {
         })
     })
 
-    it('reports Gemini key errors to geminiKey store and rejects with normalized Error', async () => {
+    it('reports Gemini key errors to geminiKey store, marks handledByBanner, and respects suppressGlobalBanner', async () => {
         const geminiKey = useGeminiKeyStore()
 
+        // Paid-only feature error does NOT show global banner -> handledByBanner stays falsy
         const paidErr = {
             config: { url: '/api/test/' },
             response: { status: 402, data: { code: 'gemini_paid_required', msg: 'Billing required.' } },
         }
-        await expect(interceptorHolder.responseRejected(paidErr)).rejects.toMatchObject({
+        const paidRejected = await interceptorHolder.responseRejected(paidErr).catch(e => e)
+        expect(paidRejected).toMatchObject({
             message: 'Billing required.',
             code: 'gemini_paid_required',
             status: 402,
             isApiError: true,
         })
+        expect(paidRejected.handledByBanner).toBeUndefined()
         expect(geminiKey.photoUnavailable).toBe(true)
 
+        // Key-level error triggers global banner -> handledByBanner = true
         const invalidKeyErr = {
             config: { url: '/api/test/' },
             response: { status: 400, data: { code: 'gemini_key_invalid', msg: 'Invalid key.' } },
@@ -248,8 +250,37 @@ describe('api.js refreshAccessToken & response interceptor', () => {
             code: 'gemini_key_invalid',
             status: 400,
             isApiError: true,
+            handledByBanner: true,
         })
         expect(geminiKey.problemCode).toBe('gemini_key_invalid')
+
+        // suppressGlobalBanner prevents polluting global banner (e.g. saving a new key in Profile)
+        geminiKey.clearProblem()
+        const suppressedErr = {
+            config: { url: '/api/user/gemini_key/', suppressGlobalBanner: true },
+            response: { status: 400, data: { code: 'gemini_key_invalid', msg: 'Key rejected.' } },
+        }
+        const suppressedRejected = await interceptorHolder.responseRejected(suppressedErr).catch(e => e)
+        expect(suppressedRejected.message).toBe('Key rejected.')
+        expect(suppressedRejected.handledByBanner).toBeUndefined()
+        expect(geminiKey.problemCode).toBe('')
+    })
+
+    it('preserves field-level details dict on normalized API errors', async () => {
+        const err = await interceptorHolder.responseRejected({
+            config: { url: '/api/user/profile/update/' },
+            response: {
+                status: 400,
+                data: {
+                    result: false,
+                    code: 'bad_request',
+                    msg: 'Username already exists',
+                    details: { username: ['Username already exists'] },
+                },
+            },
+        }).catch(e => e)
+
+        expect(err.details).toEqual({ username: ['Username already exists'] })
     })
 
     it('provides safe fallbacks for network errors, timeouts, non-JSON proxy responses, and blank fields', async () => {

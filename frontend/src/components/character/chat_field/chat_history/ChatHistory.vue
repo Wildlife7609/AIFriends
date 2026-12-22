@@ -52,6 +52,7 @@ watch(activeZoomUrl, (newVal) => {
 let isLoading = false
 let hasMessages = true
 let lastMessageId = 0
+const loadError = ref('')
 
 function checkSentinelVisible() {
     if (!sentinelRef.value || !containerRef.value) return false
@@ -63,8 +64,10 @@ function checkSentinelVisible() {
 async function loadMore() {
     if (isLoading || !hasMessages) return
     isLoading = true
+    loadError.value = ''
 
     let newMessages = []
+    let succeeded = false
     try {
         const res = await api.get('/api/friend/message/get_history/', {
             params: {
@@ -75,57 +78,63 @@ async function loadMore() {
         const data = res.data
         if (data.result) {
             newMessages = data.messages
+            succeeded = true
+        } else {
+            loadError.value = data.msg || 'Failed to load chat history.'
         }
     } catch (err) {
         console.error(err)
+        loadError.value = err.message
     } finally {
         isLoading = false
 
-        if (newMessages.length === 0) {
-            hasMessages = false
-        } else {
-            const oldHeight = containerRef.value.scrollHeight
-            const oldTop = containerRef.value.scrollTop
+        if (succeeded) {
+            if (newMessages.length === 0) {
+                hasMessages = false
+            } else {
+                const oldHeight = containerRef.value.scrollHeight
+                const oldTop = containerRef.value.scrollTop
 
-            for (const m of newMessages) {
-                if (m.replies && m.replies.length > 0) {
-                    const reversedReplies = [...m.replies].reverse()
-                    for (const r of reversedReplies) {
+                for (const m of newMessages) {
+                    if (m.replies && m.replies.length > 0) {
+                        const reversedReplies = [...m.replies].reverse()
+                        for (const r of reversedReplies) {
+                            emit('pushFrontMessage', {
+                                id: `ai-${r.id}`,
+                                role: 'assistant',
+                                content: r.message_type === 'image' ? resolveMediaUrl(r.output) : r.output,
+                                message_type: r.message_type,
+                                time: r.create_time
+                            })
+                        }
+                    }
+                    emit('pushFrontMessage', {
+                        id: `ai-${m.id}`,
+                        role: 'assistant',
+                        content: m.message_type === 'image' ? resolveMediaUrl(m.output) : m.output,
+                        message_type: m.message_type,
+                        time: m.create_time,
+                        audio_url: resolveMediaUrl(m.audio_url)
+                    })
+                    if (m.message_type === 'text') {
                         emit('pushFrontMessage', {
-                            id: `ai-${r.id}`,
-                            role: 'assistant',
-                            content: r.message_type === 'image' ? resolveMediaUrl(r.output) : r.output,
-                            message_type: r.message_type,
-                            time: r.create_time
+                            id: `user-${m.id}`,
+                            role: 'user',
+                            content: m.user_message,
+                            time: m.create_time
                         })
                     }
+                    lastMessageId = m.id
                 }
-                emit('pushFrontMessage', {
-                    id: `ai-${m.id}`,
-                    role: 'assistant',
-                    content: m.message_type === 'image' ? resolveMediaUrl(m.output) : m.output,
-                    message_type: m.message_type,
-                    time: m.create_time,
-                    audio_url: resolveMediaUrl(m.audio_url)
-                })
-                if (m.message_type === 'text') {
-                    emit('pushFrontMessage', {
-                        id: `user-${m.id}`,
-                        role: 'user',
-                        content: m.user_message,
-                        time: m.create_time
-                    })
+
+                await nextTick()
+
+                const newHeight = containerRef.value.scrollHeight
+                containerRef.value.scrollTop = oldTop + newHeight - oldHeight
+
+                if (checkSentinelVisible()) {
+                    await loadMore()
                 }
-                lastMessageId = m.id
-            }
-
-            await nextTick()
-
-            const newHeight = containerRef.value.scrollHeight
-            containerRef.value.scrollTop = oldTop + newHeight - oldHeight
-
-            if (checkSentinelVisible()) {
-                await loadMore()
             }
         }
     }
@@ -148,7 +157,7 @@ onMounted(async () => {
     observer = new IntersectionObserver(
         entries => {
             entries.forEach(entry => {
-                if (entry.isIntersecting) {
+                if (entry.isIntersecting && !loadError.value) {
                     loadMore()
                 }
             })
@@ -207,6 +216,15 @@ defineExpose({ scrollToBottom })
     <div ref="containerRef" class="flex-1 overflow-y-auto px-4 py-4 space-y-4 scroll-smooth min-h-0 no-scrollbar">
         <!-- Sentinel for scroll detection -->
         <div ref="sentinelRef" class="h-2 shrink-0"></div>
+
+        <!-- History load error + retry -->
+        <div v-if="loadError" role="alert" class="flex justify-center">
+            <div class="flex items-center gap-2 text-xs text-white/85 bg-black/50 backdrop-blur-md rounded-selector px-4 py-2">
+                <CircleAlert class="w-4 h-4 shrink-0 text-error" />
+                <span>{{ loadError }}</span>
+                <button type="button" class="btn btn-xs btn-ghost text-primary px-2" @click="loadMore">Retry</button>
+            </div>
+        </div>
 
         <!-- Greeting bubble (only if no history yet) -->
         <div v-if="character.greeting && history.length === 0" class="flex items-end gap-2">

@@ -173,6 +173,48 @@ describe('CreateCharacter', () => {
         expect(formData.has('image_prompt')).toBe(false)
         expect(pushMock).toHaveBeenCalledWith('/space/7')
     })
+    it('shows inline field errors on missing required fields and maps backend details without toast', async () => {
+        const wrapper = mount(CreateCharacter, {
+            global: {
+                stubs: { CharacterForm: true },
+            },
+        })
+
+        const form = wrapper.findComponent(CharacterForm)
+        form.vm.$emit('submit', { photoFile: null, bgFile: null, previewFile: null })
+        await flushPromises()
+
+        expect(api.post).not.toHaveBeenCalled()
+        expect(form.props('fieldErrors')).toEqual({
+            name: 'Character Name is required.',
+            profile: 'Profile Description is required.',
+            photo: 'Avatar Photo is required.',
+            background_image: 'Background Image is required.',
+        })
+
+        // Backend details map directly to fieldErrors
+        const photoFile = new File(['p'], 'avatar.png', { type: 'image/png' })
+        const bgFile = new File(['b'], 'bg.png', { type: 'image/png' })
+        form.vm.$emit('update:modelValue', {
+            name: 'Alice',
+            profile: 'Friendly AI',
+            is_public: true,
+            gender: 'female',
+            lore_text: 'x',
+            image_prompt: '',
+            tts_preset: {},
+        })
+        api.post.mockRejectedValueOnce(Object.assign(new Error('Lore too long'), {
+            status: 400,
+            isApiError: true,
+            details: { lore_text: ['Lore is too long.'] },
+        }))
+        form.vm.$emit('submit', { photoFile, bgFile, previewFile: null })
+        await flushPromises()
+
+        expect(form.props('fieldErrors')).toEqual({ lore_text: 'Lore is too long.' })
+        expect(form.props('formError')).toBe('')
+    })
 })
 
 describe('UpdateCharacter', () => {
@@ -226,9 +268,9 @@ describe('UpdateCharacter', () => {
         expect(pushMock).toHaveBeenCalledWith('/')
     })
 
-    it('keeps skeleton visible on fetch failure until 404 redirect', async () => {
+    it('keeps skeleton visible on 404 fetch failure until 404 redirect', async () => {
         vi.useFakeTimers()
-        api.get.mockRejectedValueOnce(new Error('Character not found'))
+        api.get.mockRejectedValueOnce(Object.assign(new Error('Character not found'), { status: 404, isApiError: true }))
 
         const wrapper = mount(UpdateCharacter, {
             global: {
@@ -242,5 +284,36 @@ describe('UpdateCharacter', () => {
 
         vi.advanceTimersByTime(1500)
         expect(pushMock).toHaveBeenCalledWith('/404')
+    })
+
+    it('shows retry error state on temporary 5xx/network fetch failure instead of redirecting to 404', async () => {
+        api.get.mockRejectedValueOnce(Object.assign(new Error('Network error.'), { status: 500, isApiError: true }))
+
+        const wrapper = mount(UpdateCharacter, {
+            global: {
+                stubs: { CharacterForm: true },
+            },
+        })
+        await flushPromises()
+
+        expect(wrapper.find('[role="alert"]').text()).toContain('Network error.')
+        expect(pushMock).not.toHaveBeenCalled()
+
+        api.get.mockResolvedValueOnce({
+            data: {
+                result: true,
+                data: {
+                    name: 'Alice',
+                    profile: 'Bio',
+                    photo: '/media/p.png',
+                    background_image: '/media/b.png',
+                },
+            },
+        })
+        const retryBtn = wrapper.findAll('button').find(b => b.text().includes('Retry'))
+        await retryBtn.trigger('click')
+        await flushPromises()
+
+        expect(wrapper.findComponent(CharacterForm).exists()).toBe(true)
     })
 })

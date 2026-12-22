@@ -1,8 +1,10 @@
 <script setup>
+import { RotateCw, TriangleAlert } from '@lucide/vue'
 import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import api from '@/js/http/api.js'
 import { useToastStore } from '@/stores/toast'
+import { useFormErrors } from '@/composables/useFormErrors'
 import CharacterForm from './components/CharacterForm.vue'
 
 const router = useRouter()
@@ -24,9 +26,14 @@ onBeforeUnmount(() => {
 
 const character = ref({})
 let pollInterval = null
+const { fieldErrors, formError, clear, clearField, setField, applyApiError, scrollToFirstError } = useFormErrors()
+
+watch(() => character.value?.name, () => clearField('name'))
+watch(() => character.value?.profile, () => clearField('profile'))
 
 // Watch for lore text clearance on frontend to stop polling
 watch(() => character.value?.lore_text, (newVal) => {
+    clearField('lore_text')
     if (!newVal) {
         stopPollingLoreStatus()
         if (character.value) {
@@ -71,22 +78,21 @@ const stopPollingLoreStatus = () => {
 }
 
 const isFetching = ref(true)
+const fetchError = ref('')
 const isSubmitting = ref(false)
 
 const characterId = ref(route.params.character_id)
 const initialPhoto = ref(null)
 const initialBackground = ref(null)
 
-// Child components report through emit('toast', msg, isSuccess); all of it goes to the one global toast
-const showToast = (msg, isSuccess = true) => {
-    globalToast.show(msg, isSuccess ? 'success' : 'error', isSuccess ? 2000 : 3000)
-}
-
-onMounted(async () => {
+async function fetchCharacter() {
     if (!characterId.value) {
         router.push('/404')
         return
     }
+
+    isFetching.value = true
+    fetchError.value = ''
 
     let data
     try {
@@ -97,8 +103,13 @@ onMounted(async () => {
         })
         data = res.data
     } catch (error) {
-        showToast(error.message, false)
-        safeSetTimeout(() => router.push('/404'), 1500)
+        if (error.status === 404 || error.status === 403) {
+            globalToast.show(error.message, 'error', 3000)
+            safeSetTimeout(() => router.push('/404'), 1500)
+        } else {
+            isFetching.value = false
+            fetchError.value = error.message
+        }
         return
     }
 
@@ -113,17 +124,34 @@ onMounted(async () => {
             startPollingLoreStatus()
         }
     } else {
-        showToast(data.msg || 'Failed to fetch character', false)
-        safeSetTimeout(() => router.push('/404'), 1500)
+        isFetching.value = false
+        fetchError.value = data.msg || 'Failed to fetch character.'
     }
-})
+}
+
+onMounted(fetchCharacter)
 
 const submitCharacter = async ({ photoFile, bgFile, previewFile }) => {
+    clear()
     const { tts_preset, is_public, preview_image, photo, background_image, lore_status, lore_error, ...fields } = character.value
 
-    if (!fields.name) return showToast('Character Name is required', false)
-    if (!fields.profile) return showToast('Profile Description is required', false)
-    if (!photoFile && !initialPhoto.value) return showToast('Photo is required', false)
+    let hasClientError = false
+    if (!fields.name?.trim()) {
+        setField('name', 'Character Name is required.')
+        hasClientError = true
+    }
+    if (!fields.profile?.trim()) {
+        setField('profile', 'Profile Description is required.')
+        hasClientError = true
+    }
+    if (!photoFile && !initialPhoto.value) {
+        setField('photo', 'Avatar Photo is required.')
+        hasClientError = true
+    }
+    if (hasClientError) {
+        await scrollToFirstError()
+        return
+    }
 
     const formData = new FormData()
     const payload = {
@@ -149,7 +177,8 @@ const submitCharacter = async ({ photoFile, bgFile, previewFile }) => {
         const res = await api.post('/api/create/character/update/', formData)
         data = res.data
     } catch (error) {
-        showToast(error.message, false)
+        const mapped = applyApiError(error, ['name', 'profile', 'photo', 'background_image', 'lore_text'])
+        if (mapped) await scrollToFirstError()
         return
     } finally {
         isSubmitting.value = false
@@ -160,7 +189,7 @@ const submitCharacter = async ({ photoFile, bgFile, previewFile }) => {
         globalToast.show('Character updated successfully!')
         router.push('/')
     } else {
-        showToast(data.msg || 'Update failed', false)
+        formError.value = data.msg || 'Update failed.'
     }
 }
 </script>
@@ -175,22 +204,27 @@ const submitCharacter = async ({ photoFile, bgFile, previewFile }) => {
             <div class="skeleton h-4 w-full"></div>
         </div>
 
-        <CharacterForm
-            v-else
-            v-model="character"
-            title="Update AI Character"
-            subtitle="Modify your AI companion's personality and appearance."
-            submit-label="Save Changes"
-            :is-submitting="isSubmitting"
-            :initial-photo="initialPhoto"
-            :initial-background="initialBackground"
-            :initial-preview-url="character.preview_image"
-            :lore-status="character.lore_status"
-            :lore-error="character.lore_error"
-            @submit="submitCharacter"
-            @cancel="router.push('/')"
-            @toast="showToast"
-        />
+        <div v-else-if="fetchError" role="alert"
+            class="card bg-base-100 shadow-xl w-full max-w-lg border border-base-200 mt-16">
+            <div class="card-body items-center text-center gap-4">
+                <TriangleAlert class="h-10 w-10 text-error" />
+                <p class="text-base font-medium">{{ fetchError }}</p>
+                <div class="card-actions">
+                    <button type="button" class="btn btn-ghost" @click="router.push('/')">Back</button>
+                    <button type="button" class="btn btn-primary gap-2" @click="fetchCharacter">
+                        <RotateCw class="h-4 w-4" />
+                        Retry
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <CharacterForm v-else v-model="character" title="Update AI Character"
+            subtitle="Modify your AI companion's personality and appearance." submit-label="Save Changes"
+            :is-submitting="isSubmitting" :initial-photo="initialPhoto" :initial-background="initialBackground"
+            :initial-preview-url="character.preview_image" :lore-status="character.lore_status"
+            :lore-error="character.lore_error" :field-errors="fieldErrors" :form-error="formError"
+            @clear-field="clearField" @submit="submitCharacter" @cancel="router.push('/')" />
     </div>
 </template>
 

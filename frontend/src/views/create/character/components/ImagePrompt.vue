@@ -62,7 +62,9 @@ const handlePreview = async () => {
             previewError.value = data.msg || 'Failed to generate preview image.'
         }
     } catch (err) {
-        previewError.value = err?.isApiError ? err.message : 'Failed to generate preview image.'
+        if (!err?.handledByBanner) {
+            previewError.value = err?.isApiError ? err.message : 'Failed to generate preview image.'
+        }
     } finally {
         isPreviewing.value = false
     }

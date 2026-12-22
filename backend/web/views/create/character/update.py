@@ -38,7 +38,7 @@ class CharacterUpdateView(APIView):
             submitted_lore = request.data.get('lore_text', '').strip()
             saved_lore = character.detail.lore_text if hasattr(character, 'detail') else ''
             if len(submitted_lore) > LORE_MAX_CHARS and submitted_lore != saved_lore:
-                raise BadRequestError(LORE_TOO_LONG_MSG)
+                raise BadRequestError(LORE_TOO_LONG_MSG, details={'lore_text': [LORE_TOO_LONG_MSG]})
 
         # 3. Get-or-create the detail row (safe for older characters without a detail record)
         detail = getattr(character, 'detail', None)

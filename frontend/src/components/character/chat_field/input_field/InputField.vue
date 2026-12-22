@@ -139,7 +139,9 @@ const sendToBackend = async (blob) => {
         })
     } catch (e) {
         console.error("ASR Error:", e)
-        toast.show(e.message, 'error', 4000)
+        if (!e.handledByBanner) {
+            toast.show(e.message, 'error', 4000)
+        }
         return
     }
 

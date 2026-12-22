@@ -14,7 +14,6 @@
 import axios from "axios"
 import { useUserStore } from "@/stores/user.js";
 import { useGeminiKeyStore, isGeminiKeyError } from "@/stores/geminiKey.js";
-import { useToastStore } from "@/stores/toast.js";
 import CONFIG_API from "@/js/config/config.js";
 
 const DEFAULT_ERROR_MSG = 'Something went wrong. Please try again.'
@@ -55,6 +54,9 @@ function toApiError(error, fallback = DEFAULT_ERROR_MSG) {
     }
     if (status !== undefined) {
         normalized.status = status
+    }
+    if (data?.details && typeof data.details === 'object' && !Array.isArray(data.details)) {
+        normalized.details = data.details
     }
     return normalized
 }
@@ -99,9 +101,7 @@ export function refreshAccessToken() {
                 user.logout()
             } else if (status === 429) {
                 // Many visitors behind one IP share the rate limit; don't log anyone out over it
-                const normalized = toApiError(error, 'Too many requests. Please wait a moment and try again.')
-                useToastStore().show(normalized.message, 'warning', 4000)
-                throw normalized
+                throw toApiError(error, 'Too many requests. Please wait a moment and try again.')
             }
             throw toApiError(error)
         }).finally(() => {
@@ -130,10 +130,12 @@ api.interceptors.response.use(
             return api(originalRequest)
         }
 
-        // 用户的 Gemini Key 缺失、失效或额度用完时，交给全局提示条显示
+        // 用户的 Gemini Key 缺失、失效或额度用完时，交给全局提示条显示（设置页校验新 Key 可通过 suppressGlobalBanner 跳过）
         const normalized = toApiError(error)
-        if (isGeminiKeyError(normalized.code)) {
-            useGeminiKeyStore().reportProblem(normalized.code, normalized.message)
+        if (!originalRequest?.suppressGlobalBanner && isGeminiKeyError(normalized.code)) {
+            if (useGeminiKeyStore().reportProblem(normalized.code, normalized.message)) {
+                normalized.handledByBanner = true
+            }
         }
 
         return Promise.reject(normalized)

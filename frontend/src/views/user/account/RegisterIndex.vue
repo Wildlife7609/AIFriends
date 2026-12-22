@@ -1,8 +1,9 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useBackgroundStore } from '@/stores/background'
+import { useFormErrors } from '@/composables/useFormErrors'
 import api from '@/js/http/api'
 
 const router = useRouter()
@@ -11,25 +12,36 @@ const background = useBackgroundStore()
 const username = ref('')
 const password = ref('')
 const confirmPassword = ref('')
-const errorMessage = ref('')
+const { fieldErrors, formError, clear, clearField, setField, applyApiError } = useFormErrors()
 const isLoading = ref(false)
 
-async function handleRegister() {
-    errorMessage.value = ''
+watch(username, () => clearField('username'))
+watch(password, () => {
+    clearField('password')
+    clearField('confirmPassword')
+})
+watch(confirmPassword, () => clearField('confirmPassword'))
 
-    // 卫语句校验
+async function handleRegister() {
+    clear()
+
+    let hasClientError = false
     if (!username.value.trim()) {
-        errorMessage.value = 'Please fill in your username'
-        return
+        setField('username', 'Please fill in your username.')
+        hasClientError = true
     }
     if (!password.value.trim()) {
-        errorMessage.value = 'Please fill in your password'
-        return
+        setField('password', 'Please fill in your password.')
+        hasClientError = true
+    } else if (password.value.length < 6) {
+        setField('password', 'The password must be at least 6 characters long.')
+        hasClientError = true
     }
-    if (password.value !== confirmPassword.value) {
-        errorMessage.value = 'Passwords do not match'
-        return
+    if (password.value && password.value !== confirmPassword.value) {
+        setField('confirmPassword', 'Passwords do not match.')
+        hasClientError = true
     }
+    if (hasClientError) return
 
     let data
     isLoading.value = true
@@ -40,7 +52,7 @@ async function handleRegister() {
         })
         data = res.data
     } catch (error) {
-        errorMessage.value = error.message
+        applyApiError(error, ['username', 'password'])
         return
     } finally {
         isLoading.value = false
@@ -53,7 +65,7 @@ async function handleRegister() {
         background.update({ preset: background.preset, veil: background.veil }).catch(() => {})
         await router.push({ name: 'homepage' })
     } else {
-        errorMessage.value = data.msg || 'Registration failed'
+        formError.value = data.msg || 'Registration failed'
     }
 }
 </script>
@@ -75,23 +87,40 @@ async function handleRegister() {
                 <fieldset class="fieldset p-0">
                     <legend class="fieldset-legend text-base">Username</legend>
                     <input v-model="username" id="username" name="username" type="text" autocomplete="username"
-                        class="input input-bordered input-primary w-full" placeholder="Enter your username" />
+                        :aria-invalid="!!fieldErrors.username"
+                        class="input input-bordered w-full"
+                        :class="fieldErrors.username ? 'input-error' : 'input-primary'"
+                        placeholder="Enter your username" />
+                    <p v-if="fieldErrors.username" role="alert" class="text-xs text-error mt-1">
+                        {{ fieldErrors.username }}
+                    </p>
                 </fieldset>
                 <fieldset class="fieldset p-0">
                     <legend class="fieldset-legend text-base">Password</legend>
                     <input v-model="password" id="password" name="password" type="password" autocomplete="new-password"
-                        class="input input-bordered input-primary w-full" placeholder="••••••••" />
+                        :aria-invalid="!!fieldErrors.password"
+                        class="input input-bordered w-full"
+                        :class="fieldErrors.password ? 'input-error' : 'input-primary'"
+                        placeholder="••••••••" />
+                    <p v-if="fieldErrors.password" role="alert" class="text-xs text-error mt-1">
+                        {{ fieldErrors.password }}
+                    </p>
                 </fieldset>
                 <fieldset class="fieldset p-0">
                     <legend class="fieldset-legend text-base">Confirm Password</legend>
                     <input v-model="confirmPassword" id="confirmPassword" name="confirmPassword" type="password"
-                        autocomplete="new-password" class="input input-bordered input-primary w-full"
+                        autocomplete="new-password" :aria-invalid="!!fieldErrors.confirmPassword"
+                        class="input input-bordered w-full"
+                        :class="fieldErrors.confirmPassword ? 'input-error' : 'input-primary'"
                         placeholder="••••••••" />
+                    <p v-if="fieldErrors.confirmPassword" role="alert" class="text-xs text-error mt-1">
+                        {{ fieldErrors.confirmPassword }}
+                    </p>
                 </fieldset>
 
-                <!-- Error -->
+                <!-- Form-level error -->
                 <div class="min-h-[1.25rem] text-error text-center text-sm">
-                    <p v-if="errorMessage" class="m-0">{{ errorMessage }}</p>
+                    <p v-if="formError" role="alert" class="m-0">{{ formError }}</p>
                 </div>
 
                 <button type="submit" :disabled="isLoading" class="btn btn-primary w-full text-base">

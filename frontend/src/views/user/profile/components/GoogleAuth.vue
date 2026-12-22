@@ -1,31 +1,37 @@
 <script setup>
-import { nextTick, ref, useTemplateRef } from 'vue'
+import { nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useUserStore } from '@/stores/user'
 import api from '@/js/http/api'
-
-const emit = defineEmits(['toast'])
 
 const user = useUserStore()
 const showConnectForm = ref(false)
 const password = ref('')
+const errorMessage = ref('')
 const isSubmitting = ref(false)
 const csrfToken = ref('')
 const connectToken = ref('')
 const oauthFormRef = useTemplateRef('oauthFormRef')
 
+watch(password, () => {
+    if (errorMessage.value) errorMessage.value = ''
+})
+
 function openConnectForm() {
     password.value = ''
+    errorMessage.value = ''
     showConnectForm.value = true
 }
 
 function cancelConnectForm() {
     password.value = ''
+    errorMessage.value = ''
     showConnectForm.value = false
 }
 
 async function handleConnectSubmit() {
+    errorMessage.value = ''
     if (!password.value) {
-        emit('toast', 'Please enter your current password', false)
+        errorMessage.value = 'Please enter your current password.'
         return
     }
     let data
@@ -36,14 +42,14 @@ async function handleConnectSubmit() {
         })
         data = res.data
     } catch (err) {
-        emit('toast', err.message, false)
+        errorMessage.value = err.message
         return
     } finally {
         isSubmitting.value = false
     }
 
     if (!data.result || !data.data?.csrf_token || !data.data?.connect_token) {
-        emit('toast', data.msg || 'Could not start Google connection.', false)
+        errorMessage.value = data.msg || 'Could not start Google connection.'
         return
     }
     csrfToken.value = data.data.csrf_token
@@ -88,8 +94,11 @@ async function handleConnectSubmit() {
                         Confirm Current Password
                     </legend>
                     <input v-model="password" type="password" autocomplete="current-password"
+                        :aria-invalid="!!errorMessage"
                         placeholder="Enter your current password to continue"
-                        class="input input-bordered w-full max-w-md" />
+                        class="input input-bordered w-full max-w-md"
+                        :class="{ 'input-error': errorMessage }" />
+                    <p v-if="errorMessage" role="alert" class="text-xs text-error mt-1">{{ errorMessage }}</p>
                 </fieldset>
                 <div class="flex flex-wrap items-center gap-2">
                     <button type="submit" :disabled="isSubmitting" class="btn btn-primary btn-sm">

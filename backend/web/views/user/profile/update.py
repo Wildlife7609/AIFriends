@@ -20,11 +20,11 @@ class UpdateProfileView(APIView):
         photo = cleaned_upload(request, 'photo', 'Profile photo', AVATAR_SIDE)
 
         if not username:
-            raise BadRequestError("Username is required")
+            raise BadRequestError("Username is required", details={'username': ['Username is required']})
         if not profile:
-            raise BadRequestError("Profile is required")
+            raise BadRequestError("Profile is required", details={'profile': ['Profile is required']})
         if username != user.username and User.objects.filter(username=username).exists():
-            raise BadRequestError("Username already exists")
+            raise BadRequestError("Username already exists", details={'username': ['Username already exists']})
 
         old_photo = None
         if photo:

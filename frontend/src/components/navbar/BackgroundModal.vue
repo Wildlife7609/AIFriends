@@ -45,15 +45,17 @@ async function saveVeil(value) {
 
 const fileInput = ref(null)
 const uploading = ref(false)
+const uploadError = ref('')
 
 async function uploadFile(file) {
     uploading.value = true
+    uploadError.value = ''
     try {
         await background.upload(file)
         toast.show('Background updated.')
         return true
     } catch (err) {
-        toast.show(err.message, 'error', 4000)
+        uploadError.value = err.message
         return false
     } finally {
         uploading.value = false
@@ -96,6 +98,7 @@ function resetGenerator() {
     description.value = ''
     generated.value = ''
     generateError.value = ''
+    uploadError.value = ''
 }
 
 // Another account on this device must not see the last one's preview, words or errors
@@ -112,7 +115,9 @@ async function generate() {
         })
         generated.value = res.data.image_base64
     } catch (err) {
-        generateError.value = err.message
+        if (!err?.handledByBanner) {
+            generateError.value = err.message
+        }
     } finally {
         generating.value = false
     }
@@ -201,6 +206,7 @@ async function useGenerated() {
                         </button>
                         <span class="text-xs text-base-content/50">JPEG, PNG, WebP or GIF, up to 10 MB</span>
                     </div>
+                    <p v-if="uploadError" role="alert" class="text-xs text-error">{{ uploadError }}</p>
                     <input ref="fileInput" type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden"
                         @change="onFileChosen">
 
