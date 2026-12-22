@@ -17,6 +17,7 @@ vi.mock('@/composables/useChatStream.js', () => ({
 
 import api from '@/js/http/api.js'
 import ChatField from '@/components/character/chat_field/ChatField.vue'
+import { useToastStore } from '@/stores/toast'
 
 const mountedWrappers = []
 
@@ -34,7 +35,9 @@ function mountChatField() {
                 Transition: false,
                 CharacterPhotoField: true,
                 ChatHistory: {
+                    name: 'ChatHistory',
                     props: ['history'],
+                    emits: ['playAudio'],
                     template: '<div data-test="chat-history">{{ history.length }}</div>',
                     methods: { scrollToBottom: vi.fn() },
                 },
@@ -157,5 +160,58 @@ describe('ChatField image polling cleanup', () => {
         })
         await flushPromises()
         expect(api.get).toHaveBeenCalledTimes(1)
+    })
+})
+
+describe('ChatField playMessageAudio error paths', () => {
+    it('shows backend msg and resets playState when TTS returns non-success', async () => {
+        api.post.mockResolvedValueOnce({ data: { result: 'error', msg: 'Voice synthesis quota exceeded.' } })
+        const wrapper = mountChatField()
+        const toast = useToastStore()
+        const toastSpy = vi.spyOn(toast, 'show')
+
+        await wrapper.vm.showModal()
+        await flushPromises()
+
+        const msg = { id: 'ai-12', role: 'assistant', content: 'Hello', playState: 'idle' }
+        wrapper.findComponent({ name: 'ChatHistory' }).vm.$emit('playAudio', msg)
+        await flushPromises()
+
+        expect(toastSpy).toHaveBeenCalledWith('Voice synthesis quota exceeded.', 'error', 4000)
+        expect(msg.playState).toBe('idle')
+    })
+
+    it('shows fallback toast and resets playState when TTS succeeds without audio_url', async () => {
+        api.post.mockResolvedValueOnce({ data: { result: 'success', audio_url: '' } })
+        const wrapper = mountChatField()
+        const toast = useToastStore()
+        const toastSpy = vi.spyOn(toast, 'show')
+
+        await wrapper.vm.showModal()
+        await flushPromises()
+
+        const msg = { id: 'ai-13', role: 'assistant', content: 'Hello', playState: 'idle' }
+        wrapper.findComponent({ name: 'ChatHistory' }).vm.$emit('playAudio', msg)
+        await flushPromises()
+
+        expect(toastSpy).toHaveBeenCalledWith('No audio URL available', 'error', 4000)
+        expect(msg.playState).toBe('idle')
+    })
+
+    it('uses getApiErrorMessage fallback without leaking raw Axios message on TTS failure', async () => {
+        api.post.mockRejectedValueOnce(new Error('Request failed with status code 502'))
+        const wrapper = mountChatField()
+        const toast = useToastStore()
+        const toastSpy = vi.spyOn(toast, 'show')
+
+        await wrapper.vm.showModal()
+        await flushPromises()
+
+        const msg = { id: 'ai-14', role: 'assistant', content: 'Hello', playState: 'idle' }
+        wrapper.findComponent({ name: 'ChatHistory' }).vm.$emit('playAudio', msg)
+        await flushPromises()
+
+        expect(toastSpy).toHaveBeenCalledWith("Couldn't play this message. Please try again.", 'error', 4000)
+        expect(msg.playState).toBe('idle')
     })
 })

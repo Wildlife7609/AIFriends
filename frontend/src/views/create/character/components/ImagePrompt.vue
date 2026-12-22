@@ -2,6 +2,7 @@
 import { Download, ImageIcon, TriangleAlert, UserRound, X, ZoomIn } from '@lucide/vue'
 import { ref, watch } from 'vue'
 import api from '@/js/http/api.js'
+import { getApiErrorMessage } from '@/js/http/apiError.js'
 
 const modelValue = defineModel()
 const emit = defineEmits(['useAsAvatar', 'useAsBackground'])
@@ -62,7 +63,7 @@ const handlePreview = async () => {
             previewError.value = data.msg || 'Failed to generate preview image.'
         }
     } catch (err) {
-        previewError.value = err.response?.data?.msg || err.message || 'An error occurred during preview generation.'
+        previewError.value = getApiErrorMessage(err, 'An error occurred during preview generation.')
     } finally {
         isPreviewing.value = false
     }

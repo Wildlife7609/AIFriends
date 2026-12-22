@@ -2,6 +2,7 @@
 import { ref, computed, watch } from 'vue'
 import { Ban, Check, ImageIcon, RotateCcw, Sparkles, Trash2, Upload } from '@lucide/vue'
 import api from '@/js/http/api.js'
+import { getApiErrorMessage } from '@/js/http/apiError.js'
 import { useBackgroundStore } from '@/stores/background'
 import { useUserStore } from '@/stores/user'
 import { useToastStore } from '@/stores/toast'
@@ -13,7 +14,7 @@ const background = useBackgroundStore()
 const user = useUserStore()
 const toast = useToastStore()
 
-const errorMessage = (err, fallback) => err.response?.data?.msg || fallback
+const errorMessage = (err, fallback) => getApiErrorMessage(err, fallback)
 
 const choices = computed(() => [
     ...PRESETS.map(p => ({ id: p.id, label: p.label, thumb: p.thumb })),

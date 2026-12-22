@@ -6,6 +6,7 @@ import { useUserStore } from '@/stores/user';
 import { useConfirmStore } from '@/stores/confirm';
 import { useToastStore } from '@/stores/toast';
 import api from '@/js/http/api';
+import { getApiErrorMessage } from '@/js/http/apiError.js';
 import Character from '@/components/character/Character.vue';
 import UserInfoField from './components/UserInfoField.vue';
 
@@ -127,7 +128,7 @@ const handleDelete = async (id) => {
         }
     } catch (err) {
         console.error(err);
-        toast.show(err.response?.data?.msg || "Couldn't delete the character. Please try again.", 'error', 4000)
+        toast.show(getApiErrorMessage(err, "Couldn't delete the character. Please try again."), 'error', 4000)
     }
 }
 
@@ -144,13 +145,16 @@ const handleAuthorClick = (authorId) => {
             <UserInfoField :userInfo="userProfile" class="w-full" />
             <div class="flex flex-wrap justify-start gap-8">
                 <Character v-for="character in characters" :key="character.id" :character="character"
-                    @author-click="handleAuthorClick"
-                    class="w-72 shrink-0">
+                    @author-click="handleAuthorClick" class="w-72 shrink-0">
                     <template #actions v-if="isSpaceOwner">
-                        <button @click.stop="handleUpdate(character.id)" class="btn btn-circle btn-sm bg-white/20 hover:bg-white/40 text-white border-white/30 backdrop-blur-md shadow-md transition-colors" title="Update">
+                        <button @click.stop="handleUpdate(character.id)"
+                            class="btn btn-circle btn-sm bg-white/20 hover:bg-white/40 text-white border-white/30 backdrop-blur-md shadow-md transition-colors"
+                            title="Update">
                             <Pencil class="h-4 w-4 drop-shadow-md" />
                         </button>
-                        <button @click.stop="handleDelete(character.id)" class="btn btn-circle btn-sm bg-error/80 hover:bg-error text-error-content border-white/30 backdrop-blur-md shadow-md transition-colors" title="Delete">
+                        <button @click.stop="handleDelete(character.id)"
+                            class="btn btn-circle btn-sm bg-error/80 hover:bg-error text-error-content border-white/30 backdrop-blur-md shadow-md transition-colors"
+                            title="Delete">
                             <Trash2 class="h-4 w-4 drop-shadow-md" />
                         </button>
                     </template>

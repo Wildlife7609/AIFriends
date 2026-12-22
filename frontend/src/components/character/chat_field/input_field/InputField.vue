@@ -2,6 +2,7 @@
 import { Camera, Mic, SendHorizontal, X } from '@lucide/vue'
 import { ref, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import api from '@/js/http/api.js'
+import { getApiErrorMessage } from '@/js/http/apiError.js'
 import { useGeminiKeyStore } from '@/stores/geminiKey.js'
 import { useToastStore } from '@/stores/toast'
 
@@ -146,7 +147,7 @@ const sendToBackend = async (blob) => {
         }
     } catch (e) {
         console.error("ASR Error:", e)
-        toast.show(e.response?.data?.msg || 'Speech recognition failed. Please try again.', 'error', 4000)
+        toast.show(getApiErrorMessage(e, 'Speech recognition failed. Please try again.'), 'error', 4000)
     }
 }
 

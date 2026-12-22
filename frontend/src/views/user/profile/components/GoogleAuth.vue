@@ -2,6 +2,7 @@
 import { nextTick, ref, useTemplateRef } from 'vue'
 import { useUserStore } from '@/stores/user'
 import api from '@/js/http/api'
+import { getApiErrorMessage } from '@/js/http/apiError.js'
 
 const emit = defineEmits(['toast'])
 
@@ -44,8 +45,7 @@ async function handleConnectSubmit() {
         await nextTick()
         oauthFormRef.value?.submit()
     } catch (err) {
-        const msg = err.response?.data?.msg || err.message || 'Could not start Google connection.'
-        emit('toast', msg, false)
+        emit('toast', getApiErrorMessage(err, 'Could not start Google connection.'), false)
     } finally {
         isSubmitting.value = false
     }

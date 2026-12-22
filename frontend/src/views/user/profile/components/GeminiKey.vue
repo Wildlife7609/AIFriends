@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import api from '@/js/http/api'
+import { getApiErrorMessage } from '@/js/http/apiError.js'
 import { useGeminiKeyStore } from '@/stores/geminiKey'
 import { useConfirmStore } from '@/stores/confirm'
 
@@ -41,7 +42,7 @@ async function saveKey() {
             emit('toast', res.data.msg || 'Failed to save the key', false)
         }
     } catch (err) {
-        emit('toast', err.response?.data?.msg || err.message || 'Failed to save the key', false)
+        emit('toast', getApiErrorMessage(err, 'Failed to save the key'), false)
     } finally {
         isSaving.value = false
     }
@@ -62,7 +63,7 @@ async function removeKey() {
             emit('toast', 'Key removed from AIFriends', true)
         }
     } catch (err) {
-        emit('toast', err.response?.data?.msg || err.message || 'Failed to remove the key', false)
+        emit('toast', getApiErrorMessage(err, 'Failed to remove the key'), false)
     } finally {
         isRemoving.value = false
     }
@@ -89,8 +90,7 @@ async function removeKey() {
             <input v-model="newKey" type="password" autocomplete="off" spellcheck="false"
                 :placeholder="geminiKey.hasKey ? 'Paste a new key to replace the current one' : 'Paste your Gemini API key'"
                 class="input input-bordered input-primary w-full font-mono" />
-            <button type="submit" :disabled="isSaving"
-                class="btn btn-primary px-6 shrink-0">
+            <button type="submit" :disabled="isSaving" class="btn btn-primary px-6 shrink-0">
                 <span v-if="isSaving" class="loading loading-spinner loading-xs"></span>
                 Verify &amp; Save
             </button>
@@ -108,7 +108,8 @@ async function removeKey() {
                 <div class="collapse-content text-base-content/80">
                     <ol class="list-decimal pl-5 space-y-1">
                         <li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer"
-                                class="link link-primary">Google AI Studio → API keys</a> and sign in with your Google account.</li>
+                                class="link link-primary">Google AI Studio → API keys</a> and sign in with your Google
+                            account.</li>
                         <li>Click <b>Create API key</b>. We recommend creating a <b>new key just for AIFriends</b>,
                             so you can revoke it without affecting anything else.</li>
                         <li>Copy the key, paste it above, and click <b>Verify &amp; Save</b>.</li>
@@ -127,7 +128,8 @@ async function removeKey() {
                             itself off. With billing, Google charges each web search separately, so only turn on
                             Web search in chats where you need real-world information.</li>
                         <li><b>Paid tier:</b> if you enable billing on the key's Google Cloud project, set a
-                            <b>budget alert</b> in Google Cloud Console → Billing → Budgets &amp; alerts.</li>
+                            <b>budget alert</b> in Google Cloud Console → Billing → Budgets &amp; alerts.
+                        </li>
                         <li><b>Restrict the key:</b> in Google Cloud Console → APIs &amp; Services → Credentials,
                             limit it to the <b>Generative Language API</b> only.</li>
                         <li><b>Check usage</b> any time in Google AI Studio.</li>
@@ -158,7 +160,8 @@ async function removeKey() {
                         <li>On Google's free tier, Google may use your chats to improve its products, and human
                             reviewers may read them. Use a key with billing enabled for private conversations. See the
                             <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener noreferrer"
-                                class="link link-primary">Gemini API terms</a>.</li>
+                                class="link link-primary">Gemini API terms</a>.
+                        </li>
                     </ul>
                 </div>
             </details>

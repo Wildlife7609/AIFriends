@@ -3,6 +3,7 @@ import { MessagesSquare, UserMinus } from '@lucide/vue'
 import { ref, nextTick, onMounted, onBeforeUnmount, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
 import api from '@/js/http/api'
+import { getApiErrorMessage } from '@/js/http/apiError.js'
 import Character from '@/components/character/Character.vue'
 import { useConfirmStore } from '@/stores/confirm'
 import { useToastStore } from '@/stores/toast'
@@ -67,7 +68,7 @@ const handleRemoveFriend = async (friend) => {
         }
     } catch (err) {
         console.error(err)
-        toast.show(err.response?.data?.msg || "Couldn't delete the chat. Please try again.", 'error', 4000)
+        toast.show(getApiErrorMessage(err, "Couldn't delete the chat. Please try again."), 'error', 4000)
     }
 }
 
@@ -123,8 +124,8 @@ onBeforeUnmount(() => {
             <!-- Friends grid -->
             <div class="flex flex-wrap justify-start gap-8">
                 <Character v-for="friend in friends" :key="friend.friend_id" :character="friend.character"
-                    :friend-data="friend" :message-count="friend.message_count"
-                    @author-click="handleAuthorClick" class="w-72 shrink-0">
+                    :friend-data="friend" :message-count="friend.message_count" @author-click="handleAuthorClick"
+                    class="w-72 shrink-0">
                     <!-- Delete friend button in the actions slot -->
                     <template #actions>
                         <button @click.stop="handleRemoveFriend(friend)"

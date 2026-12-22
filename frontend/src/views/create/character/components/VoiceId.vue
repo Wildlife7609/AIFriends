@@ -2,6 +2,7 @@
 import { Play, Settings2, Volume2 } from '@lucide/vue'
 import { ref, computed, watch, onUnmounted } from 'vue'
 import api from '@/js/http/api.js'
+import { getApiErrorMessage } from '@/js/http/apiError.js'
 import { useToastStore } from '@/stores/toast'
 
 const toast = useToastStore()
@@ -167,7 +168,7 @@ async function togglePreview(voice) {
     } catch (e) {
         if (e.name !== 'CanceledError' && e.name !== 'AbortError') {
             console.error('Preview failed:', e)
-            toast.show(e.response?.data?.msg || "Couldn't play the voice preview. Please try again.", 'error', 4000)
+            toast.show(getApiErrorMessage(e, "Couldn't play the voice preview. Please try again."), 'error', 4000)
         }
         stopPreview()
     }

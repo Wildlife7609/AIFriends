@@ -5,6 +5,7 @@ import InputField from '@/components/character/chat_field/input_field/InputField
 import ChatHistory from '@/components/character/chat_field/chat_history/ChatHistory.vue'
 import CharacterPhotoField from '@/components/character/chat_field/character_photo_field/CharacterPhotoField.vue'
 import api from '@/js/http/api.js'
+import { getApiErrorMessage } from '@/js/http/apiError.js'
 import CONFIG_API from '@/js/config/config.js'
 import { useChatStream } from '@/composables/useChatStream.js'
 import { useGeminiKeyStore, isGeminiKeyError } from '@/stores/geminiKey.js'
@@ -474,12 +475,16 @@ const playMessageAudio = async (msg) => {
                 url = resolveMediaUrl(res.data.audio_url)
                 msg.audio_url = url // Cache it on the message object
             } else {
-                throw new Error(res.data?.msg || 'Failed to synthesize audio')
+                toast.show(res.data?.msg || 'Failed to synthesize audio', 'error', 4000)
+                stopCurrentMessageAudio()
+                return
             }
         }
 
         if (!url) {
-            throw new Error('No audio URL available')
+            toast.show('No audio URL available', 'error', 4000)
+            stopCurrentMessageAudio()
+            return
         }
 
         // Create new Audio element and play
@@ -508,7 +513,7 @@ const playMessageAudio = async (msg) => {
 
     } catch (err) {
         console.error("Failed to play message audio:", err)
-        toast.show(err.response?.data?.msg || err.message || "Couldn't play this message. Please try again.", 'error', 4000)
+        toast.show(getApiErrorMessage(err, "Couldn't play this message. Please try again."), 'error', 4000)
         stopCurrentMessageAudio()
     }
 }

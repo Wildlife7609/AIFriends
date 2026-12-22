@@ -3,6 +3,7 @@ import { IdCard, ImageIcon, Settings2, UserRound } from '@lucide/vue'
 import { ref, onMounted, onBeforeUnmount, useTemplateRef, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import api from '@/js/http/api.js'
+import { getApiErrorMessage } from '@/js/http/apiError.js'
 import { useToastStore } from '@/stores/toast'
 
 import Photo from '@/components/photo/Photo.vue'
@@ -133,7 +134,7 @@ onMounted(async () => {
             safeSetTimeout(() => router.push('/404'), 1500)
         }
     } catch (error) {
-        showToast(error.response?.data?.msg || error.message || 'An error occurred fetching character', false)
+        showToast(getApiErrorMessage(error, 'An error occurred fetching character'), false)
         safeSetTimeout(() => router.push('/404'), 1500)
     } finally {
         isFetching.value = false
@@ -183,7 +184,7 @@ const submitCharacter = async () => {
             showToast(data.msg || 'Update failed', false)
         }
     } catch (error) {
-        showToast(error.response?.data?.msg || error.message || 'An error occurred', false)
+        showToast(getApiErrorMessage(error, 'Update failed. Please try again.'), false)
     } finally {
         isSubmitting.value = false
     }

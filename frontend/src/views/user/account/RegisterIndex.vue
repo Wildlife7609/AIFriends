@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useBackgroundStore } from '@/stores/background'
 import api from '@/js/http/api'
+import { getApiErrorMessage } from '@/js/http/apiError.js'
 
 const router = useRouter()
 const user = useUserStore()
@@ -49,7 +50,7 @@ async function handleRegister() {
             errorMessage.value = data.msg || 'Registration failed'
         }
     } catch (error) {
-        errorMessage.value = error.response?.data?.msg || error.message || 'Network error'
+        errorMessage.value = getApiErrorMessage(error, 'Registration failed. Please try again.')
     } finally {
         isLoading.value = false
     }

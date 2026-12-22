@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import api from '@/js/http/api'
+import { getApiErrorMessage } from '@/js/http/apiError.js'
 import { useUserStore } from '@/stores/user'
 import { useConfirmStore } from '@/stores/confirm'
 import { useToastStore } from '@/stores/toast'
@@ -51,7 +52,7 @@ async function handleDelete() {
             emit('toast', res.data.msg || "Couldn't delete your account", false)
         }
     } catch (err) {
-        emit('toast', err.response?.data?.msg || err.message || "Couldn't delete your account", false)
+        emit('toast', getApiErrorMessage(err, "Couldn't delete your account"), false)
     } finally {
         isDeleting.value = false
         password.value = ''

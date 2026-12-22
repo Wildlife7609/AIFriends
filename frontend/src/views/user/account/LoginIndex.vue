@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useBackgroundStore } from '@/stores/background'
 import api from '@/js/http/api'
+import { getApiErrorMessage } from '@/js/http/apiError.js'
 
 const router = useRouter()
 const route = useRoute()
@@ -55,13 +56,13 @@ async function handleLogin() {
         if (data.result) {
             user.setAccessToken(data.data.access_token)
             user.setUserInfo(data.data)
-            background.load().catch(() => {})  // the account's background replaces this device's
+            background.load().catch(() => { })  // the account's background replaces this device's
             await router.push({ name: 'homepage' })
         } else {
             errorMessage.value = data.msg || 'Login failed'
         }
     } catch (error) {
-        errorMessage.value = error.response?.data?.msg || error.message || 'Network error'
+        errorMessage.value = getApiErrorMessage(error, 'Login failed. Please try again.')
     } finally {
         isLoading.value = false
     }
@@ -110,7 +111,8 @@ async function handleLogin() {
                     <input type="hidden" name="csrfmiddlewaretoken" :value="csrfToken" />
                     <button type="submit" class="btn w-full">Continue with Google</button>
                 </form>
-                <p class="text-sm text-base-content/70 mt-2">The first sign-in with an unlinked Google account creates a separate account. Existing users can link Google in Profile → Account Security.</p>
+                <p class="text-sm text-base-content/70 mt-2">The first sign-in with an unlinked Google account creates a
+                    separate account. Existing users can link Google in Profile → Account Security.</p>
             </div>
 
             <!-- Footer -->

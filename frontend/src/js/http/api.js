@@ -13,6 +13,7 @@ import axios from "axios"
 import { useUserStore } from "@/stores/user.js";
 import { useGeminiKeyStore, isGeminiKeyError } from "@/stores/geminiKey.js";
 import { useToastStore } from "@/stores/toast.js";
+import { getApiErrorMessage } from "@/js/http/apiError.js";
 import CONFIG_API from "@/js/config/config.js";
 
 const api = axios.create({
@@ -55,7 +56,11 @@ export function refreshAccessToken() {
                 user.logout()
             } else if (status === 429) {
                 // Many visitors behind one IP share the rate limit; don't log anyone out over it
-                useToastStore().show(error.response.data?.msg || 'Too many requests. Please wait a moment and try again.', 'warning', 4000)
+                useToastStore().show(
+                    getApiErrorMessage(error, 'Too many requests. Please wait a moment and try again.'),
+                    'warning',
+                    4000
+                )
             }
             throw error
         }).finally(() => {

@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useToastStore } from '@/stores/toast'
 import api from '@/js/http/api'
+import { getApiErrorMessage } from '@/js/http/apiError.js'
 
 import Username from './components/Username.vue'
 import Photo from '@/components/photo/Photo.vue'
@@ -39,7 +40,7 @@ onMounted(async () => {
         showToast(entry.msg, entry.ok)
         const nextQuery = { ...route.query }
         delete nextQuery.google_connect
-        router.replace({ query: nextQuery, hash: route.hash }).catch(() => {})
+        router.replace({ query: nextQuery, hash: route.hash }).catch(() => { })
     }
     if (route.hash) document.querySelector(route.hash)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 })
@@ -96,7 +97,7 @@ async function saveChanges() {
             showToast(data.msg || 'Update failed', false)
         }
     } catch (error) {
-        showToast(error.response?.data?.msg || error.message || 'Update failed', false)
+        showToast(getApiErrorMessage(error, 'Update failed'), false)
     }
 }
 </script>
@@ -104,8 +105,7 @@ async function saveChanges() {
 <template>
     <div class="flex flex-col items-center h-full p-6 bg-base-200/30 overflow-y-auto gap-8">
         <!-- Card 1: Personal Profile -->
-        <div
-            class="card bg-base-100 shadow-2xl w-full max-w-4xl border border-base-200/60 mt-8">
+        <div class="card bg-base-100 shadow-2xl w-full max-w-4xl border border-base-200/60 mt-8">
             <div class="card-body p-8 sm:p-10">
                 <div class="border-b border-base-200 pb-4 mb-8">
                     <h2
@@ -128,8 +128,7 @@ async function saveChanges() {
 
                         <div class="card-actions justify-end mt-4 pt-6 border-t border-base-200">
                             <button class="btn btn-ghost hover:bg-base-200 transition-transform">Cancel</button>
-                            <button @click="saveChanges"
-                                class="btn btn-primary px-8">
+                            <button @click="saveChanges" class="btn btn-primary px-8">
                                 Save Profile
                             </button>
                         </div>
@@ -139,15 +138,15 @@ async function saveChanges() {
         </div>
 
         <!-- Card 2: Gemini API Key (bring your own key) -->
-        <div id="gemini-key"
-            class="card bg-base-100 shadow-2xl w-full max-w-4xl border border-base-200/60">
+        <div id="gemini-key" class="card bg-base-100 shadow-2xl w-full max-w-4xl border border-base-200/60">
             <div class="card-body p-8 sm:p-10">
                 <div class="border-b border-base-200 pb-4 mb-8">
                     <h2
                         class="text-3xl font-extrabold bg-clip-text text-transparent bg-gradient-to-r from-primary to-secondary">
                         Gemini API Key
                     </h2>
-                    <p class="text-base-content/60 mt-1">AIFriends runs on your own Google Gemini key, so you stay in control of usage and cost.</p>
+                    <p class="text-base-content/60 mt-1">AIFriends runs on your own Google Gemini key, so you stay in
+                        control of usage and cost.</p>
                 </div>
 
                 <GeminiKey @toast="showToast" />
@@ -155,8 +154,7 @@ async function saveChanges() {
         </div>
 
         <!-- Card 3: Account Security / Sign-in Methods -->
-        <div id="security"
-            class="card bg-base-100 shadow-2xl w-full max-w-4xl border border-base-200/60 mb-8">
+        <div id="security" class="card bg-base-100 shadow-2xl w-full max-w-4xl border border-base-200/60 mb-8">
             <div class="card-body p-8 sm:p-10">
                 <div class="border-b border-base-200 pb-4 mb-8">
                     <h2
