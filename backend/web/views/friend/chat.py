@@ -24,6 +24,7 @@ from web.services.chat_stream import (
     sse_event,
     stream_voice_reply,
 )
+from web.utils.errors import ErrorCode
 from web.utils.gemini_key import GeminiKeyError, classify_gemini_error, get_user_gemini_key, search_unavailable
 
 logger = logging.getLogger('chat')
@@ -140,7 +141,7 @@ def _chat_event_stream(*, app, initial_messages, turn, agent, dumped_input, api_
                     logger.warning("Gemini problem during chat: user=%s code=%s", user_id, error.code)
                 else:
                     logger.error("Unexpected error during chat: user=%s", user_id, exc_info=True)
-                    error = GeminiKeyError('chat_failed', "Something went wrong while replying. Please try again.", status=500)
+                    error = GeminiKeyError("Something went wrong while replying. Please try again.", ErrorCode.CHAT_FAILED, status=500)
                 discard_turn(turn)
                 finalized = True
                 yield sse_event('error', msg=f"{error.msg} This message wasn't saved, so please send it again.", code=error.code)

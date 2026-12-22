@@ -14,6 +14,7 @@ from google.genai import types as genai_types
 from rest_framework.response import Response
 
 from web.models.user import UserGeminiKey
+from web.utils.errors import AppError, ErrorCode
 
 logger = logging.getLogger('django')
 
@@ -30,49 +31,62 @@ def gemini_client(api_key: str, timeout_seconds: int = GEMINI_TIMEOUT_SECONDS) -
     return genai.Client(api_key=api_key, http_options=genai_types.HttpOptions(timeout=timeout_seconds * 1000))
 
 
-class GeminiKeyError(Exception):
+class GeminiKeyError(AppError):
     """A problem with the user's Gemini key, with a stable code the frontend can react to."""
 
-    def __init__(self, code: str, msg: str, status: int = 400):
-        super().__init__(msg)
-        self.code = code
-        self.msg = msg
-        self.status = status
+    CODE_STATUS_MAP: dict[str, int] = {
+        ErrorCode.GEMINI_KEY_MISSING: 400,
+        ErrorCode.GEMINI_KEY_INVALID: 400,
+        ErrorCode.GEMINI_KEY_FORBIDDEN: 400,
+        ErrorCode.GEMINI_QUOTA_EXCEEDED: 429,
+        ErrorCode.GEMINI_PAID_REQUIRED: 402,
+        ErrorCode.GEMINI_SEARCH_UNAVAILABLE: 402,
+        ErrorCode.GEMINI_KEY_UNVERIFIED: 502,
+        ErrorCode.SERVICE_UNAVAILABLE: 503,
+    }
+
+    def __init__(self, msg: str, code: ErrorCode, status: int | None = None):
+        super().__init__(msg, code)
+        self.status_code = status if status is not None else self.CODE_STATUS_MAP.get(code, 400)
+
+    @property
+    def status(self) -> int:
+        return self.status_code
 
     def to_response(self) -> Response:
-        return Response({'result': False, 'code': self.code, 'msg': self.msg}, status=self.status)
+        return Response(self.to_payload(), status=self.status_code)
 
 
 def key_missing() -> GeminiKeyError:
-    return GeminiKeyError('gemini_key_missing', f"AI features need your own Gemini API key. {SETUP_HINT}")
+    return GeminiKeyError(f"AI features need your own Gemini API key. {SETUP_HINT}", ErrorCode.GEMINI_KEY_MISSING)
 
 
 def key_invalid() -> GeminiKeyError:
     return GeminiKeyError(
-        'gemini_key_invalid',
         "Your Gemini API key is invalid or has been revoked. Please update it in Profile → Gemini API Key.",
+        ErrorCode.GEMINI_KEY_INVALID,
     )
 
 
 def key_forbidden() -> GeminiKeyError:
     return GeminiKeyError(
-        'gemini_key_forbidden',
         "Your Gemini API key is not allowed to make this request. Check its API restrictions in Google Cloud Console.",
+        ErrorCode.GEMINI_KEY_FORBIDDEN,
     )
 
 
 def quota_exceeded() -> GeminiKeyError:
     return GeminiKeyError(
-        'gemini_quota_exceeded',
         "Your Gemini API key has reached its rate limit or quota. Try again later, or check your usage in Google AI Studio.",
+        ErrorCode.GEMINI_QUOTA_EXCEEDED,
         status=429,
     )
 
 
 def paid_required() -> GeminiKeyError:
     return GeminiKeyError(
-        'gemini_paid_required',
         "Photos need a Gemini API key with billing enabled — Google's free tier doesn't include image generation.",
+        ErrorCode.GEMINI_PAID_REQUIRED,
         status=402,
     )
 
@@ -81,8 +95,8 @@ def service_unavailable() -> GeminiKeyError:
     # Google 服务器自身的临时错误（如 503 high demand），与用户的 Key 无关，所以 code 不以 gemini_ 开头，
     # 前端不会提示用户去更新 Key
     return GeminiKeyError(
-        'service_unavailable',
         "Google's Gemini service is busy right now. Please try again in a moment.",
+        ErrorCode.SERVICE_UNAVAILABLE,
         status=503,
     )
 
@@ -90,10 +104,10 @@ def service_unavailable() -> GeminiKeyError:
 def search_unavailable() -> GeminiKeyError:
     # Google 对此只返回笼统的 429，无法区分"免费版不提供"和"付费额度用完"，所以两种原因都说明
     return GeminiKeyError(
-        'gemini_search_unavailable',
         "Web search isn't available with your Gemini API key — Google's free tier doesn't include it, "
         "or your search quota is used up. This reply was answered without searching, and web search "
         "has been turned off for this chat.",
+        ErrorCode.GEMINI_SEARCH_UNAVAILABLE,
         status=402,
     )
 
@@ -126,8 +140,8 @@ def get_user_gemini_key(user) -> str:
         # GEMINI_KEY_ENCRYPTION_KEY changed since the key was saved
         logger.error("Could not decrypt Gemini key for user %s", user.id)
         raise GeminiKeyError(
-            'gemini_key_invalid',
             "Your saved Gemini API key can no longer be read. Please enter it again in Profile → Gemini API Key.",
+            ErrorCode.GEMINI_KEY_INVALID,
         )
 
 
@@ -188,7 +202,7 @@ def validate_gemini_key(raw_key: str) -> None:
             raise error
         logger.warning("Gemini key validation failed with an unexpected error: %s", type(e).__name__)
         raise GeminiKeyError(
-            'gemini_key_unverified',
             "Could not verify this key with Google right now. Please try again in a moment.",
+            ErrorCode.GEMINI_KEY_UNVERIFIED,
             status=502,
         )

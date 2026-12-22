@@ -1,11 +1,11 @@
 """
-一键运行所有自动化测试（不调用真实 Gemini、不碰线上存储）。
+Run all automated tests in one command (no real Gemini calls, no live storage).
 
-用法（在 backend 目录下）：
-    python -m tests.run_all            # 只显示测试结果
-    python -m tests.run_all --verbose  # 同时显示网站日志
+Usage (from the backend directory):
+    python -m tests.run_all            # Show test results only
+    python -m tests.run_all --verbose  # Also show application logs
 
-任何一项失败都会以非 0 状态退出，可用于部署前检查。
+Exits with a non-zero status if any test fails, suitable for pre-deploy checks.
 """
 import os
 import sys
@@ -16,9 +16,9 @@ import subprocess
 import traceback
 from pathlib import Path
 
-# 必须在 Django 加载配置之前设置：本地开发的 .env 用的是线上存储桶，测试一律改用本地存储
+# Must be set before Django loads settings: local .env uses the live GCS bucket, so force local storage for tests
 os.environ['USE_GCS'] = 'False'
-os.environ['TASKS_IMMEDIATE'] = 'True'  # 后台任务在投递时当场执行，测试不需要单独的 worker 进程
+os.environ['TASKS_IMMEDIATE'] = 'True'  # Run background tasks inline on enqueue so tests don't need a separate worker
 os.environ.pop('GEMINI_API_KEY', None)
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "backend.settings")
 
@@ -37,6 +37,7 @@ DJANGO_TEST_MODULES = [
     'tests.test_auth_methods',
     'tests.test_google_connect_flow',
     'tests.test_refresh_token',
+    'tests.test_exception_handler',
 ]
 
 
@@ -69,7 +70,7 @@ def run_django_tests():
 
 def main():
     if settings.USE_GCS:
-        sys.exit("❌ USE_GCS 仍为 True，拒绝运行测试，以免碰到线上存储")
+        sys.exit("❌ USE_GCS is still True; refusing to run tests to avoid touching live storage")
     if '--verbose' not in sys.argv:
         logging.disable(logging.CRITICAL)
 
@@ -80,7 +81,7 @@ def main():
         print(f"{'✅' if ok else '❌'} {label:62} {seconds:5.1f}s")
     failed = [r for r in results if not r[1]]
     print("═" * 70)
-    print(f"共 {len(results)} 组测试：通过 {len(results) - len(failed)}，失败 {len(failed)}")
+    print(f"Total {len(results)} test suites: {len(results) - len(failed)} passed, {len(failed)} failed")
     for label, _, _, detail in failed:
         print(f"\n──── ❌ {label} ────\n{detail}")
     sys.exit(1 if failed else 0)
