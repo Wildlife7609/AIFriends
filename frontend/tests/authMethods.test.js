@@ -181,16 +181,13 @@ describe('GoogleAuth connect flow & ProfileIndex callback toasts', () => {
             has_usable_password: true,
             auth_methods: { password: true, google: { enabled: true, connected: false, email: null } },
         })
-        api.post.mockRejectedValue({
-            response: {
+        api.post.mockRejectedValue(
+            Object.assign(new Error('Too many attempts. Please wait 42 seconds and try again.'), {
+                code: 'throttled',
                 status: 429,
-                data: {
-                    result: false,
-                    code: 'throttled',
-                    msg: 'Too many attempts. Please wait 42 seconds and try again.',
-                },
-            },
-        })
+                isApiError: true,
+            })
+        )
 
         const wrapper = mount(GoogleAuth)
         await wrapper.find('button').trigger('click')

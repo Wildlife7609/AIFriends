@@ -53,10 +53,18 @@ export default async function streamApi(url, options = {}) {
 
                     if (!response.ok || !response.headers.get('content-type')?.includes('text/event-stream')) {
                         const errorData = await response.json().catch(() => ({}));
-                        const error = new Error(errorData.msg || errorData.detail || `Request failed: ${response.status}`);
-                        error.code = errorData.code;
-                        if (isGeminiKeyError(errorData.code)) {
-                            useGeminiKeyStore().reportProblem(errorData.code, errorData.msg);
+                        const message =
+                            (typeof errorData?.msg === 'string' && errorData.msg.trim())
+                            || (typeof errorData?.detail === 'string' && errorData.detail.trim())
+                            || 'Something went wrong. Please try again.';
+                        const error = new Error(message);
+                        error.isApiError = true;
+                        error.status = response.status;
+                        if (typeof errorData?.code === 'string' && errorData.code.trim()) {
+                            error.code = errorData.code.trim();
+                        }
+                        if (isGeminiKeyError(error.code)) {
+                            useGeminiKeyStore().reportProblem(error.code, error.message);
                         }
                         throw error;
                     }
@@ -82,11 +90,20 @@ export default async function streamApi(url, options = {}) {
                         throw err;
                     }
 
+                    let finalErr = err;
+                    if (err?.name !== 'AbortError' && !err?.isApiError) {
+                        const msg = err instanceof TypeError
+                            ? 'Network error. Please check your connection.'
+                            : 'Something went wrong. Please try again.';
+                        finalErr = new Error(msg, { cause: err });
+                        finalErr.isApiError = true;
+                    }
+
                     // 其他错误则按用户定义的 onerror 处理
                     if (options.onerror) {
-                        options.onerror(err);
+                        options.onerror(finalErr);
                     }
-                    throw err; // 停止自动重试
+                    throw finalErr; // 停止自动重试
                 },
 
                 onclose: options.onclose,

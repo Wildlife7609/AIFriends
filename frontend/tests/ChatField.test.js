@@ -198,8 +198,10 @@ describe('ChatField playMessageAudio error paths', () => {
         expect(msg.playState).toBe('idle')
     })
 
-    it('uses getApiErrorMessage fallback without leaking raw Axios message on TTS failure', async () => {
-        api.post.mockRejectedValueOnce(new Error('Request failed with status code 502'))
+    it('displays normalized API error message and resets playState on TTS failure', async () => {
+        api.post.mockRejectedValueOnce(
+            Object.assign(new Error('Something went wrong. Please try again.'), { status: 502, isApiError: true })
+        )
         const wrapper = mountChatField()
         const toast = useToastStore()
         const toastSpy = vi.spyOn(toast, 'show')
@@ -211,7 +213,7 @@ describe('ChatField playMessageAudio error paths', () => {
         wrapper.findComponent({ name: 'ChatHistory' }).vm.$emit('playAudio', msg)
         await flushPromises()
 
-        expect(toastSpy).toHaveBeenCalledWith("Couldn't play this message. Please try again.", 'error', 4000)
+        expect(toastSpy).toHaveBeenCalledWith('Something went wrong. Please try again.', 'error', 4000)
         expect(msg.playState).toBe('idle')
     })
 })

@@ -144,7 +144,7 @@ describe('streamApi (real fetchEventSource)', () => {
                 body: { friend_id: 1, message: 'hi' },
                 onerror: onError,
             })
-        ).rejects.toThrow('Refresh failed')
+        ).rejects.toThrow('Token expired.')
 
         expect(fetchMock).toHaveBeenCalledTimes(1)
         expect(userStore.id).toBe(0)
@@ -207,5 +207,50 @@ describe('streamApi (real fetchEventSource)', () => {
         expect(geminiKey.problemCode).toBe('gemini_key_invalid')
         expect(geminiKey.problem).toBe('Your Gemini API key is invalid.')
         expect(onError).toHaveBeenCalledTimes(1)
+    })
+
+    it('falls back to a safe message on non-JSON error responses', async () => {
+        const userStore = useUserStore()
+        userStore.setAccessToken('valid-token')
+
+        fetchMock.mockResolvedValueOnce(
+            new Response('<html>502 Bad Gateway</html>', {
+                status: 502,
+                headers: { 'content-type': 'text/html' },
+            })
+        )
+
+        const onError = vi.fn()
+        await expect(
+            streamApi('/api/friend/chat/', {
+                body: { friend_id: 1, message: 'hi' },
+                onerror: onError,
+            })
+        ).rejects.toMatchObject({
+            message: 'Something went wrong. Please try again.',
+            status: 502,
+            isApiError: true,
+        })
+        expect(onError).toHaveBeenCalledTimes(1)
+    })
+
+    it('normalizes fetch network TypeError to a safe network error message', async () => {
+        const userStore = useUserStore()
+        userStore.setAccessToken('valid-token')
+
+        const networkTypeError = new TypeError('Failed to fetch')
+        fetchMock.mockRejectedValueOnce(networkTypeError)
+
+        const onError = vi.fn()
+        const err = await streamApi('/api/friend/chat/', {
+            body: { friend_id: 1, message: 'hi' },
+            onerror: onError,
+        }).catch(e => e)
+
+        expect(err).toBeInstanceOf(Error)
+        expect(err.message).toBe('Network error. Please check your connection.')
+        expect(err.isApiError).toBe(true)
+        expect(err.cause).toBe(networkTypeError)
+        expect(onError).toHaveBeenCalledWith(err)
     })
 })

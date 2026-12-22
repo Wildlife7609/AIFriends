@@ -2,7 +2,6 @@
 import { ref, computed, watch } from 'vue'
 import { Ban, Check, ImageIcon, RotateCcw, Sparkles, Trash2, Upload } from '@lucide/vue'
 import api from '@/js/http/api.js'
-import { getApiErrorMessage } from '@/js/http/apiError.js'
 import { useBackgroundStore } from '@/stores/background'
 import { useUserStore } from '@/stores/user'
 import { useToastStore } from '@/stores/toast'
@@ -13,8 +12,6 @@ const open = defineModel('open', { type: Boolean, default: false })
 const background = useBackgroundStore()
 const user = useUserStore()
 const toast = useToastStore()
-
-const errorMessage = (err, fallback) => getApiErrorMessage(err, fallback)
 
 const choices = computed(() => [
     ...PRESETS.map(p => ({ id: p.id, label: p.label, thumb: p.thumb })),
@@ -27,7 +24,7 @@ async function choose(id) {
     try {
         await background.update({ preset: id })
     } catch (err) {
-        toast.show(errorMessage(err, "Couldn't change the background. Please try again."), 'error', 4000)
+        toast.show(err.message, 'error', 4000)
     }
 }
 
@@ -40,7 +37,7 @@ async function saveVeil(value) {
     try {
         await background.update({ veil: value })
     } catch (err) {
-        toast.show(errorMessage(err, "Couldn't save the veil. Please try again."), 'error', 4000)
+        toast.show(err.message, 'error', 4000)
     }
 }
 
@@ -56,7 +53,7 @@ async function uploadFile(file) {
         toast.show('Background updated.')
         return true
     } catch (err) {
-        toast.show(errorMessage(err, "Couldn't upload the picture. Please try again."), 'error', 4000)
+        toast.show(err.message, 'error', 4000)
         return false
     } finally {
         uploading.value = false
@@ -74,7 +71,7 @@ async function removeImage() {
         await background.removeImage()
         toast.show('Your picture was removed.')
     } catch (err) {
-        toast.show(errorMessage(err, "Couldn't remove the picture. Please try again."), 'error', 4000)
+        toast.show(err.message, 'error', 4000)
     }
 }
 
@@ -115,7 +112,7 @@ async function generate() {
         })
         generated.value = res.data.image_base64
     } catch (err) {
-        generateError.value = errorMessage(err, "Couldn't generate the background. Please try again.")
+        generateError.value = err.message
     } finally {
         generating.value = false
     }

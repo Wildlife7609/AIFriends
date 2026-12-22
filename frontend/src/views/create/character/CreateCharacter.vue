@@ -5,7 +5,6 @@ import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useToastStore } from '@/stores/toast'
 import api from '@/js/http/api.js'
-import { getApiErrorMessage } from '@/js/http/apiError.js'
 
 import Photo from '@/components/photo/Photo.vue'
 import BackgroundImage from './components/BackgroundImage.vue'
@@ -88,7 +87,7 @@ const submitCharacter = async () => {
             showToast(data.msg || 'Creation failed', false)
         }
     } catch (error) {
-        showToast(getApiErrorMessage(error, 'Creation failed. Please try again.'), false)
+        showToast(error.message, false)
     } finally {
         isSubmitting.value = false
     }

@@ -1,7 +1,6 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import api from '@/js/http/api'
-import { getApiErrorMessage } from '@/js/http/apiError.js'
 import { useGeminiKeyStore } from '@/stores/geminiKey'
 import { useConfirmStore } from '@/stores/confirm'
 
@@ -42,7 +41,7 @@ async function saveKey() {
             emit('toast', res.data.msg || 'Failed to save the key', false)
         }
     } catch (err) {
-        emit('toast', getApiErrorMessage(err, 'Failed to save the key'), false)
+        emit('toast', err.message, false)
     } finally {
         isSaving.value = false
     }
@@ -63,7 +62,7 @@ async function removeKey() {
             emit('toast', 'Key removed from AIFriends', true)
         }
     } catch (err) {
-        emit('toast', getApiErrorMessage(err, 'Failed to remove the key'), false)
+        emit('toast', err.message, false)
     } finally {
         isRemoving.value = false
     }

@@ -44,7 +44,7 @@ describe('BackgroundModal generator', () => {
         const wrapper = mountPicker()
         await button(wrapper, 'Watercolor').trigger('click')
         await wrapper.find('input[placeholder]').setValue('a secret garden only account 1 should see')
-        api.post.mockRejectedValueOnce({ response: { data: { msg: 'AI features need your own Gemini API key.' } } })
+        api.post.mockRejectedValueOnce(new Error('AI features need your own Gemini API key.'))
         await button(wrapper, 'Generate').trigger('click')
         await flushPromises()
         expect(generator(wrapper)).toEqual({

@@ -5,7 +5,6 @@ import InputField from '@/components/character/chat_field/input_field/InputField
 import ChatHistory from '@/components/character/chat_field/chat_history/ChatHistory.vue'
 import CharacterPhotoField from '@/components/character/chat_field/character_photo_field/CharacterPhotoField.vue'
 import api from '@/js/http/api.js'
-import { getApiErrorMessage } from '@/js/http/apiError.js'
 import CONFIG_API from '@/js/config/config.js'
 import { useChatStream } from '@/composables/useChatStream.js'
 import { useGeminiKeyStore, isGeminiKeyError } from '@/stores/geminiKey.js'
@@ -462,11 +461,11 @@ const playMessageAudio = async (msg) => {
     currentPlayingMsg.value = msg
     msg.playState = 'loading'
 
-    try {
-        let url = msg.audio_url
+    let url = msg.audio_url
 
-        // If we still don't have a URL, request it from the backend MessageTTSView
-        if (!url) {
+    // If we still don't have a URL, request it from the backend MessageTTSView
+    if (!url) {
+        try {
             const cleanId = String(msg.id).replace('ai-', '')
             const res = await api.post('/api/friend/message/tts/', {
                 message_id: cleanId
@@ -479,43 +478,43 @@ const playMessageAudio = async (msg) => {
                 stopCurrentMessageAudio()
                 return
             }
-        }
-
-        if (!url) {
-            toast.show('No audio URL available', 'error', 4000)
+        } catch (err) {
+            console.error("Failed to play message audio:", err)
+            toast.show(err.message, 'error', 4000)
             stopCurrentMessageAudio()
             return
         }
+    }
 
-        // Create new Audio element and play
-        activeAudio = new Audio(resolveMediaUrl(url))
+    if (!url) {
+        toast.show('No audio URL available', 'error', 4000)
+        stopCurrentMessageAudio()
+        return
+    }
 
-        activeAudio.onplaying = () => {
-            if (currentPlayingMsg.value === msg) {
-                msg.playState = 'playing'
-            }
+    // Create new Audio element and play
+    activeAudio = new Audio(resolveMediaUrl(url))
+
+    activeAudio.onplaying = () => {
+        if (currentPlayingMsg.value === msg) {
+            msg.playState = 'playing'
         }
+    }
 
-        activeAudio.onended = () => {
-            stopCurrentMessageAudio()
-        }
-
-        activeAudio.onerror = (e) => {
-            console.error("Audio error:", e)
-            stopCurrentMessageAudio()
-        }
-
-        // Play immediately, the browser will buffer and stream it
-        activeAudio.play().catch(err => {
-            console.error("Playback failed:", err)
-            stopCurrentMessageAudio()
-        })
-
-    } catch (err) {
-        console.error("Failed to play message audio:", err)
-        toast.show(getApiErrorMessage(err, "Couldn't play this message. Please try again."), 'error', 4000)
+    activeAudio.onended = () => {
         stopCurrentMessageAudio()
     }
+
+    activeAudio.onerror = (e) => {
+        console.error("Audio error:", e)
+        stopCurrentMessageAudio()
+    }
+
+    // Play immediately, the browser will buffer and stream it
+    activeAudio.play().catch(err => {
+        console.error("Playback failed:", err)
+        stopCurrentMessageAudio()
+    })
 }
 
 const stopCurrentMessageAudio = () => {

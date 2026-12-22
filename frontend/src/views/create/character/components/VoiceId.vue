@@ -2,7 +2,6 @@
 import { Play, Settings2, Volume2 } from '@lucide/vue'
 import { ref, computed, watch, onUnmounted } from 'vue'
 import api from '@/js/http/api.js'
-import { getApiErrorMessage } from '@/js/http/apiError.js'
 import { useToastStore } from '@/stores/toast'
 
 const toast = useToastStore()
@@ -122,19 +121,20 @@ async function togglePreview(voice) {
     stopPreview()
     previewLoadingId.value = voice.name
 
-    try {
-        const text = props.greeting?.trim() || "Hello! This is how I sound. Do you like it?"
-        const style = props.ttsPreset?.style || ''
-        const pace = props.ttsPreset?.pace || ''
-        const accent = props.ttsPreset?.accent || ''
-        const cacheKey = `${voice.name}|${style}|${pace}|${accent}|${text}`
-        let audioUrl = audioCache.get(cacheKey)
+    const text = props.greeting?.trim() || "Hello! This is how I sound. Do you like it?"
+    const style = props.ttsPreset?.style || ''
+    const pace = props.ttsPreset?.pace || ''
+    const accent = props.ttsPreset?.accent || ''
+    const cacheKey = `${voice.name}|${style}|${pace}|${accent}|${text}`
+    let audioUrl = audioCache.get(cacheKey)
 
-        if (!audioUrl) {
-            const controller = new AbortController()
-            currentAbortController = controller
+    if (!audioUrl) {
+        const controller = new AbortController()
+        currentAbortController = controller
 
-            const res = await api.post('/api/friend/message/tts/', {
+        let res
+        try {
+            res = await api.post('/api/friend/message/tts/', {
                 text,
                 voice_id: voice.name,
                 gender: voice.gender,
@@ -142,36 +142,36 @@ async function togglePreview(voice) {
                 pace,
                 accent,
             }, { signal: controller.signal })
-
-            if (!res.data?.audio) {
-                stopPreview()
-                return
+        } catch (e) {
+            if (e.name !== 'CanceledError' && e.name !== 'AbortError') {
+                console.error('Preview failed:', e)
+                toast.show(e.message, 'error', 4000)
             }
-
-            const format = res.data.format || 'mp3'
-            const mime = format === 'wav' ? 'audio/wav' : 'audio/mpeg'
-            audioUrl = `data:${mime};base64,${res.data.audio}`
-            audioCache.set(cacheKey, audioUrl)
+            stopPreview()
+            return
         }
 
-        if (previewLoadingId.value !== voice.name) return
-
-        const audio = new Audio(audioUrl)
-        previewAudio = audio
-        previewPlayingId.value = voice.name
-        previewLoadingId.value = null
-
-        audio.play().catch(() => stopPreview())
-        audio.onended = stopPreview
-        audio.onerror = stopPreview
-
-    } catch (e) {
-        if (e.name !== 'CanceledError' && e.name !== 'AbortError') {
-            console.error('Preview failed:', e)
-            toast.show(getApiErrorMessage(e, "Couldn't play the voice preview. Please try again."), 'error', 4000)
+        if (!res.data?.audio) {
+            stopPreview()
+            return
         }
-        stopPreview()
+
+        const format = res.data.format || 'mp3'
+        const mime = format === 'wav' ? 'audio/wav' : 'audio/mpeg'
+        audioUrl = `data:${mime};base64,${res.data.audio}`
+        audioCache.set(cacheKey, audioUrl)
     }
+
+    if (previewLoadingId.value !== voice.name) return
+
+    const audio = new Audio(audioUrl)
+    previewAudio = audio
+    previewPlayingId.value = voice.name
+    previewLoadingId.value = null
+
+    audio.play().catch(() => stopPreview())
+    audio.onended = stopPreview
+    audio.onerror = stopPreview
 }
 
 onUnmounted(() => {

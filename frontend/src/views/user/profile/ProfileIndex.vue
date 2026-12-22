@@ -4,7 +4,6 @@ import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useToastStore } from '@/stores/toast'
 import api from '@/js/http/api'
-import { getApiErrorMessage } from '@/js/http/apiError.js'
 
 import Username from './components/Username.vue'
 import Photo from '@/components/photo/Photo.vue'
@@ -97,7 +96,7 @@ async function saveChanges() {
             showToast(data.msg || 'Update failed', false)
         }
     } catch (error) {
-        showToast(getApiErrorMessage(error, 'Update failed'), false)
+        showToast(error.message, false)
     }
 }
 </script>

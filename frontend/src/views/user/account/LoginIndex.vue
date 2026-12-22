@@ -4,7 +4,6 @@ import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useBackgroundStore } from '@/stores/background'
 import api from '@/js/http/api'
-import { getApiErrorMessage } from '@/js/http/apiError.js'
 
 const router = useRouter()
 const route = useRoute()
@@ -62,7 +61,7 @@ async function handleLogin() {
             errorMessage.value = data.msg || 'Login failed'
         }
     } catch (error) {
-        errorMessage.value = getApiErrorMessage(error, 'Login failed. Please try again.')
+        errorMessage.value = error.message
     } finally {
         isLoading.value = false
     }

@@ -6,7 +6,6 @@ import { useUserStore } from '@/stores/user';
 import { useConfirmStore } from '@/stores/confirm';
 import { useToastStore } from '@/stores/toast';
 import api from '@/js/http/api';
-import { getApiErrorMessage } from '@/js/http/apiError.js';
 import Character from '@/components/character/Character.vue';
 import UserInfoField from './components/UserInfoField.vue';
 
@@ -128,7 +127,7 @@ const handleDelete = async (id) => {
         }
     } catch (err) {
         console.error(err);
-        toast.show(getApiErrorMessage(err, "Couldn't delete the character. Please try again."), 'error', 4000)
+        toast.show(err.message, 'error', 4000)
     }
 }
 

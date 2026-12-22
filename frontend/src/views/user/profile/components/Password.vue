@@ -1,7 +1,6 @@
 <script setup>
 import { ref } from 'vue'
 import api from '@/js/http/api'
-import { getApiErrorMessage } from '@/js/http/apiError.js'
 
 const emit = defineEmits(['toast'])
 
@@ -44,7 +43,7 @@ async function handleChangePassword() {
             emit('toast', res.data.msg || 'Failed to update password', false)
         }
     } catch (err) {
-        emit('toast', getApiErrorMessage(err, 'Failed to update password'), false)
+        emit('toast', err.message, false)
     } finally {
         isLoading.value = false
     }
