@@ -48,6 +48,7 @@ function closeModal() {
     isOpen.value = false
     isFullscreen.value = false
     chatStream.abort()
+    stopAllImagePolls()
     stopCurrentMessageAudio()
     history.value = []
     isTyping.value = false
@@ -138,7 +139,13 @@ function handlePushFrontMessage(msg) {
     history.value.unshift(msg)
 }
 
-const activePollIntervals = ref([])
+const activeImagePollStoppers = new Set()
+
+function stopAllImagePolls() {
+    for (const stop of [...activeImagePollStoppers]) {
+        stop()
+    }
+}
 
 // "Taking a photo" placeholder: message_type 'image' so the text/voice handlers skip it like a real photo
 function imagePlaceholderId(parentMessageId) {
@@ -166,12 +173,17 @@ function handleImagePending(parentMessageId) {
 
     let attempts = 0
     let finished = false
+    let pollInterval = null
     const maxAttempts = 40 // Poll every 1s, up to 40s (photos take ~5s; failures are reported immediately)
 
     const stop = () => {
+        if (finished) return
         finished = true
-        clearInterval(pollInterval)
-        activePollIntervals.value = activePollIntervals.value.filter(i => i !== pollInterval)
+        if (pollInterval !== null) {
+            clearInterval(pollInterval)
+            pollInterval = null
+        }
+        activeImagePollStoppers.delete(stop)
     }
 
     const poll = async () => {
@@ -217,8 +229,8 @@ function handleImagePending(parentMessageId) {
         }
     }
 
-    const pollInterval = setInterval(poll, 1000)
-    activePollIntervals.value.push(pollInterval)
+    activeImagePollStoppers.add(stop)
+    pollInterval = setInterval(poll, 1000)
     poll() // check right away instead of waiting the first second
 }
 
@@ -553,7 +565,7 @@ function handleSend({ text, photo }) {
 onUnmounted(() => {
     document.body.style.overflow = ''
     chatStream.abort()
-    activePollIntervals.value.forEach(interval => clearInterval(interval))
+    stopAllImagePolls()
     stopCurrentMessageAudio()
     if (audioCtx && audioCtx.state !== 'closed') {
         try {

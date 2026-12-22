@@ -4,6 +4,7 @@ LanceDB 向量库的适配层：切段、调用 embedding、存取和删除向�
 """
 import os
 import re
+import threading
 import lancedb
 import pyarrow as pa
 from django.conf import settings
@@ -25,27 +26,35 @@ class LoreVectorService:
         else:
             self.db_path = os.path.join(settings.BASE_DIR, 'lancedb')
         self._db = None
+        self._table_ready = False
+        self._lock = threading.RLock()
 
     @property
     def db(self):
-        """Lazy loader for LanceDB database connection."""
+        """Lazy loader for LanceDB database connection (thread-safe)."""
         if self._db is None:
-            if not self.db_path.startswith("gs://"):
-                os.makedirs(self.db_path, exist_ok=True)
-            self._db = lancedb.connect(self.db_path)
+            with self._lock:
+                if self._db is None:
+                    if not self.db_path.startswith("gs://"):
+                        os.makedirs(self.db_path, exist_ok=True)
+                    self._db = lancedb.connect(self.db_path)
         return self._db
 
     def _get_or_create_table(self):
         """Retrieve table reference, or create it using pyarrow schema if not exists."""
-        if self.table_name in self.db.table_names():
+        if self._table_ready:
             return self.db.open_table(self.table_name)
-        
-        schema = pa.schema([
-            pa.field("character_id", pa.int64()),
-            pa.field("text", pa.string()),
-            pa.field("vector", pa.list_(pa.float32(), self.dimension))
-        ])
-        return self.db.create_table(self.table_name, schema=schema)
+        with self._lock:
+            if not self._table_ready:
+                if self.table_name not in self.db.table_names():
+                    schema = pa.schema([
+                        pa.field("character_id", pa.int64()),
+                        pa.field("text", pa.string()),
+                        pa.field("vector", pa.list_(pa.float32(), self.dimension))
+                    ])
+                    self.db.create_table(self.table_name, schema=schema, exist_ok=True)
+                self._table_ready = True
+        return self.db.open_table(self.table_name)
 
     @staticmethod
     def chunk_text(text: str, chunk_size: int = 400) -> list[str]:

@@ -63,19 +63,22 @@ def run_indexing(character_id: int, *, api_key: str | None = None) -> None:
 
     _set_status(character_id, LoreStatus.INDEXING)
     try:
-        vector_db.delete_character_lore_index(character_id)
         chunks = vector_db.chunk_text(raw_text)
+        vectors: list[list[float]] = []
         if chunks:  # 清空背景资料只需要删除旧索引，不调用 AI，所以不需要 Key
             api_key = api_key or get_user_gemini_key(character.author.user)
-            vectors: list[list[float]] = []
             for start in range(0, len(chunks), BATCH_SIZE):
                 if _current_lore(character_id) != raw_text:
                     logger.info("Lore indexing for character %s stopped: lore changed or character deleted", character_id)
                     return  # 新内容已经投递了新任务，由它来更新状态
                 vectors += vector_db.get_embeddings(chunks[start:start + BATCH_SIZE], api_key)
                 _set_status(character_id, LoreStatus.INDEXING)  # 记录进展，避免被当作中断
-            if _current_lore(character_id) != raw_text:
-                return
+        if _current_lore(character_id) != raw_text:
+            logger.info("Lore indexing for character %s stopped: lore changed or character deleted", character_id)
+            return
+        # 先算完新向量再删旧索引：中途失败（网络、Key 失效等）时保留原有可用索引
+        vector_db.delete_character_lore_index(character_id)
+        if chunks:
             vector_db.add_lore_chunks(character_id, chunks, vectors)
         _set_status(character_id, LoreStatus.SUCCESS)
     except Exception as e:

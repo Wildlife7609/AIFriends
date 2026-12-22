@@ -7,14 +7,14 @@
 
 ---
 
-## P0 — 当前收尾与高风险运行时隐患
+## P0 — 当前收尾与高风险运行时隐患（已全部完成）
 
 | 序号 | 事项 | 状态 | 说明与位置 |
 |---|---|---|---|
-| **1** | **当前工作区 Review 与提交收尾** | 实现一半 | 所有后端改动及前端 `apiError.js` 均在未提交状态；需确认未跟踪的 [auth-methods-design.md](../auth-methods-design.md) 是否属于本次提交，保持工作区干净后再开启下一阶段。 |
-| **2** | **修复 `streamApi.js` 401 无限递归风险** | 尚未开始 | [streamApi.js](../../frontend/src/js/http/streamApi.js#L35-L84) 刷新 Token 后抛 `TOKEN_REFRESHED` 递归调用 `startFetch()`，缺少最大重试次数限制，服务端持续 401 时会无限递归。 |
-| **3** | **修复 `ChatField.vue` 关闭弹窗残留生图轮询** | 尚未开始 | [ChatField.vue](../../frontend/src/components/character/chat_field/ChatField.vue#L48-L56) 的 `closeModal()` 未清理 `activePollIntervals`（仅在 `onUnmounted` 清理），生图期间关闭再打开可能留下孤儿轮询修改 `history`。 |
-| **4** | **修复 `vector_db.py` 线程安全与 `lore_service.py` 先删后建** | 尚未开始 | [vector_db.py](../../backend/web/utils/vector_db.py#L29-L36) 全局单例 `_db` 在 8 线程下无锁初始化；[lore_service.py](../../backend/web/services/lore_service.py#L64-L78) 在计算新向量前先删除旧索引，中途失败会丢失原有可用索引。 |
+| **1** | **当前工作区 Review 与提交收尾** | ✅ 已完成 | 后端错误处理与前端 `apiError.js` 已提交（`0300989`、`c86f333`、`fc32dce`）。 |
+| **2** | **修复 `streamApi.js` 401 无限递归风险** | ✅ 已完成 | [streamApi.js](../../frontend/src/js/http/streamApi.js#L29-L51) 已增加 `hasRetried` 单次重试限制，并补齐单元测试。 |
+| **3** | **修复 `ChatField.vue` 关闭弹窗残留生图轮询** | ✅ 已完成 | [ChatField.vue](../../frontend/src/components/character/chat_field/ChatField.vue) 改为跟踪轮询 `stop()` 回调并在 `closeModal()` 与 `onUnmounted()` 中统一停止（同时屏蔽在途请求回调），已补充 `ChatField.test.js`。 |
+| **4** | **修复 `vector_db.py` 线程安全与 `lore_service.py` 先删后建** | ✅ 已完成 | [vector_db.py](../../backend/web/utils/vector_db.py) 使用 `threading.RLock()` 保护 `_db` 懒加载与 `_get_or_create_table(..., exist_ok=True)`；[lore_service.py](../../backend/web/services/lore_service.py) 改为先算完所有新向量并确认内容未变后再删除旧索引并写入新块，已补充单元测试。 |
 
 ---
 
