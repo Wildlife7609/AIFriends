@@ -1,17 +1,23 @@
 /*
  * 功能：在每个请求头里自动添加`access token`。
  * 然后拦截请求结果，如果返回结果是身份认证失败（401），
- * 则说明`access_token`过期了，那么调用api刷新token`，
- * 如果刷新成功，则重新发送原请求。
+ * 则说明`access_token`过期了，复用 api.js 的共享刷新逻辑更新 token，
+ * 如果刷新成功，则最多重试一次原请求。
 */
 
 import { fetchEventSource } from '@microsoft/fetch-event-source';
 import { useUserStore } from "@/stores/user.js";
 import { useGeminiKeyStore, isGeminiKeyError } from "@/stores/geminiKey.js";
-import api from "./api.js";
+import { refreshAccessToken } from "./api.js";
 import CONFIG_API from '../config/config.js';
 
 const BASE_URL = CONFIG_API.HTTP_URL
+
+class TokenRefreshedSignal extends Error {
+    constructor() {
+        super('TOKEN_REFRESHED');
+    }
+}
 
 /**
  * 通用的流式请求工具
@@ -20,72 +26,78 @@ const BASE_URL = CONFIG_API.HTTP_URL
  */
 export default async function streamApi(url, options = {}) {
     const userStore = useUserStore();
+    let hasRetried = false;
 
     const startFetch = async () => {
-        return await fetchEventSource(BASE_URL + url, {
-            method: options.method || 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${userStore.accessToken}`,
-                ...options.headers,
-            },
-            body: JSON.stringify(options.body || {}),
-            signal: options.signal,
+        if (options.signal?.aborted) return;
 
-            openWhenHidden: true,  // 允许后台运行，防止浏览器因隐藏页面而强制关闭它
-            async onopen(response) {
-                // 1. 处理 401 Token 过期
-                if (response.status === 401) {
+        try {
+            return await fetchEventSource(BASE_URL + url, {
+                method: options.method || 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${userStore.accessToken}`,
+                    ...options.headers,
+                },
+                body: JSON.stringify(options.body || {}),
+                signal: options.signal,
+
+                openWhenHidden: true,  // 允许后台运行，防止浏览器因隐藏页面而强制关闭它
+                async onopen(response) {
+                    // 1. 处理 401 Token 过期（最多刷新并重试一次，防止持续 401 无限递归）
+                    if (response.status === 401 && !hasRetried) {
+                        hasRetried = true;
+                        await refreshAccessToken();
+                        throw new TokenRefreshedSignal();
+                    }
+
+                    if (!response.ok || !response.headers.get('content-type')?.includes('text/event-stream')) {
+                        const errorData = await response.json().catch(() => ({}));
+                        const error = new Error(errorData.msg || errorData.detail || `Request failed: ${response.status}`);
+                        error.code = errorData.code;
+                        if (isGeminiKeyError(errorData.code)) {
+                            useGeminiKeyStore().reportProblem(errorData.code, errorData.msg);
+                        }
+                        throw error;
+                    }
+                },
+
+                onmessage(msg) {
+                    if (msg.data === '[DONE]') {
+                        if (options.onmessage) options.onmessage('', true);
+                        return
+                    }
                     try {
-                        // 触发 api.js 中的 Axios 拦截器进行静默刷新
-                        await api.post('/api/user/account/refresh_token/', {});
-                        // 抛出特定错误触发下面的 onerror 重试逻辑
-                        throw new Error("TOKEN_REFRESHED");
-                    } catch (err) {
-                        // 如果刷新失败（refresh_token也过期），直接报错由上层处理
+                        const json = JSON.parse(msg.data);
+                        if (options.onmessage) options.onmessage(json, false);
+                    } catch (e) {
+                        console.error("流解析失败:", e);
+                    }
+                },
+
+                onerror(err) {
+                    // 2. 必须 throw 才能让 @microsoft/fetch-event-source 立刻停止当前实例并释放资源，
+                    //    再由外层 try/catch 发起带新 Token 的重试（不能在 onerror 里 return Promise）
+                    if (err instanceof TokenRefreshedSignal) {
                         throw err;
                     }
-                }
 
-                if (!response.ok || !response.headers.get('content-type')?.includes('text/event-stream')) {
-                    const errorData = await response.json().catch(() => ({}));
-                    const error = new Error(errorData.msg || errorData.detail || `Request failed: ${response.status}`);
-                    error.code = errorData.code;
-                    if (isGeminiKeyError(errorData.code)) {
-                        useGeminiKeyStore().reportProblem(errorData.code, errorData.msg);
+                    // 其他错误则按用户定义的 onerror 处理
+                    if (options.onerror) {
+                        options.onerror(err);
                     }
-                    throw error;
-                }
-            },
+                    throw err; // 停止自动重试
+                },
 
-            onmessage(msg) {
-                if (msg.data === '[DONE]') {
-                    if (options.onmessage) options.onmessage('', true);
-                    return
-                }
-                try {
-                    const json = JSON.parse(msg.data);
-                    if (options.onmessage) options.onmessage(json, false);
-                } catch (e) {
-                    console.error("流解析失败:", e);
-                }
-            },
-
-            onerror(err) {
-                // 2. 捕获重试信号并递归
-                if (err.message === "TOKEN_REFRESHED") {
-                    return startFetch();
-                }
-
-                // 其他错误则按用户定义的 onerror 处理
-                if (options.onerror) {
-                    options.onerror(err);
-                }
-                throw err; // 停止自动重试
-            },
-
-            onclose: options.onclose,
-        });
+                onclose: options.onclose,
+            });
+        } catch (err) {
+            if (err instanceof TokenRefreshedSignal) {
+                if (options.signal?.aborted) return;
+                return await startFetch();
+            }
+            throw err;
+        }
     };
 
     return await startFetch();

@@ -28,27 +28,46 @@ api.interceptors.request.use(config => {
     return config
 })
 
-let isRefreshing = false
-let refreshSubscribers = []
+let refreshPromise = null
 
-function subscribeTokenRefresh(callback) {
-    refreshSubscribers.push(callback)
-}
-
-function onRefreshed(token) {
-    refreshSubscribers.forEach(cb => cb(token))
-    refreshSubscribers = []
-}
-
-function onRefreshFailed(err) {
-    refreshSubscribers.forEach(cb => cb(null, err))
-    refreshSubscribers = []
+/**
+ * 共享单飞（single-flight）Token 刷新：
+ * 普通 Axios 请求与 SSE streamApi 共用同一个刷新 Promise，
+ * 避免并发 401 同时旋转 refresh_token Cookie 导致其中一个被拉黑。
+ */
+export function refreshAccessToken() {
+    if (!refreshPromise) {
+        const user = useUserStore()
+        refreshPromise = axios.post(
+            `${CONFIG_API.HTTP_URL}/api/user/account/refresh_token/`,
+            {},
+            { withCredentials: true, timeout: 5000 }
+        ).then(res => {
+            const access = res.data?.access
+            if (!access) {
+                throw new Error('Token refresh succeeded without an access token.')
+            }
+            user.setAccessToken(access)
+            return access
+        }).catch(error => {
+            const status = error.response?.status
+            if (status === 401) {
+                user.logout()
+            } else if (status === 429) {
+                // Many visitors behind one IP share the rate limit; don't log anyone out over it
+                useToastStore().show(error.response.data?.msg || 'Too many requests. Please wait a moment and try again.', 'warning', 4000)
+            }
+            throw error
+        }).finally(() => {
+            refreshPromise = null
+        })
+    }
+    return refreshPromise
 }
 
 api.interceptors.response.use(
     response => response,
     async error => {
-        const user = useUserStore()
         const originalRequest = error?.config
         if (!originalRequest) {
             return Promise.reject(error)
@@ -56,41 +75,10 @@ api.interceptors.response.use(
 
         if (error.response?.status === 401 && !originalRequest._retry) {
             originalRequest._retry = true
-
-            return new Promise((resolve, reject) => {
-                subscribeTokenRefresh((token, error) => {
-                    if (error) {
-                        reject(error)
-                    } else {
-                        originalRequest.headers.Authorization = `Bearer ${token}`
-                        resolve(api(originalRequest))
-                    }
-                })
-
-                if (!isRefreshing) {
-                    isRefreshing = true
-                    axios.post(
-                        `${CONFIG_API.HTTP_URL}/api/user/account/refresh_token/`,
-                        {},
-                        { withCredentials: true, timeout: 5000 }
-                    ).then(res => {
-                        user.setAccessToken(res.data.access)
-                        onRefreshed(res.data.access)
-                    }).catch(error => {
-                        const status = error.response?.status
-                        if (status === 401) {
-                            user.logout()
-                        } else if (status === 429) {
-                            // Many visitors behind one IP share the rate limit; don't log anyone out over it
-                            useToastStore().show(error.response.data?.msg || 'Too many requests. Please wait a moment and try again.', 'warning', 4000)
-                        }
-                        onRefreshFailed(error)
-                        reject(error)
-                    }).finally(() => {
-                        isRefreshing = false
-                    })
-                }
-            })
+            const token = await refreshAccessToken()
+            originalRequest.headers = originalRequest.headers || {}
+            originalRequest.headers.Authorization = `Bearer ${token}`
+            return api(originalRequest)
         }
 
         // 用户的 Gemini Key 缺失、失效或额度用完时，交给全局提示条显示
