@@ -6,6 +6,7 @@ from rest_framework.permissions import IsAuthenticated
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from web.models.friend import Message
+from web.utils.errors import BadRequestError, ErrorCode, NotFoundError
 from web.utils.tts import synthesize_audio
 from web.utils.gemini_key import get_user_gemini_key, translate_gemini_errors
 
@@ -23,7 +24,7 @@ class MessageTTSView(APIView):
             text = request.data.get('text')
             voice_id = request.data.get('voice_id')
             if not (text and voice_id):
-                return Response({'result': 'error', 'msg': 'text and voice_id are required for audition'}, status=400)
+                raise BadRequestError('text and voice_id are required for audition')
 
             gender = request.data.get('gender', 'female')
             tts_config = {k: request.data.get(k, '').strip() for k in ('style', 'pace', 'accent') if request.data.get(k, '').strip()}
@@ -34,10 +35,13 @@ class MessageTTSView(APIView):
                     text, voice_id, gender, tts_config=tts_config or None, api_key=api_key
                 )
             if not audio_bytes:
-                return Response({'result': 'error', 'msg': 'Could not synthesize speech'}, status=500)
+                return Response(
+                    {'result': False, 'code': ErrorCode.INTERNAL_ERROR, 'msg': 'Could not synthesize speech'},
+                    status=500,
+                )
 
             return Response({
-                'result': 'success',
+                'result': True,
                 'audio': base64.b64encode(audio_bytes).decode('utf-8'),
                 'format': audio_format
             })
@@ -49,17 +53,17 @@ class MessageTTSView(APIView):
         ).first()
 
         if not message:
-            return Response({'result': 'error', 'msg': 'Message not found'}, status=404)
+            raise NotFoundError('Message not found')
 
         # 已生成过语音则直接返回
         if message.audio_file:
             return Response({
-                'result': 'success',
+                'result': True,
                 'audio_url': default_storage.url(message.audio_file)
             })
 
         if not message.output:
-            return Response({'result': 'error', 'msg': 'Message content is empty'}, status=400)
+            raise BadRequestError('Message content is empty')
 
         # 已有语音文件时上面已直接返回，只有需要新合成时才用到用户的 Key
         api_key = get_user_gemini_key(request.user)
@@ -73,7 +77,10 @@ class MessageTTSView(APIView):
                 api_key=api_key,
             )
         if not audio_bytes:
-            return Response({'result': 'error', 'msg': 'Could not synthesize speech'}, status=500)
+            return Response(
+                {'result': False, 'code': ErrorCode.INTERNAL_ERROR, 'msg': 'Could not synthesize speech'},
+                status=500,
+            )
 
         # 保存音频文件到存储并更新 message
         relative_path = f"audio_replies/msg_{uuid.uuid4().hex}.{audio_format}"
@@ -83,6 +90,6 @@ class MessageTTSView(APIView):
         message.save(update_fields=['audio_file'])
 
         return Response({
-            'result': 'success',
+            'result': True,
             'audio_url': default_storage.url(message.audio_file)
         })

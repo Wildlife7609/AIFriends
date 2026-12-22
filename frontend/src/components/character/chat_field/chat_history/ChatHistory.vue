@@ -73,7 +73,7 @@ async function loadMore() {
             }
         })
         const data = res.data
-        if (data.result === 'success') {
+        if (data.result) {
             newMessages = data.messages
         }
     } catch (err) {

@@ -202,7 +202,7 @@ function handleImagePending(parentMessageId) {
                 params: { parent_message_id: parentMessageId }
             })
             if (finished) return // another poll already handled the result
-            if (res.data.result === 'success' && res.data.status === 'ready') {
+            if (res.data.result && res.data.status === 'ready') {
                 console.log("📸 [handleImagePending] Image ready!", res.data.message)
                 stop()
                 const imageMsg = {
@@ -215,7 +215,7 @@ function handleImagePending(parentMessageId) {
                 // Swap in place so the photo appears where the placeholder was
                 if (!replaceImagePlaceholder(parentMessageId, imageMsg)) handlePushBackMessage(imageMsg)
                 chatHistoryRef.value?.scrollToBottom()
-            } else if (res.data.result === 'success' && res.data.status === 'failed') {
+            } else if (res.data.result && res.data.status === 'failed') {
                 // 生图失败：移除占位，在对话里说明原因
                 stop()
                 replaceImagePlaceholder(parentMessageId, null)
@@ -470,7 +470,7 @@ const playMessageAudio = async (msg) => {
             const res = await api.post('/api/friend/message/tts/', {
                 message_id: cleanId
             })
-            if (res.data && res.data.result === 'success') {
+            if (res.data?.result) {
                 url = resolveMediaUrl(res.data.audio_url)
                 msg.audio_url = url // Cache it on the message object
             } else {

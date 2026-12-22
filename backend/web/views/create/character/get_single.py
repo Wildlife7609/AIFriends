@@ -3,6 +3,7 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from web.models.character import Character
 from web.services import lore_service
+from web.utils.errors import BadRequestError, NotFoundError
 
 
 class CharacterGetSingleView(APIView):
@@ -11,7 +12,7 @@ class CharacterGetSingleView(APIView):
     def get(self, request):
         character_id = request.query_params.get('character_id')
         if not character_id:
-            return Response({'result': False, 'msg': 'Character ID is required.'}, status=400)
+            raise BadRequestError('Character ID is required.')
 
         # 1. Query Character (conditional select_related based on only_status)
         only_status = request.query_params.get('only_status') == 'true'
@@ -21,10 +22,7 @@ class CharacterGetSingleView(APIView):
 
         character = queryset.first()
         if not character:
-            return Response({
-                'result': False,
-                'msg': 'Character not found or you do not have permission to view it.'
-            }, status=404)
+            raise NotFoundError('Character not found or you do not have permission to view it.')
 
         # 2. Return status only if requested
         lore_status, lore_error = lore_service.display_status(character)

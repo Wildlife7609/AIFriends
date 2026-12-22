@@ -5,6 +5,7 @@ from rest_framework.permissions import IsAuthenticated
 from web.models.character import Character, CharacterDetail, LORE_MAX_CHARS, LORE_TOO_LONG_MSG
 from web.services import lore_service
 from web.tasks import delete_storage_files
+from web.utils.errors import BadRequestError, NotFoundError
 from web.utils.uploads import AVATAR_SIDE, BACKGROUND_SIDE, PREVIEW_SIDE, cleaned_upload
 
 
@@ -16,10 +17,7 @@ class CharacterUpdateView(APIView):
         # 1. Get Character ID
         character_id = request.data.get('character_id')
         if not character_id:
-            return Response({
-                'result': False,
-                'msg': 'Character ID is required.'
-            }, status=400)
+            raise BadRequestError('Character ID is required.')
 
         # 2. Find Character and Verify Ownership
         character = Character.objects.select_related('detail').filter(
@@ -28,10 +26,7 @@ class CharacterUpdateView(APIView):
         ).first()
 
         if not character:
-            return Response({
-                'result': False,
-                'msg': 'Character not found or you do not have permission to edit it.'
-            }, status=404)
+            raise NotFoundError('Character not found or you do not have permission to edit it.')
 
         # 只接受真正的图片，重新保存为 JPEG/PNG（见 web/utils/uploads.py）。在改动任何数据之前检查
         new_photo = cleaned_upload(request, 'photo', 'Photo', AVATAR_SIDE)
@@ -43,7 +38,7 @@ class CharacterUpdateView(APIView):
             submitted_lore = request.data.get('lore_text', '').strip()
             saved_lore = character.detail.lore_text if hasattr(character, 'detail') else ''
             if len(submitted_lore) > LORE_MAX_CHARS and submitted_lore != saved_lore:
-                return Response({'result': False, 'msg': LORE_TOO_LONG_MSG}, status=400)
+                raise BadRequestError(LORE_TOO_LONG_MSG)
 
         # 3. Get-or-create the detail row (safe for older characters without a detail record)
         detail = getattr(character, 'detail', None)

@@ -3,6 +3,7 @@ import logging
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
+from web.utils.errors import BadRequestError, ErrorCode
 from web.utils.gemini_key import get_user_gemini_key, gemini_client, translate_gemini_errors
 from web.utils.image_models import image_request
 
@@ -15,10 +16,7 @@ class CharacterPreviewImageView(APIView):
     def post(self, request):
         image_prompt = request.data.get('image_prompt', '').strip()
         if not image_prompt:
-            return Response({
-                'result': False,
-                'msg': 'Image prompt is required for preview.'
-            }, status=400)
+            raise BadRequestError('Image prompt is required for preview.')
 
         api_key = get_user_gemini_key(request.user)
 
@@ -44,5 +42,6 @@ class CharacterPreviewImageView(APIView):
         logger.warning("⚠️ [Image Preview API] API did not return image data.")
         return Response({
             'result': False,
+            'code': ErrorCode.INTERNAL_ERROR,
             'msg': 'API did not return image data.'
         }, status=500)

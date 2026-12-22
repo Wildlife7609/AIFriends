@@ -5,6 +5,7 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.settings import api_settings
 from rest_framework_simplejwt.tokens import RefreshToken
 from web.services.google_auth import clear_auth_flow_session_markers
+from web.utils.errors import ConflictError, ErrorCode
 
 
 class LogoutView(APIView):
@@ -22,13 +23,9 @@ class LogoutView(APIView):
                 token_user_id = token.get(api_settings.USER_ID_CLAIM)
                 current_user_id = getattr(request.user, api_settings.USER_ID_FIELD)
                 if token_user_id is None or str(token_user_id) != str(current_user_id):
-                    return Response(
-                        {
-                            'result': False,
-                            'code': 'session_mismatch',
-                            'msg': 'Active browser session belongs to another account.',
-                        },
-                        status=409,
+                    raise ConflictError(
+                        'Active browser session belongs to another account.',
+                        ErrorCode.SESSION_MISMATCH,
                     )
                 token.blacklist()
 

@@ -4,6 +4,7 @@ from rest_framework.permissions import IsAuthenticated
 from django.core.files.storage import default_storage
 from django.db.models import Prefetch
 from web.models.friend import Friend, Message, MessageStatus
+from web.utils.errors import BadRequestError, NotFoundError
 from web.utils.storage import resolve_image_url
 
 
@@ -15,12 +16,12 @@ class GetHistoryView(APIView):
         last_message_id = request.query_params.get('last_message_id')
 
         if not friend_id:
-            return Response({'result': 'error', 'msg': 'friend_id is required'}, status=400)
+            raise BadRequestError('friend_id is required')
 
         # 1. 验证好友关系
         friend = Friend.objects.filter(id=friend_id, me__user=request.user).first()
         if not friend:
-            return Response({'result': 'error', 'msg': 'Friend not found'}, status=404)
+            raise NotFoundError('Friend not found')
 
         # 2. 分页游标处理
         try:
@@ -63,6 +64,6 @@ class GetHistoryView(APIView):
         ]
 
         return Response({
-            'result': 'success',
+            'result': True,
             'messages': messages_data
         })

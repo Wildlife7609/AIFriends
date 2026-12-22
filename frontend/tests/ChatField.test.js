@@ -69,7 +69,7 @@ afterEach(() => {
 
 describe('ChatField image polling cleanup', () => {
     it('stops polling interval when modal is closed', async () => {
-        api.get.mockResolvedValue({ data: { result: 'success', status: 'pending' } })
+        api.get.mockResolvedValue({ data: { result: true, status: 'pending' } })
 
         const wrapper = mountChatField()
         await wrapper.vm.showModal()
@@ -119,7 +119,7 @@ describe('ChatField image polling cleanup', () => {
         // Now the stale in-flight poll resolves with a ready image
         resolveInFlight({
             data: {
-                result: 'success',
+                result: true,
                 status: 'ready',
                 message: { id: 999, output: '/media/photo.png', create_time: '2026-12-21T00:00:00Z' },
             },
@@ -153,7 +153,7 @@ describe('ChatField image polling cleanup', () => {
         // Resolving the in-flight request after unmount must not throw or trigger more calls
         resolveInFlight({
             data: {
-                result: 'success',
+                result: true,
                 status: 'ready',
                 message: { id: 1000, output: '/media/photo2.png', create_time: '2026-12-21T00:00:00Z' },
             },
@@ -165,7 +165,7 @@ describe('ChatField image polling cleanup', () => {
 
 describe('ChatField playMessageAudio error paths', () => {
     it('shows backend msg and resets playState when TTS returns non-success', async () => {
-        api.post.mockResolvedValueOnce({ data: { result: 'error', msg: 'Voice synthesis quota exceeded.' } })
+        api.post.mockResolvedValueOnce({ data: { result: false, msg: 'Voice synthesis quota exceeded.' } })
         const wrapper = mountChatField()
         const toast = useToastStore()
         const toastSpy = vi.spyOn(toast, 'show')
@@ -182,7 +182,7 @@ describe('ChatField playMessageAudio error paths', () => {
     })
 
     it('shows fallback toast and resets playState when TTS succeeds without audio_url', async () => {
-        api.post.mockResolvedValueOnce({ data: { result: 'success', audio_url: '' } })
+        api.post.mockResolvedValueOnce({ data: { result: true, audio_url: '' } })
         const wrapper = mountChatField()
         const toast = useToastStore()
         const toastSpy = vi.spyOn(toast, 'show')

@@ -7,6 +7,7 @@ from allauth.socialaccount.models import SocialAccount
 
 from web.models.character import Character
 from web.models.friend import Friend
+from web.utils.errors import BadRequestError
 from web.utils.throttling import RealIPScopedRateThrottle
 
 logger = logging.getLogger('django')
@@ -34,16 +35,16 @@ class DeleteAccountView(APIView):
         user = request.user
         if user.is_superuser:
             # 管理员账号只能在服务器上处理，避免误删
-            return Response({'result': False, 'msg': "Admin accounts can't be deleted here."}, status=400)
+            raise BadRequestError("Admin accounts can't be deleted here.")
         if user.has_usable_password():
             if not user.check_password(request.data.get('password', '')):
-                return Response({'result': False, 'msg': 'Incorrect password.'}, status=400)
+                raise BadRequestError('Incorrect password.')
         else:
             if not SocialAccount.objects.filter(user=user, provider='google').exists():
-                return Response({'result': False, 'msg': 'Account deletion is unavailable.'}, status=400)
+                raise BadRequestError('Account deletion is unavailable.')
             confirmation = request.data.get('username_confirmation', '')
             if not isinstance(confirmation, str) or confirmation.strip() != user.username:
-                return Response({'result': False, 'msg': 'Username confirmation does not match.'}, status=400)
+                raise BadRequestError('Username confirmation does not match.')
 
         user_id = user.id
         with transaction.atomic():

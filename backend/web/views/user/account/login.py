@@ -5,6 +5,7 @@ from django.contrib.auth import authenticate
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from web.services.auth_methods import get_auth_methods, has_usable_password
+from web.utils.errors import BadRequestError
 
 
 class LoginView(APIView):
@@ -15,7 +16,7 @@ class LoginView(APIView):
         username = request.data.get('username', '').strip()
         password = request.data.get('password', '').strip()
         if not username or not password:
-            return Response({'result': False, 'msg': 'username or password is null.'}, status=400)
+            raise BadRequestError('username or password is null.')
 
         user = authenticate(username=username, password=password)
         if user:
@@ -40,4 +41,4 @@ class LoginView(APIView):
                 max_age=86400 * 7
             )
             return response
-        return Response({'result': False, 'msg': 'Invalid username or password.'}, status=400)
+        raise BadRequestError('Invalid username or password.')

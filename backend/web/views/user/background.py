@@ -7,6 +7,7 @@ from rest_framework.permissions import IsAuthenticated
 from web.utils.backgrounds import (
     PRESETS, VEIL_MIN, VEIL_MAX, DESCRIPTION_MAX, STYLES, IMAGE_SIDE, QUALITIES, background_prompt,
 )
+from web.utils.errors import BadRequestError, ErrorCode
 from web.utils.gemini_key import get_user_gemini_key, gemini_client, translate_gemini_errors
 from web.utils.image_models import background_image_request
 from web.utils.throttling import RealIPScopedRateThrottle
@@ -14,10 +15,6 @@ from web.utils.uploads import cleaned_upload
 from web.views.utils.photo import remove_old_photo
 
 logger = logging.getLogger('django')
-
-
-def _bad_request(msg: str) -> Response:
-    return Response({'result': False, 'msg': msg}, status=400)
 
 
 class BackgroundView(APIView):
@@ -34,9 +31,9 @@ class BackgroundView(APIView):
         if 'preset' in request.data:
             preset = str(request.data.get('preset', '')).strip()
             if preset not in PRESETS:
-                return _bad_request('Unknown background.')
+                raise BadRequestError('Unknown background.')
             if preset == 'custom' and not (image or profile.background_image):
-                return _bad_request('Upload or generate a background image first.')
+                raise BadRequestError('Upload or generate a background image first.')
             profile.background_preset = preset
 
         if 'veil' in request.data:
@@ -47,9 +44,9 @@ class BackgroundView(APIView):
                 try:
                     veil = int(veil)
                 except (TypeError, ValueError):
-                    return _bad_request('Veil must be a number.')
+                    raise BadRequestError('Veil must be a number.')
                 if not VEIL_MIN <= veil <= VEIL_MAX:
-                    return _bad_request(f'Veil must be between {VEIL_MIN} and {VEIL_MAX}.')
+                    raise BadRequestError(f'Veil must be between {VEIL_MIN} and {VEIL_MAX}.')
                 profile.background_veil = veil
 
         old_image = None
@@ -87,13 +84,13 @@ class BackgroundGenerateView(APIView):
         description = str(request.data.get('description', '')).strip()
         quality = str(request.data.get('quality', 'fast')).strip()
         if style not in STYLES:
-            return _bad_request('Pick a style first.')
+            raise BadRequestError('Pick a style first.')
         if quality not in QUALITIES:
-            return _bad_request('Pick Fast or HD.')
+            raise BadRequestError('Pick Fast or HD.')
         if len(description) > DESCRIPTION_MAX:
-            return _bad_request(f'Keep the description under {DESCRIPTION_MAX} characters.')
+            raise BadRequestError(f'Keep the description under {DESCRIPTION_MAX} characters.')
         if style == 'any' and not description:
-            return _bad_request('Describe what to draw, or pick a style.')
+            raise BadRequestError('Describe what to draw, or pick a style.')
 
         api_key = get_user_gemini_key(request.user)
 
@@ -117,5 +114,6 @@ class BackgroundGenerateView(APIView):
         logger.warning("Background generation returned no image (style=%s, quality=%s)", style, quality)
         return Response({
             'result': False,
+            'code': ErrorCode.SERVICE_UNAVAILABLE,
             'msg': "Gemini didn't draw this one. Try different words or another style.",
         }, status=502)

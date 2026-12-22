@@ -4,6 +4,7 @@ from rest_framework.permissions import IsAuthenticated
 from web.models.friend import Friend
 from web.models.character import Character
 from web.models.user import UserProfile
+from web.utils.errors import BadRequestError, NotFoundError
 
 
 class FriendGetOrCreateView(APIView):
@@ -12,17 +13,11 @@ class FriendGetOrCreateView(APIView):
     def post(self, request):
         character_id = request.data.get('character_id')
         if not character_id:
-            return Response({
-                'result': False,
-                'msg': 'character_id is required.'
-            }, status=400)
+            raise BadRequestError('character_id is required.')
 
         character = Character.objects.select_related('author__user').filter(id=character_id).first()
         if not character:
-            return Response({
-                'result': False,
-                'msg': 'Character not found.'
-            }, status=404)
+            raise NotFoundError('Character not found.')
 
         user_profile, _ = UserProfile.objects.get_or_create(user=request.user)
 
@@ -31,10 +26,7 @@ class FriendGetOrCreateView(APIView):
         if not (character.is_public
                 or character.author_id == user_profile.id
                 or Friend.objects.filter(me=user_profile, character=character).exists()):
-            return Response({
-                'result': False,
-                'msg': 'Character not found.'
-            }, status=404)
+            raise NotFoundError('Character not found.')
 
         friend, created = Friend.objects.get_or_create(
             me=user_profile,

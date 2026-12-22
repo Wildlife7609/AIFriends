@@ -5,6 +5,7 @@ from web.utils.throttling import RealIPScopedRateThrottle
 from rest_framework_simplejwt.tokens import RefreshToken
 from django.contrib.auth.models import User
 from web.services.auth_methods import get_auth_methods, has_usable_password
+from web.utils.errors import BadRequestError
 
 
 class RegisterView(APIView):
@@ -13,22 +14,19 @@ class RegisterView(APIView):
 
     def post(self, request):
         if not settings.ALLOW_REGISTRATION:
-            return Response({
-                'result': False,
-                'msg': 'Registration is currently unavailable.'
-            }, status=400)
+            raise BadRequestError('Registration is currently unavailable.')
 
         username = request.data.get('username', '').strip()
         password = request.data.get('password', '').strip()
 
         if not username or not password:
-            return Response({'result': False, 'msg': 'Username and password cannot be empty.'}, status=400)
+            raise BadRequestError('Username and password cannot be empty.')
 
         if len(password) < 6:
-            return Response({'result': False, 'msg': 'The password must be at least 6 characters long.'}, status=400)
+            raise BadRequestError('The password must be at least 6 characters long.')
 
         if User.objects.filter(username=username).exists():
-            return Response({'result': False, 'msg': 'Username already exists.'}, status=400)
+            raise BadRequestError('Username already exists.')
 
         # 创建用户
         user = User.objects.create_user(username=username, password=password)

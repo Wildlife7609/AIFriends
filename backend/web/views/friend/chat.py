@@ -7,7 +7,6 @@ from langchain_core.messages import BaseMessageChunk, ToolMessage
 from langgraph.errors import GraphRecursionError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.renderers import BaseRenderer
-from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from web import realtime
@@ -24,7 +23,7 @@ from web.services.chat_stream import (
     sse_event,
     stream_voice_reply,
 )
-from web.utils.errors import ErrorCode
+from web.utils.errors import BadRequestError, ErrorCode, NotFoundError
 from web.utils.gemini_key import GeminiKeyError, classify_gemini_error, get_user_gemini_key, search_unavailable
 
 logger = logging.getLogger('chat')
@@ -53,15 +52,15 @@ class FriendChatView(APIView):
         search_allowed = request.data.get('search') is True
 
         if not friend_id:
-            return Response({'result': False, 'msg': 'friend_id is required.'}, status=400)
+            raise BadRequestError('friend_id is required.')
         if not user_message_text:
-            return Response({'result': False, 'msg': 'message is required.'}, status=400)
+            raise BadRequestError('message is required.')
 
         friend = Friend.objects.select_related('character__detail').filter(
             id=friend_id, me__user=request.user
         ).first()
         if not friend:
-            return Response({'result': False, 'msg': 'Friend relationship not found.'}, status=404)
+            raise NotFoundError('Friend relationship not found.')
 
         api_key = get_user_gemini_key(request.user)
 

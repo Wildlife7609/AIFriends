@@ -3,6 +3,7 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from web.models.character import Character
 from web.models.user import UserProfile
+from web.utils.errors import BadRequestError, NotFoundError
 
 PAGE_SIZE = 10
 
@@ -15,13 +16,13 @@ class CharacterGetListView(APIView):
         # 1. Check if user_id is provided
         user_id = request.query_params.get('user_id')
         if not user_id:
-            return Response({'result': False, 'msg': 'user_id is required.'}, status=400)
+            raise BadRequestError('user_id is required.')
 
         # 2. Fetch UserProfile with User in a single JOIN query
         try:
             user_profile = UserProfile.objects.select_related('user').get(user_id=user_id)
         except (UserProfile.DoesNotExist, ValueError):
-            return Response({'result': False, 'msg': 'User not found.'}, status=404)
+            raise NotFoundError('User not found.')
 
         # 3. Handle pagination offset
         try:

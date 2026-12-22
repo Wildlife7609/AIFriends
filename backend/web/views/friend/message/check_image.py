@@ -4,6 +4,7 @@ from rest_framework.permissions import IsAuthenticated
 
 from web.models.friend import Message, MessageStatus
 from web.services import photo_service
+from web.utils.errors import BadRequestError
 from web.utils.storage import resolve_image_url
 
 
@@ -13,7 +14,7 @@ class CheckImageView(APIView):
     def get(self, request):
         parent_message_id = request.query_params.get('parent_message_id')
         if not parent_message_id:
-            return Response({'result': 'error', 'msg': 'parent_message_id is required'}, status=400)
+            raise BadRequestError('parent_message_id is required')
 
         image_msg = (
             Message.objects.filter(
@@ -25,21 +26,21 @@ class CheckImageView(APIView):
             .first()
         )
         if not image_msg:
-            return Response({'result': 'success', 'status': 'pending'})
+            return Response({'result': True, 'status': 'pending'})
 
         status, error_code, error_msg = photo_service.status_of(image_msg)
         if status == MessageStatus.FAILED:
             return Response({
-                'result': 'success',
+                'result': True,
                 'status': 'failed',
                 'code': error_code,
                 'msg': error_msg,
             })
         if status != MessageStatus.DONE:
-            return Response({'result': 'success', 'status': 'pending'})
+            return Response({'result': True, 'status': 'pending'})
 
         return Response({
-            'result': 'success',
+            'result': True,
             'status': 'ready',
             'message': {
                 'id': image_msg.id,

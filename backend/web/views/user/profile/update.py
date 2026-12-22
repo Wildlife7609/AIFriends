@@ -4,6 +4,7 @@ from rest_framework.permissions import IsAuthenticated
 from django.db import transaction
 from django.contrib.auth.models import User
 from web.views.utils.photo import remove_old_photo
+from web.utils.errors import BadRequestError
 from web.utils.uploads import AVATAR_SIDE, cleaned_upload
 
 
@@ -19,11 +20,11 @@ class UpdateProfileView(APIView):
         photo = cleaned_upload(request, 'photo', 'Profile photo', AVATAR_SIDE)
 
         if not username:
-            return Response({"result": False, "msg": "Username is required"}, status=400)
+            raise BadRequestError("Username is required")
         if not profile:
-            return Response({"result": False, "msg": "Profile is required"}, status=400)
+            raise BadRequestError("Profile is required")
         if username != user.username and User.objects.filter(username=username).exists():
-            return Response({"result": False, "msg": "Username already exists"}, status=400)
+            raise BadRequestError("Username already exists")
 
         old_photo = None
         if photo:

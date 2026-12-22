@@ -2,6 +2,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from web.models.character import Character
+from web.utils.errors import BadRequestError, NotFoundError
 
 
 class CharacterRemoveView(APIView):
@@ -10,18 +11,12 @@ class CharacterRemoveView(APIView):
     def post(self, request):
         character_id = request.data.get('character_id')
         if not character_id:
-            return Response({
-                'result': False,
-                'msg': 'Character ID is required.'
-            }, status=400)
+            raise BadRequestError('Character ID is required.')
 
         # Ensure only the author can delete their own character
         character = Character.objects.filter(id=character_id, author__user=request.user).first()
         if not character:
-            return Response({
-                'result': False,
-                'msg': 'Character not found or you do not have permission to delete it.'
-            }, status=404)
+            raise NotFoundError('Character not found or you do not have permission to delete it.')
 
         # Delete the character from the database.
         # Django signals in web/signals.py will automatically:

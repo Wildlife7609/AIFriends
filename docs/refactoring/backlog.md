@@ -23,7 +23,7 @@
 | 序号 | 事项 | 状态 | 说明与位置 |
 |---|---|---|---|
 | **5** | **前端在 API 边界统一转换异常，组件直接使用 `err.message` / `err.code`** | ✅ 已完成 | 在 [api.js](../../frontend/src/js/http/api.js) 响应拦截器与 [streamApi.js](../../frontend/src/js/http/streamApi.js) 统一将最终 API 错误转换为标准 `Error`（含 `message` / `code` / `status`），保留取消请求原始异常；删除 `apiError.js` 及 `BackgroundModal.vue` 的 `errorMessage` 转发函数，16 个组件与 `App.vue` 全部直接使用 `err.message` / `err.status`（`showToast` 适配函数去重归入 P2 #9）。 |
-| **6** | **后端 View 4xx 返回统一为 `raise AppError` 并对齐 `result` 契约** | 实现一半 | 24 个 View 已去掉外层 `try/except`，但内部业务校验仍手写 `return Response({'result': False, 'msg': ...}, status=4xx)`（缺少 `code`）；且 [get_history.py](../../backend/web/views/friend/message/get_history.py)、[check_image.py](../../backend/web/views/friend/message/check_image.py)、[tts.py](../../backend/web/views/friend/message/tts.py) 仍使用字符串 `result: 'success'/'error'`。目标：统一为 `raise BadRequestError / NotFoundError / ConflictError(...)` 并收口布尔 `result` 契约。 |
+| **6** | **后端 View 4xx 返回统一为 `raise AppError` 并对齐 `result` 契约** | ✅ 已完成 | 全仓 21 个 View 的 4xx 校验已统一为 `raise BadRequestError / NotFoundError / ConflictError(...)`（`refresh_token.py` 因需 `delete_cookie` 保留 401 `Response` 并补齐 `code`）；[get_history.py](../../backend/web/views/friend/message/get_history.py)、[check_image.py](../../backend/web/views/friend/message/check_image.py)、[tts.py](../../backend/web/views/friend/message/tts.py) 及前端对应消费处全部收口为布尔 `result: true/false`。 |
 | **7** | **补充全局异常处理与错误码契约文档** | 尚未开始 | 将 `AppError → api_exception_handler → parseApiError` 链路、`ErrorCode` 准入 4 条标准及 `API_PROPAGATE_UNHANDLED_EXCEPTIONS` 调试开关写入项目文档，降低新人理解成本。 |
 
 ---

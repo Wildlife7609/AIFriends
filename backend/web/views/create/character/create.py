@@ -4,6 +4,7 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from web.models.character import Character, CharacterDetail, LORE_MAX_CHARS, LORE_TOO_LONG_MSG
 from web.services import lore_service
+from web.utils.errors import BadRequestError, NotFoundError
 from web.utils.uploads import AVATAR_SIDE, BACKGROUND_SIDE, PREVIEW_SIDE, cleaned_upload
 
 
@@ -18,7 +19,7 @@ class CharacterCreateView(APIView):
         # 背景资料超长就直接拒绝，不再去处理上传的图片
         lore_text = request.data.get('lore_text', '').strip()
         if len(lore_text) > LORE_MAX_CHARS:
-            return Response({'result': False, 'msg': LORE_TOO_LONG_MSG}, status=400)
+            raise BadRequestError(LORE_TOO_LONG_MSG)
         # 只接受真正的图片，重新保存为 JPEG/PNG（见 web/utils/uploads.py）
         photo = cleaned_upload(request, 'photo', 'Photo', AVATAR_SIDE)
         background_image = cleaned_upload(request, 'background_image', 'Background image', BACKGROUND_SIDE)
@@ -32,12 +33,12 @@ class CharacterCreateView(APIView):
         ]
         for val, msg in required_checks:
             if not val:
-                return Response({'result': False, 'msg': msg}, status=400)
+                raise BadRequestError(msg)
 
         # 2. Get UserProfile
         user_profile = getattr(request.user, 'userprofile', None)
         if not user_profile:
-            return Response({'result': False, 'msg': 'User profile not found.'}, status=404)
+            raise NotFoundError('User profile not found.')
 
         # 3. Parse optional parameters
         is_public = str(request.data.get('is_public', '')).lower() == 'true'

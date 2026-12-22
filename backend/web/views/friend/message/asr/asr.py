@@ -4,6 +4,7 @@ from rest_framework.permissions import IsAuthenticated
 from google.genai import types
 from web.models.friend import Friend, Message
 from web.utils.ai_models import ASR_MODEL
+from web.utils.errors import BadRequestError
 from web.utils.gemini_key import get_user_gemini_key, gemini_client, translate_gemini_errors
 
 BASE_SYSTEM_INSTRUCTION = """You are a precise, verbatim Speech-to-Text (ASR) engine.
@@ -28,7 +29,7 @@ class ASRView(APIView):
         # 1. 获取音频字节流（webm 或 mp4）
         audio_data = request.body
         if not audio_data:
-            return Response({'result': False, 'msg': 'Empty audio data.'}, status=400)
+            raise BadRequestError('Empty audio data.')
 
         api_key = get_user_gemini_key(request.user)
 
