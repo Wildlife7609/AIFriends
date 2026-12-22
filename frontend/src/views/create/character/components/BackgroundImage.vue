@@ -1,14 +1,22 @@
 <script setup>
-import { ref, useTemplateRef } from 'vue'
+import { ref, watch, useTemplateRef } from 'vue'
 import Modal from '@/components/photo/Modal.vue'
 import { Camera } from '@lucide/vue'
+
+const props = defineProps({
+    image: { type: String, default: null },
+})
 
 const emit = defineEmits(['toast'])
 
 const fileInputRef = useTemplateRef('fileInputRef')
 const cropModal = useTemplateRef('cropModal')
-const previewUrl = ref(null)
+const previewUrl = ref(props.image)
 const selectedFile = ref(null)
+
+watch(() => props.image, (newImage) => {
+    previewUrl.value = newImage
+})
 
 const handleFileChange = (event) => {
     const file = event.target.files[0]
@@ -36,7 +44,6 @@ const triggerFileInput = () => {
 
 defineExpose({
     getUploadFile: () => selectedFile.value,
-    previewUrl,
     setBackgroundFromBase64: (base64) => cropModal.value?.showModal(base64)
 })
 </script>
