@@ -23,12 +23,19 @@ INTERNAL_ERROR_MSG = 'An internal server error occurred. Please try again later.
 
 STATUS_DEFAULT_CODES: dict[int, str] = {
     400: ErrorCode.BAD_REQUEST,
-    401: ErrorCode.UNAUTHORIZED,
-    403: ErrorCode.PERMISSION_DENIED,
+    401: ErrorCode.UNAUTHENTICATED,
+    403: ErrorCode.FORBIDDEN,
     404: ErrorCode.NOT_FOUND,
     405: ErrorCode.METHOD_NOT_ALLOWED,
     409: ErrorCode.CONFLICT,
     429: ErrorCode.THROTTLED,
+}
+
+# 将 DRF 内置的同义错误码归一到项目精简契约
+DRF_CODE_ALIASES: dict[str, str] = {
+    'not_authenticated': ErrorCode.UNAUTHENTICATED,
+    'authentication_failed': ErrorCode.UNAUTHENTICATED,
+    'permission_denied': ErrorCode.FORBIDDEN,
 }
 
 
@@ -59,7 +66,7 @@ def _resolve_drf_code(exc: Exception, status_code: int) -> str:
     if isinstance(exc, APIException):
         codes = exc.get_codes()
         if isinstance(codes, str) and codes:
-            return codes
+            return DRF_CODE_ALIASES.get(codes, codes)
     return STATUS_DEFAULT_CODES.get(status_code, ErrorCode.BAD_REQUEST)
 
 

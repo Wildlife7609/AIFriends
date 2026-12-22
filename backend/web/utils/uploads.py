@@ -11,7 +11,7 @@ from io import BytesIO
 from django.core.files.base import ContentFile
 from PIL import Image, ImageOps, UnidentifiedImageError
 
-from web.utils.errors import BadRequestError, ErrorCode
+from web.utils.errors import BadRequestError
 
 MAX_UPLOAD_MB = 10
 ALLOWED_FORMATS = {'JPEG', 'PNG', 'WEBP', 'GIF'}
@@ -25,8 +25,7 @@ PREVIEW_SIDE = 2048
 
 
 class InvalidUpload(BadRequestError):
-    def __init__(self, msg: str):
-        super().__init__(msg, ErrorCode.INVALID_UPLOAD)
+    pass
 
 
 def _has_transparency(img: Image.Image) -> bool:

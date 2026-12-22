@@ -4,6 +4,7 @@ Per-user Gemini API keys (bring your own key).
 Every AI request runs with the key of the user it is made for. Keys are stored
 encrypted with GEMINI_KEY_ENCRYPTION_KEY and are never returned to the frontend.
 """
+from contextlib import contextmanager
 import logging
 
 from cryptography.fernet import Fernet, InvalidToken
@@ -11,7 +12,6 @@ from django.conf import settings
 from google import genai
 from google.genai import errors as genai_errors
 from google.genai import types as genai_types
-from rest_framework.response import Response
 
 from web.models.user import UserGeminiKey
 from web.utils.errors import AppError, ErrorCode
@@ -52,9 +52,6 @@ class GeminiKeyError(AppError):
     @property
     def status(self) -> int:
         return self.status_code
-
-    def to_response(self) -> Response:
-        return Response(self.to_payload(), status=self.status_code)
 
 
 def key_missing() -> GeminiKeyError:
@@ -189,6 +186,20 @@ def classify_gemini_error(exc: BaseException) -> GeminiKeyError | None:
     if 'PERMISSION_DENIED' in text:
         return key_forbidden()
     return None
+
+
+@contextmanager
+def translate_gemini_errors():
+    """Translate Gemini SDK failures into GeminiKeyError; let unrelated errors propagate to the global handler."""
+    try:
+        yield
+    except GeminiKeyError:
+        raise
+    except Exception as exc:
+        key_error = classify_gemini_error(exc)
+        if key_error is not None:
+            raise key_error from exc
+        raise
 
 
 def validate_gemini_key(raw_key: str) -> None:

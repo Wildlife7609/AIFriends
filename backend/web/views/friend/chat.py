@@ -46,68 +46,57 @@ class FriendChatView(APIView):
     renderer_classes = [SSERenderer]
 
     def post(self, request):
-        try:
-            friend_id = request.data.get('friend_id')
-            user_message_text = request.data.get('message', '').strip()
-            voice_enabled = request.data.get('voice_enabled', False)
-            photo_requested = request.data.get('photo') is True
-            search_allowed = request.data.get('search') is True
+        friend_id = request.data.get('friend_id')
+        user_message_text = request.data.get('message', '').strip()
+        voice_enabled = request.data.get('voice_enabled', False)
+        photo_requested = request.data.get('photo') is True
+        search_allowed = request.data.get('search') is True
 
-            if not friend_id:
-                return Response({'result': False, 'msg': 'friend_id is required.'}, status=400)
-            if not user_message_text:
-                return Response({'result': False, 'msg': 'message is required.'}, status=400)
+        if not friend_id:
+            return Response({'result': False, 'msg': 'friend_id is required.'}, status=400)
+        if not user_message_text:
+            return Response({'result': False, 'msg': 'message is required.'}, status=400)
 
-            friend = Friend.objects.select_related('character__detail').filter(
-                id=friend_id, me__user=request.user
-            ).first()
-            if not friend:
-                return Response({'result': False, 'msg': 'Friend relationship not found.'}, status=404)
+        friend = Friend.objects.select_related('character__detail').filter(
+            id=friend_id, me__user=request.user
+        ).first()
+        if not friend:
+            return Response({'result': False, 'msg': 'Friend relationship not found.'}, status=404)
 
-            try:
-                api_key = get_user_gemini_key(request.user)
-            except GeminiKeyError as e:
-                return e.to_response()
+        api_key = get_user_gemini_key(request.user)
 
-            # 先建好这一轮的记录（状态 GENERATING）：照片等附属内容从一开始就能挂在它下面
-            turn = start_turn(friend, user_message_text)
-            agent = AgentService(
-                friend=friend,
-                user_message_text=user_message_text,
-                api_key=api_key,
-                voice_enabled=voice_enabled,
-                photo_requested=photo_requested,
-                search_allowed=search_allowed,
-            )
-            initial_messages = agent.get_initial_messages()
-            dumped_input = json.dumps(
-                [{'type': m.type, 'content': m.content} for m in initial_messages],
-                ensure_ascii=False,
-            )[:10000]
-            logger.info("📥 [LLM INPUT] friend=%s user=%s\n%s", friend.id, request.user.username, dumped_input)
+        # 先建好这一轮的记录（状态 GENERATING）：照片等附属内容从一开始就能挂在它下面
+        turn = start_turn(friend, user_message_text)
+        agent = AgentService(
+            friend=friend,
+            user_message_text=user_message_text,
+            api_key=api_key,
+            voice_enabled=voice_enabled,
+            photo_requested=photo_requested,
+            search_allowed=search_allowed,
+        )
+        initial_messages = agent.get_initial_messages()
+        dumped_input = json.dumps(
+            [{'type': m.type, 'content': m.content} for m in initial_messages],
+            ensure_ascii=False,
+        )[:10000]
+        logger.info("📥 [LLM INPUT] friend=%s user=%s\n%s", friend.id, request.user.username, dumped_input)
 
-            app = agent.compile_graph()
-            stream = _chat_event_stream(
-                app=app,
-                initial_messages=initial_messages,
-                turn=turn,
-                agent=agent,
-                dumped_input=dumped_input,
-                api_key=api_key,
-                user_id=request.user.id,
-                voice_enabled=voice_enabled,
-            )
-            response = StreamingHttpResponse(stream, content_type='text/event-stream')
-            response['Cache-Control'] = 'no-cache'
-            response['X-Accel-Buffering'] = 'no'
-            return response
-
-        except Exception as e:
-            logger.error("AI Chat Exception: %s", e, exc_info=True)
-            return Response({
-                'result': False,
-                'msg': "An error occurred during AI chat processing. Please try again later.",
-            }, status=500)
+        app = agent.compile_graph()
+        stream = _chat_event_stream(
+            app=app,
+            initial_messages=initial_messages,
+            turn=turn,
+            agent=agent,
+            dumped_input=dumped_input,
+            api_key=api_key,
+            user_id=request.user.id,
+            voice_enabled=voice_enabled,
+        )
+        response = StreamingHttpResponse(stream, content_type='text/event-stream')
+        response['Cache-Control'] = 'no-cache'
+        response['X-Accel-Buffering'] = 'no'
+        return response
 
 
 def _chat_event_stream(*, app, initial_messages, turn, agent, dumped_input, api_key, user_id, voice_enabled):
@@ -141,7 +130,7 @@ def _chat_event_stream(*, app, initial_messages, turn, agent, dumped_input, api_
                     logger.warning("Gemini problem during chat: user=%s code=%s", user_id, error.code)
                 else:
                     logger.error("Unexpected error during chat: user=%s", user_id, exc_info=True)
-                    error = GeminiKeyError("Something went wrong while replying. Please try again.", ErrorCode.CHAT_FAILED, status=500)
+                    error = GeminiKeyError("Something went wrong while replying. Please try again.", ErrorCode.INTERNAL_ERROR, status=500)
                 discard_turn(turn)
                 finalized = True
                 yield sse_event('error', msg=f"{error.msg} This message wasn't saved, so please send it again.", code=error.code)

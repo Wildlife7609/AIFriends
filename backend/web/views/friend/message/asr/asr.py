@@ -1,13 +1,10 @@
-import logging
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from google.genai import types
 from web.models.friend import Friend, Message
 from web.utils.ai_models import ASR_MODEL
-from web.utils.gemini_key import GeminiKeyError, get_user_gemini_key, classify_gemini_error, gemini_client
-
-logger = logging.getLogger('chat')
+from web.utils.gemini_key import get_user_gemini_key, gemini_client, translate_gemini_errors
 
 BASE_SYSTEM_INSTRUCTION = """You are a precise, verbatim Speech-to-Text (ASR) engine.
 
@@ -28,49 +25,47 @@ class ASRView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
+        # 1. 获取音频字节流（webm 或 mp4）
+        audio_data = request.body
+        if not audio_data:
+            return Response({'result': False, 'msg': 'Empty audio data.'}, status=400)
+
+        api_key = get_user_gemini_key(request.user)
+
+        mime_type = request.content_type or 'audio/webm'
+        raw_friend_id = request.query_params.get('friend_id')
         try:
-            # 1. 获取音频字节流（webm 或 mp4）
-            audio_data = request.body
-            if not audio_data:
-                return Response({'result': False, 'msg': 'Empty audio data.'}, status=400)
+            friend_id = int(raw_friend_id) if raw_friend_id else None
+        except (ValueError, TypeError):
+            friend_id = None
+        context_clues = []
 
-            try:
-                api_key = get_user_gemini_key(request.user)
-            except GeminiKeyError as e:
-                return e.to_response()
+        # 2. 获取好友与对话上下文（用于纠正专有名词/同音字）
+        if friend_id is not None:
+            friend = Friend.objects.select_related('character').filter(
+                id=friend_id, me__user=request.user
+            ).first()
+            if friend and friend.character:
+                char = friend.character
+                context_clues.append(f"- AI Character name: '{char.name}'")
+                if char.tags:
+                    context_clues.append(f"- Specialized Vocabulary/Tags: '{char.tags}'")
+                if char.profile:
+                    context_clues.append(f"- Character Setting/Profile Context: '{char.profile[:250].strip()}'")
 
-            mime_type = request.content_type or 'audio/webm'
-            friend_id = request.query_params.get('friend_id')
-            context_clues = []
+                last_msg = Message.objects.filter(friend=friend).order_by('-id').first()
+                if last_msg:
+                    if last_msg.user_message:
+                        context_clues.append(f"- Previous User message: '{last_msg.user_message[:100]}'")
+                    if last_msg.output:
+                        context_clues.append(f"- Last AI reply: '{last_msg.output[:100]}'")
 
-            # 2. 获取好友与对话上下文（用于纠正专有名词/同音字）
-            if friend_id:
-                try:
-                    friend = Friend.objects.select_related('character').filter(
-                        id=friend_id, me__user=request.user
-                    ).first()
-                    if friend and friend.character:
-                        char = friend.character
-                        context_clues.append(f"- AI Character name: '{char.name}'")
-                        if char.tags:
-                            context_clues.append(f"- Specialized Vocabulary/Tags: '{char.tags}'")
-                        if char.profile:
-                            context_clues.append(f"- Character Setting/Profile Context: '{char.profile[:250].strip()}'")
+        instruction = BASE_SYSTEM_INSTRUCTION
+        if context_clues:
+            instruction += "\n\n[CONTEXT CLUES]\n" + "\n".join(context_clues)
 
-                        last_msg = Message.objects.filter(friend=friend).order_by('-id').first()
-                        if last_msg:
-                            if last_msg.user_message:
-                                context_clues.append(f"- Previous User message: '{last_msg.user_message[:100]}'")
-                            if last_msg.output:
-                                context_clues.append(f"- Last AI reply: '{last_msg.output[:100]}'")
-                except Exception:
-                    pass
-
-            instruction = BASE_SYSTEM_INSTRUCTION
-            if context_clues:
-                instruction += "\n\n[CONTEXT CLUES]\n" + "\n".join(context_clues)
-
-            # 3. 调用 Gemini 进行 ASR 转录
+        # 3. 调用 Gemini 进行 ASR 转录
+        with translate_gemini_errors():
             client = gemini_client(api_key)
             # 指令放在 system_instruction 里：放在内容里时模型不够遵守，偶尔会把普通话转写成繁体（实测）
             response = client.models.generate_content(
@@ -84,18 +79,8 @@ class ASRView(APIView):
                 config=types.GenerateContentConfig(system_instruction=instruction),
             )
 
-            transcription = (response.text or "").strip()
-            return Response({
-                'result': True,
-                'text': transcription
-            })
-
-        except Exception as e:
-            key_error = classify_gemini_error(e)
-            if key_error:
-                return key_error.to_response()
-            logger.error("ASR Exception: %s", e, exc_info=True)
-            return Response({
-                'result': False,
-                'msg': "Speech recognition failed. Please try speaking again."
-            }, status=500)
+        transcription = (response.text or "").strip()
+        return Response({
+            'result': True,
+            'text': transcription
+        })

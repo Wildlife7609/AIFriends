@@ -44,14 +44,11 @@ class DeleteAccountView(APIView):
             confirmation = request.data.get('username_confirmation', '')
             if not isinstance(confirmation, str) or confirmation.strip() != user.username:
                 return Response({'result': False, 'msg': 'Username confirmation does not match.'}, status=400)
-        try:
-            user_id = user.id
-            with transaction.atomic():
-                user.delete()
-            logger.info("Account deleted: user=%s", user_id)
-            response = Response({'result': True, 'msg': 'Your account has been deleted.'})
-            response.delete_cookie('refresh_token')
-            return response
-        except Exception as e:
-            logger.error("DeleteAccount exception: %s", e, exc_info=True)
-            return Response({'result': False, 'msg': 'An internal server error occurred. Please try again later.'}, status=500)
+
+        user_id = user.id
+        with transaction.atomic():
+            user.delete()
+        logger.info("Account deleted: user=%s", user_id)
+        response = Response({'result': True, 'msg': 'Your account has been deleted.'})
+        response.delete_cookie('refresh_token')
+        return response

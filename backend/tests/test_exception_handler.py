@@ -2,6 +2,7 @@ import json
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection, transaction
 from django.http import Http404
 from django.test import SimpleTestCase, TestCase, override_settings
@@ -16,9 +17,10 @@ from rest_framework.exceptions import (
 )
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.test import APIClient, APIRequestFactory
+from rest_framework.test import APIClient, APIRequestFactory, force_authenticate
 from rest_framework.views import APIView
 
+from web.models.character import Character
 from web.utils.errors import (
     AppError,
     BadRequestError,
@@ -36,8 +38,10 @@ from web.utils.gemini_key import (
     paid_required,
     quota_exceeded,
     service_unavailable,
+    translate_gemini_errors,
 )
 from web.utils.uploads import InvalidUpload
+from web.views.create.character.create import CharacterCreateView
 
 User = get_user_model()
 
@@ -93,7 +97,7 @@ class _ExceptionHandlerTestMixin:
 
 
 class AppErrorTypesTest(SimpleTestCase):
-    def test_http_semantic_subclasses_have_fixed_status_and_explicit_code(self):
+    def test_http_semantic_subclasses_have_fixed_status_and_default_code(self):
         cases = [
             (BadRequestError, 'bad', 400, ErrorCode.BAD_REQUEST),
             (ForbiddenError, 'denied', 403, ErrorCode.FORBIDDEN),
@@ -102,7 +106,7 @@ class AppErrorTypesTest(SimpleTestCase):
             (ServiceUnavailableError, 'busy', 503, ErrorCode.SERVICE_UNAVAILABLE),
         ]
         for error_cls, msg, expected_status, expected_code in cases:
-            exc = error_cls(msg, expected_code)
+            exc = error_cls(msg)
             with self.subTest(error=error_cls.__name__):
                 self.assertIsInstance(exc, AppError)
                 self.assertEqual(exc.status_code, expected_status)
@@ -134,9 +138,9 @@ class AppErrorTypesTest(SimpleTestCase):
     def test_rejects_empty_code_and_invalid_msg(self):
         for bad_msg in ('', '   ', None, 123):
             with self.subTest(msg=bad_msg), self.assertRaises(ValueError):
-                BadRequestError(bad_msg, ErrorCode.BAD_REQUEST)
+                BadRequestError(bad_msg)
 
-        for bad_code in ('', '   ', None, 123, 'bad_request'):
+        for bad_code in ('', '   ', 123, 'bad_request'):
             with self.subTest(code=bad_code), self.assertRaises(TypeError):
                 BadRequestError('Valid message.', bad_code)
 
@@ -144,8 +148,9 @@ class AppErrorTypesTest(SimpleTestCase):
         with self.assertRaises(TypeError):
             BadRequestError(ErrorCode.BAD_REQUEST, 'bad')
 
+        # Base AppError has no default_code so omitting code raises TypeError.
         with self.assertRaises(TypeError):
-            BadRequestError('Missing code.')
+            AppError('Missing code.')
 
     def test_enforces_wait_and_details_contracts(self):
         self.assertEqual(BadRequestError('bad', ErrorCode.BAD_REQUEST, extra={'wait': 0}).to_payload()['wait'], 0)
@@ -182,11 +187,10 @@ class AppErrorTypesTest(SimpleTestCase):
         mapped = GeminiKeyError('Billing required.', ErrorCode.GEMINI_PAID_REQUIRED)
         self.assertEqual(mapped.status_code, 402)
         self.assertEqual(mapped.status, 402)
-        resp = mapped.to_response()
-        self.assertEqual(resp.status_code, 402)
-        self.assertIs(resp.data['result'], False)
+        payload = mapped.to_payload()
+        self.assertIs(payload['result'], False)
         self.assertEqual(
-            resp.data,
+            payload,
             {'result': False, 'code': 'gemini_paid_required', 'msg': 'Billing required.'},
         )
 
@@ -194,7 +198,7 @@ class AppErrorTypesTest(SimpleTestCase):
         exc = InvalidUpload('Image too large.')
         self.assertIsInstance(exc, BadRequestError)
         self.assertEqual(exc.status_code, 400)
-        self.assertEqual(exc.code, ErrorCode.INVALID_UPLOAD)
+        self.assertEqual(exc.code, ErrorCode.BAD_REQUEST)
         self.assertEqual(exc.msg, 'Image too large.')
 
 
@@ -253,10 +257,10 @@ class ApiExceptionHandlerTest(_ExceptionHandlerTestMixin, SimpleTestCase):
 
     def test_drf_403_permission_denied_and_401_to_403_downgrade(self):
         response = self._dispatch_exception(PermissionDenied('Staff only.'))
-        self.assertErrorResponse(response, 403, ErrorCode.PERMISSION_DENIED, 'Staff only.')
+        self.assertErrorResponse(response, 403, ErrorCode.FORBIDDEN, 'Staff only.')
 
         # When an authenticator returns no WWW-Authenticate header (e.g. SessionAuthentication),
-        # DRF downgrades NotAuthenticated from 401 to 403 while keeping code='not_authenticated'.
+        # DRF downgrades NotAuthenticated from 401 to 403 while we normalize code to 'unauthenticated'.
         class _NoHeaderAuth(BaseAuthentication):
             def authenticate(self, request):
                 return None
@@ -274,7 +278,7 @@ class ApiExceptionHandlerTest(_ExceptionHandlerTestMixin, SimpleTestCase):
         self.assertErrorResponse(
             downgraded,
             403,
-            ErrorCode.NOT_AUTHENTICATED,
+            ErrorCode.UNAUTHENTICATED,
             'Authentication credentials were not provided.',
         )
 
@@ -290,7 +294,7 @@ class ApiExceptionHandlerTest(_ExceptionHandlerTestMixin, SimpleTestCase):
         response = ProtectedView.as_view()(self.factory.get('/api/test/protected/'))
 
         self.assertEqual(response['WWW-Authenticate'], 'Bearer realm="api"')
-        self.assertErrorResponse(response, 401, ErrorCode.AUTHENTICATION_FAILED, 'Invalid token.')
+        self.assertErrorResponse(response, 401, ErrorCode.UNAUTHENTICATED, 'Invalid token.')
 
     def test_drf_405_preserves_allow_header(self):
         class PostOnlyView(_ExceptionTestView):
@@ -536,3 +540,64 @@ class ExceptionRollbackTest(_ExceptionHandlerTestMixin, TestCase):
 
         self.assertEqual(len(created_ids), 1)
         self.assertFalse(User.objects.filter(pk=created_ids[0]).exists())
+
+    def test_character_create_rolls_back_on_unexpected_exception(self):
+        user = User.objects.create_user(username='rollback_create_char_user', password='password123')
+        fake_image = SimpleUploadedFile('avatar.jpg', b'valid-image', content_type='image/jpeg')
+
+        request = self.factory.post(
+            '/api/create/character/create/',
+            {'name': 'RollbackChar', 'profile': 'A test profile.'},
+        )
+        force_authenticate(request, user=user)
+
+        with patch('web.views.create.character.create.cleaned_upload', return_value=fake_image), patch(
+            'web.views.create.character.create.CharacterDetail.objects.create',
+            side_effect=RuntimeError('db write boom'),
+        ), self.assertLogs('django', level='ERROR'):
+            response = CharacterCreateView.as_view()(request)
+
+        self.assertErrorResponse(response, 500, ErrorCode.INTERNAL_ERROR, INTERNAL_ERROR_MSG)
+        self.assertFalse(Character.objects.filter(name='RollbackChar').exists())
+
+    def test_character_create_invalid_upload_propagates_with_code(self):
+        user = User.objects.create_user(username='invalid_upload_char_user', password='password123')
+        request = self.factory.post(
+            '/api/create/character/create/',
+            {'name': 'BadUploadChar', 'profile': 'A test profile.'},
+        )
+        force_authenticate(request, user=user)
+
+        with patch(
+            'web.views.create.character.create.cleaned_upload',
+            side_effect=InvalidUpload('Photo must be a JPEG, PNG, WebP or GIF image.'),
+        ):
+            response = CharacterCreateView.as_view()(request)
+
+        self.assertErrorResponse(
+            response,
+            400,
+            ErrorCode.BAD_REQUEST,
+            'Photo must be a JPEG, PNG, WebP or GIF image.',
+        )
+
+    def test_translate_gemini_errors_maps_sdk_errors_and_propagates_unknown(self):
+        class QuotaView(_ExceptionTestView):
+            def get(self, request):
+                with translate_gemini_errors():
+                    raise RuntimeError('429 RESOURCE_EXHAUSTED')
+
+        quota_response = QuotaView.as_view()(self.factory.get('/api/test/gemini-quota/'))
+        self.assertEqual(quota_response.status_code, 429)
+        self.assertIs(quota_response.data['result'], False)
+        self.assertEqual(quota_response.data['code'], ErrorCode.GEMINI_QUOTA_EXCEEDED)
+
+        class UnknownView(_ExceptionTestView):
+            def get(self, request):
+                with translate_gemini_errors():
+                    raise RuntimeError('unexpected sdk failure secret=abc123')
+
+        with self.assertLogs('django', level='ERROR') as logs:
+            unknown_response = UnknownView.as_view()(self.factory.get('/api/test/gemini-unknown/'))
+        self.assertErrorResponse(unknown_response, 500, ErrorCode.INTERNAL_ERROR, INTERNAL_ERROR_MSG)
+        self.assertNotIn('abc123', '\n'.join(logs.output))

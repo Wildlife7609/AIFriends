@@ -265,7 +265,7 @@ def test_chat_errors_are_reported_not_saved():
     print("=== Testing Chat Errors ===")
     cases = [
         ('Google 服务器繁忙 503', server_busy_error(), 'service_unavailable'),
-        ('其他意外错误', ValueError('boom'), 'chat_failed'),
+        ('其他意外错误', ValueError('boom'), 'internal_error'),
     ]
     for label, error, expected_code in cases:
         with transaction.atomic():
