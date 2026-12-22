@@ -76,16 +76,14 @@ async function handleDelete() {
 <template>
     <form @submit.prevent="handleDelete">
         <p class="text-base-content/70">
-            Permanently delete your account, your characters, chats and long-term memories. Other users' chats with your
-            characters will also be deleted.
+            Permanently delete your account, your characters, chats and long-term memories. Other users' chats with your characters will also be deleted.
         </p>
-        <p v-if="!user.hasUsablePassword" class="mt-3">Type your username to confirm: <strong class="select-all">{{
-            user.username }}</strong></p>
+        <p v-if="!user.hasUsablePassword" class="mt-3">Type your username to confirm: <strong class="select-all">{{ user.username }}</strong></p>
         <div class="flex flex-col sm:flex-row gap-4 mt-4">
-            <input v-if="user.hasUsablePassword" v-model="password" type="password" autocomplete="current-password"
-                placeholder="Your password" class="input input-bordered w-full sm:max-w-xs" />
-            <input v-else v-model="usernameConfirmation" type="text" aria-label="Confirm your username"
-                autocomplete="off" placeholder="Enter your username" class="input w-full sm:max-w-xs" />
+            <input v-if="user.hasUsablePassword" v-model="password" type="password" autocomplete="current-password" placeholder="Your password"
+                class="input input-bordered w-full sm:max-w-xs" />
+            <input v-else v-model="usernameConfirmation" type="text" aria-label="Confirm your username" autocomplete="off"
+                placeholder="Enter your username" class="input w-full sm:max-w-xs" />
             <button type="submit" :disabled="isDeleting" class="btn btn-error btn-outline px-6">
                 <span v-if="isDeleting" class="loading loading-spinner loading-xs"></span>
                 Delete Account
