@@ -50,6 +50,7 @@ function closeModal() {
     chatStream.abort()
     stopAllImagePolls()
     stopCurrentMessageAudio()
+    closeAudioContext()
     history.value = []
     isTyping.value = false
     inputRef.value?.close()
@@ -238,6 +239,7 @@ function handleImagePending(parentMessageId) {
 const autoplayVoice = ref(true)
 const currentPlayingMsg = ref(null)
 let activeAudio = null
+let audioPlayToken = 0
 
 // Web Audio API Context & Scheduler for PCM Stream
 let audioCtx = null
@@ -257,6 +259,15 @@ function getAudioContext() {
         audioCtx.resume()
     }
     return audioCtx
+}
+
+function closeAudioContext() {
+    if (audioCtx && audioCtx.state !== 'closed') {
+        try {
+            Promise.resolve(audioCtx.close()).catch(() => { })
+        } catch (e) { }
+    }
+    audioCtx = null
 }
 
 // Convert Base64 raw PCM (16-bit signed, mono, 24000Hz) to AudioBuffer with remainder buffering
@@ -458,6 +469,7 @@ const playMessageAudio = async (msg) => {
     // Stop any currently playing audio first
     stopCurrentMessageAudio()
 
+    const playToken = ++audioPlayToken
     currentPlayingMsg.value = msg
     msg.playState = 'loading'
 
@@ -474,17 +486,21 @@ const playMessageAudio = async (msg) => {
                 url = resolveMediaUrl(res.data.audio_url)
                 msg.audio_url = url // Cache it on the message object
             } else {
+                if (!isOpen.value || playToken !== audioPlayToken) return
                 toast.show(res.data?.msg || 'Failed to synthesize audio', 'error', 4000)
                 stopCurrentMessageAudio()
                 return
             }
         } catch (err) {
+            if (!isOpen.value || playToken !== audioPlayToken) return
             console.error("Failed to play message audio:", err)
             toast.show(err.message, 'error', 4000)
             stopCurrentMessageAudio()
             return
         }
     }
+
+    if (!isOpen.value || playToken !== audioPlayToken) return
 
     if (!url) {
         toast.show('No audio URL available', 'error', 4000)
@@ -493,31 +509,37 @@ const playMessageAudio = async (msg) => {
     }
 
     // Create new Audio element and play
-    activeAudio = new Audio(resolveMediaUrl(url))
+    const audio = new Audio(resolveMediaUrl(url))
+    activeAudio = audio
 
-    activeAudio.onplaying = () => {
-        if (currentPlayingMsg.value === msg) {
+    audio.onplaying = () => {
+        if (playToken === audioPlayToken) {
             msg.playState = 'playing'
         }
     }
 
-    activeAudio.onended = () => {
-        stopCurrentMessageAudio()
+    audio.onended = () => {
+        if (playToken === audioPlayToken) {
+            stopCurrentMessageAudio()
+        }
     }
 
-    activeAudio.onerror = (e) => {
+    audio.onerror = (e) => {
+        if (playToken !== audioPlayToken) return
         console.error("Audio error:", e)
         stopCurrentMessageAudio()
     }
 
     // Play immediately, the browser will buffer and stream it
-    activeAudio.play().catch(err => {
+    audio.play().catch(err => {
+        if (playToken !== audioPlayToken) return
         console.error("Playback failed:", err)
         stopCurrentMessageAudio()
     })
 }
 
 const stopCurrentMessageAudio = () => {
+    audioPlayToken++
     if (activeAudio) {
         try {
             activeAudio.pause()
@@ -571,12 +593,7 @@ onUnmounted(() => {
     chatStream.abort()
     stopAllImagePolls()
     stopCurrentMessageAudio()
-    if (audioCtx && audioCtx.state !== 'closed') {
-        try {
-            audioCtx.close()
-        } catch (e) { }
-        audioCtx = null
-    }
+    closeAudioContext()
 })
 
 defineExpose({ showModal })

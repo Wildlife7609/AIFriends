@@ -32,7 +32,7 @@
 
 | 序号 | 事项 | 状态 | 说明与位置 |
 |---|---|---|---|
-| **8** | **拆分 `ChatField.vue`（675L）并消除卡片预挂载耦合** | 尚未开始 | 将 [ChatField.vue](../../frontend/src/components/character/chat_field/ChatField.vue) 里的 Web Audio 16-bit PCM 流式播放、HTML5 `<audio>` 播放与生图轮询抽成独立 composable；把 [Character.vue](../../frontend/src/components/character/Character.vue#L63) 每张卡片内预挂载 `<ChatField>` 改为全局单实例（同时消除大量 `props.friend?.` 防御性判断）。 |
+| **8** | **（按需）拆分 `ChatField.vue`（690L）为独立 composable** | 🔽 降级按需 | 已顺手修复 [ChatField.vue](../../frontend/src/components/character/chat_field/ChatField.vue) 暴露出的两个真实问题：`closeModal()` 未关闭 `AudioContext` 与 `playMessageAudio()` 关窗/切条后的在途 TTS 竞态（已补单测）。**不再改为全局单例**（当前无卡片外打开聊天的需求，属于 YAGNI）；Web Audio 播放与生图轮询的 composable 拆分留待后续实际迭代聊天功能时按需进行。 |
 | **9** | **前端表单与列表去重（DRY）** | 尚未开始 | 合并 [CreateCharacter.vue](../../frontend/src/views/create/character/CreateCharacter.vue) 与 [UpdateCharacter.vue](../../frontend/src/views/create/character/UpdateCharacter.vue)（~95% 重复），消除 `bgRef.value.previewUrl = ...` 等命令式 ref 修改；抽离 4 处重复的 `IntersectionObserver` 无限滚动为 `useInfiniteScroll`；合并重复的 `resolveMediaUrl`、图片裁剪/Base64 转 `File`、`showToast` 适配函数。 |
 | **10** | **后端 `google_auth.py`（407L）分层拆解与公共样板去重** | 尚未开始 | 将 [google_auth.py](../../backend/web/services/google_auth.py) 中的 View/FBV 从 `services/` 迁回 `views/`，删掉未使用的 `REAUTH_INTENT_MARKER` / `REAUTH_VERIFIED_MARKER`；抽取重复的 `refresh_token` Cookie 写入（4 处）、用户认证信息组装（3 处）与 Gemini 生图结果提取（3 处）。 |
 | **11** | **表单校验 UX 升级（Toast → 行内红字）** | 尚未开始 | 将 `CreateCharacter.vue`、`ProfileIndex.vue` 等字段级校验错误从 3 秒消失的 Toast 改为输入框下方行内提示（配合后端 `details`），Toast 仅保留给成功反馈、开关提示与偶发错误。 |
