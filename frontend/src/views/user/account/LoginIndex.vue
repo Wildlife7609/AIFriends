@@ -44,26 +44,28 @@ async function handleLogin() {
         return
     }
 
+    let data
+    isLoading.value = true
     try {
-        isLoading.value = true
         const res = await api.post('/api/user/account/login/', {
             username: username.value.trim(),
             password: password.value
         })
-        const data = res.data
-
-        if (data.result) {
-            user.setAccessToken(data.data.access_token)
-            user.setUserInfo(data.data)
-            background.load().catch(() => { })  // the account's background replaces this device's
-            await router.push({ name: 'homepage' })
-        } else {
-            errorMessage.value = data.msg || 'Login failed'
-        }
+        data = res.data
     } catch (error) {
         errorMessage.value = error.message
+        return
     } finally {
         isLoading.value = false
+    }
+
+    if (data.result) {
+        user.setAccessToken(data.data.access_token)
+        user.setUserInfo(data.data)
+        background.load().catch(() => { })  // the account's background replaces this device's
+        await router.push({ name: 'homepage' })
+    } else {
+        errorMessage.value = data.msg || 'Login failed'
     }
 }
 </script>

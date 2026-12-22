@@ -64,39 +64,41 @@ const showToast = (msg, isSuccess = true) => {
 }
 
 async function saveChanges() {
+    const currentUsername = form.value.username?.trim()
+    const currentProfile = form.value.profile?.trim()
+
+    if (!currentUsername) {
+        showToast('Please enter a username', false)
+        return
+    }
+    if (!currentProfile) {
+        showToast('Please enter a profile', false)
+        return
+    }
+
+    const formData = new FormData()
+    formData.append('username', currentUsername)
+    formData.append('profile', currentProfile)
+
+    const file = photoRef.value?.getUploadFile()
+    if (file) {
+        formData.append('photo', file)
+    }
+
+    let data
     try {
-        const currentUsername = form.value.username?.trim()
-        const currentProfile = form.value.profile?.trim()
-
-        if (!currentUsername) {
-            showToast('Please enter a username', false)
-            return
-        }
-        if (!currentProfile) {
-            showToast('Please enter a profile', false)
-            return
-        }
-
-        const formData = new FormData()
-        formData.append('username', currentUsername)
-        formData.append('profile', currentProfile)
-
-        const file = photoRef.value?.getUploadFile()
-        if (file) {
-            formData.append('photo', file)
-        }
-
         const res = await api.post('/api/user/profile/update/', formData)
-        const data = res.data
-
-        if (data.result) {
-            user.setProfile(data.data)
-            showToast('Profile updated successfully!', true)
-        } else {
-            showToast(data.msg || 'Update failed', false)
-        }
+        data = res.data
     } catch (error) {
         showToast(error.message, false)
+        return
+    }
+
+    if (data.result) {
+        user.setProfile(data.data)
+        showToast('Profile updated successfully!', true)
+    } else {
+        showToast(data.msg || 'Update failed', false)
     }
 }
 </script>

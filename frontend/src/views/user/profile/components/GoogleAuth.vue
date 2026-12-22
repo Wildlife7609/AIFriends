@@ -28,26 +28,29 @@ async function handleConnectSubmit() {
         emit('toast', 'Please enter your current password', false)
         return
     }
+    let data
+    isSubmitting.value = true
     try {
-        isSubmitting.value = true
         const res = await api.post('/api/user/account/google/connect/init/', {
             password: password.value,
         })
-        const data = res.data
-        if (!data.result || !data.data?.csrf_token || !data.data?.connect_token) {
-            emit('toast', data.msg || 'Could not start Google connection.', false)
-            return
-        }
-        csrfToken.value = data.data.csrf_token
-        connectToken.value = data.data.connect_token
-        password.value = ''
-        await nextTick()
-        oauthFormRef.value?.submit()
+        data = res.data
     } catch (err) {
         emit('toast', err.message, false)
+        return
     } finally {
         isSubmitting.value = false
     }
+
+    if (!data.result || !data.data?.csrf_token || !data.data?.connect_token) {
+        emit('toast', data.msg || 'Could not start Google connection.', false)
+        return
+    }
+    csrfToken.value = data.data.csrf_token
+    connectToken.value = data.data.connect_token
+    password.value = ''
+    await nextTick()
+    oauthFormRef.value?.submit()
 }
 </script>
 

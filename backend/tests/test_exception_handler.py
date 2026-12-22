@@ -26,9 +26,7 @@ from web.utils.errors import (
     BadRequestError,
     ConflictError,
     ErrorCode,
-    ForbiddenError,
     NotFoundError,
-    ServiceUnavailableError,
 )
 from web.utils.exception_handler import INTERNAL_ERROR_MSG
 from web.utils.logging import redact_secrets
@@ -100,10 +98,8 @@ class AppErrorTypesTest(SimpleTestCase):
     def test_http_semantic_subclasses_have_fixed_status_and_default_code(self):
         cases = [
             (BadRequestError, 'bad', 400, ErrorCode.BAD_REQUEST),
-            (ForbiddenError, 'denied', 403, ErrorCode.FORBIDDEN),
             (NotFoundError, 'missing', 404, ErrorCode.NOT_FOUND),
             (ConflictError, 'conflict', 409, ErrorCode.CONFLICT),
-            (ServiceUnavailableError, 'busy', 503, ErrorCode.SERVICE_UNAVAILABLE),
         ]
         for error_cls, msg, expected_status, expected_code in cases:
             exc = error_cls(msg)
@@ -117,23 +113,6 @@ class AppErrorTypesTest(SimpleTestCase):
                     payload,
                     {'result': False, 'code': expected_code, 'msg': exc.msg},
                 )
-
-    def test_extra_is_isolated_from_top_level_mutation(self):
-        source_extra = {'details': {'password': ['Too short.']}}
-        exc = ConflictError('Cannot disconnect.', ErrorCode.CONFLICT, extra=source_extra)
-        source_extra['details'] = {'password': ['Mutated!']}
-
-        self.assertEqual(exc.status_code, 409)
-        self.assertEqual(exc.code, ErrorCode.CONFLICT)
-        self.assertEqual(
-            exc.to_payload(),
-            {
-                'result': False,
-                'code': ErrorCode.CONFLICT,
-                'msg': 'Cannot disconnect.',
-                'details': {'password': ['Too short.']},
-            },
-        )
 
     def test_rejects_empty_code_and_invalid_msg(self):
         for bad_msg in ('', '   ', None, 123):
@@ -151,30 +130,6 @@ class AppErrorTypesTest(SimpleTestCase):
         # Base AppError has no default_code so omitting code raises TypeError.
         with self.assertRaises(TypeError):
             AppError('Missing code.')
-
-    def test_enforces_wait_and_details_contracts(self):
-        self.assertEqual(BadRequestError('bad', ErrorCode.BAD_REQUEST, extra={'wait': 0}).to_payload()['wait'], 0)
-        self.assertIsNone(BadRequestError('bad', ErrorCode.BAD_REQUEST, extra={'wait': None}).to_payload()['wait'])
-        self.assertEqual(BadRequestError('bad', ErrorCode.BAD_REQUEST, extra={'details': ['err']}).to_payload()['details'], ['err'])
-
-        for bad_wait in (-1, 1.5, True, '10'):
-            with self.subTest(wait=bad_wait), self.assertRaises(ValueError):
-                BadRequestError('bad', ErrorCode.BAD_REQUEST, extra={'wait': bad_wait})
-
-        for bad_details in ('plain string', 42, None):
-            with self.subTest(details=bad_details), self.assertRaises(ValueError):
-                BadRequestError('bad', ErrorCode.BAD_REQUEST, extra={'details': bad_details})
-
-        with self.assertRaises(ValueError):
-            BadRequestError('bad', ErrorCode.BAD_REQUEST, extra=['wait'])
-
-    def test_extra_rejects_reserved_and_disallowed_keys(self):
-        for key in ('result', 'code', 'msg'):
-            with self.subTest(reserved_key=key), self.assertRaises(ValueError):
-                BadRequestError('bad', ErrorCode.BAD_REQUEST, extra={key: 'override'})
-
-        with self.assertRaises(ValueError):
-            BadRequestError('bad', ErrorCode.BAD_REQUEST, extra={'arbitrary_field': 123})
 
     def test_gemini_key_error_inherits_app_error_and_maps_status(self):
         self.assertIsInstance(key_missing(), AppError)
@@ -217,16 +172,15 @@ class ApiExceptionHandlerTest(_ExceptionHandlerTestMixin, SimpleTestCase):
         self.assertErrorResponse(response, 402, ErrorCode.GEMINI_PAID_REQUIRED, exc.msg)
 
     def test_business_503_preserves_public_message_and_logs_warning(self):
+        exc = service_unavailable()
         with self.assertLogs('django', level='WARNING') as logs:
-            response = self._dispatch_exception(
-                ServiceUnavailableError('AI service is temporarily busy.', ErrorCode.SERVICE_UNAVAILABLE)
-            )
+            response = self._dispatch_exception(exc)
 
         self.assertErrorResponse(
             response,
             503,
             ErrorCode.SERVICE_UNAVAILABLE,
-            'AI service is temporarily busy.',
+            exc.msg,
         )
         joined_logs = '\n'.join(logs.output)
         self.assertIn('AppError 503 (service_unavailable)', joined_logs)

@@ -109,83 +109,87 @@ onMounted(async () => {
         return
     }
 
+    let data
     try {
         const res = await api.get('/api/create/character/get_single/', {
             params: {
                 character_id: characterId.value
             }
         })
-        const data = res.data
-
-        if (data.result === true) {
-            const charData = data.data
-            character.value = charData
-            originalLoreText.value = charData.lore_text || ''
-            initialPhoto.value = charData.photo
-
-            if (bgRef.value) bgRef.value.previewUrl = charData.background_image
-
-            if ((charData.lore_status === 'indexing' || charData.lore_status === 'pending') && charData.lore_text) {
-                startPollingLoreStatus()
-            }
-        } else {
-            showToast(data.msg || 'Failed to fetch character', false)
-            safeSetTimeout(() => router.push('/404'), 1500)
-        }
+        data = res.data
     } catch (error) {
         showToast(error.message, false)
         safeSetTimeout(() => router.push('/404'), 1500)
+        return
     } finally {
         isFetching.value = false
+    }
+
+    if (data.result === true) {
+        const charData = data.data
+        character.value = charData
+        originalLoreText.value = charData.lore_text || ''
+        initialPhoto.value = charData.photo
+
+        if (bgRef.value) bgRef.value.previewUrl = charData.background_image
+
+        if ((charData.lore_status === 'indexing' || charData.lore_status === 'pending') && charData.lore_text) {
+            startPollingLoreStatus()
+        }
+    } else {
+        showToast(data.msg || 'Failed to fetch character', false)
+        safeSetTimeout(() => router.push('/404'), 1500)
     }
 })
 
 const submitCharacter = async () => {
+    const { tts_preset, is_public, preview_image, photo, background_image, lore_status, lore_error, ...fields } = character.value
+    const photoFile = photoRef.value?.getUploadFile()
+    const bgFile = bgRef.value?.getUploadFile()
+    const previewFile = imagePromptRef.value?.getPreviewFile()
+
+    // Validation
+    if (!fields.name) return showToast('Character Name is required', false)
+    if (!fields.profile) return showToast('Profile Description is required', false)
+    if (!photoFile && !initialPhoto.value) return showToast('Photo is required', false)
+
+    // 统一组装 Payload 并注入 FormData
+    const formData = new FormData()
+    const payload = {
+        character_id: characterId.value,
+        photo: photoFile,
+        background_image: bgFile,
+        preview_image: previewFile,
+        ...fields,
+        ...tts_preset,
+        is_public: is_public ? 'true' : 'false'
+    }
+
+    // 空字符串也要发送：作者清空了某一栏（如生图描述、背景资料），后端才知道要清空，否则会保留旧内容
+    for (const [key, val] of Object.entries(payload)) {
+        if (val !== undefined && val !== null) {
+            formData.append(key, val)
+        }
+    }
+
+    let data
+    isSubmitting.value = true
     try {
-        isSubmitting.value = true
-        const { tts_preset, is_public, preview_image, photo, background_image, lore_status, lore_error, ...fields } = character.value
-        const photoFile = photoRef.value?.getUploadFile()
-        const bgFile = bgRef.value?.getUploadFile()
-        const previewFile = imagePromptRef.value?.getPreviewFile()
-
-        // Validation
-        if (!fields.name) return showToast('Character Name is required', false)
-        if (!fields.profile) return showToast('Profile Description is required', false)
-        if (!photoFile && !initialPhoto.value) return showToast('Photo is required', false)
-
-        // 统一组装 Payload 并注入 FormData
-        const formData = new FormData()
-        const payload = {
-            character_id: characterId.value,
-            photo: photoFile,
-            background_image: bgFile,
-            preview_image: previewFile,
-            ...fields,
-            ...tts_preset,
-            is_public: is_public ? 'true' : 'false'
-        }
-
-        // 空字符串也要发送：作者清空了某一栏（如生图描述、背景资料），后端才知道要清空，否则会保留旧内容
-        for (const [key, val] of Object.entries(payload)) {
-            if (val !== undefined && val !== null) {
-                formData.append(key, val)
-            }
-        }
-
         const res = await api.post('/api/create/character/update/', formData)
-        const data = res.data
-
-        if (data.result === true) {
-            // 全局提示：跳转后仍然显示
-            globalToast.show('Character updated successfully!')
-            router.push('/')
-        } else {
-            showToast(data.msg || 'Update failed', false)
-        }
+        data = res.data
     } catch (error) {
         showToast(error.message, false)
+        return
     } finally {
         isSubmitting.value = false
+    }
+
+    if (data.result === true) {
+        // 全局提示：跳转后仍然显示
+        globalToast.show('Character updated successfully!')
+        router.push('/')
+    } else {
+        showToast(data.msg || 'Update failed', false)
     }
 }
 </script>

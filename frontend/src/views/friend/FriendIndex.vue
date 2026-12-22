@@ -57,17 +57,20 @@ const handleRemoveFriend = async (friend) => {
         : `\n\n${name} is private now, so you won't be able to chat with them again.`
     const ok = await confirmDialog.ask({ title: `Delete your chat with ${name}?`, message, confirmText: 'Delete chat' })
     if (!ok) return
+    let res
     try {
-        const res = await api.post('/api/friend/remove/', { friend_id: friend.friend_id })
-        if (res.data.result) {
-            friends.value = friends.value.filter(f => f.friend_id !== friend.friend_id)
-            toast.show(`Chat with ${name} deleted`)
-        } else {
-            toast.show(res.data.msg || "Couldn't delete the chat. Please try again.", 'error', 4000)
-        }
+        res = await api.post('/api/friend/remove/', { friend_id: friend.friend_id })
     } catch (err) {
         console.error(err)
         toast.show(err.message, 'error', 4000)
+        return
+    }
+
+    if (res.data.result) {
+        friends.value = friends.value.filter(f => f.friend_id !== friend.friend_id)
+        toast.show(`Chat with ${name} deleted`)
+    } else {
+        toast.show(res.data.msg || "Couldn't delete the chat. Please try again.", 'error', 4000)
     }
 }
 

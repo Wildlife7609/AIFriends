@@ -31,27 +31,29 @@ async function handleRegister() {
         return
     }
 
+    let data
+    isLoading.value = true
     try {
-        isLoading.value = true
         const res = await api.post('/api/user/account/register/', {
             username: username.value.trim(),
             password: password.value
         })
-        const data = res.data
-
-        if (data.result) {
-            user.setAccessToken(data.data.access_token)
-            user.setUserInfo(data.data)
-            // A new account keeps the background picked before signing up
-            background.update({ preset: background.preset, veil: background.veil }).catch(() => {})
-            await router.push({ name: 'homepage' })
-        } else {
-            errorMessage.value = data.msg || 'Registration failed'
-        }
+        data = res.data
     } catch (error) {
         errorMessage.value = error.message
+        return
     } finally {
         isLoading.value = false
+    }
+
+    if (data.result) {
+        user.setAccessToken(data.data.access_token)
+        user.setUserInfo(data.data)
+        // A new account keeps the background picked before signing up
+        background.update({ preset: background.preset, veil: background.veil }).catch(() => {})
+        await router.push({ name: 'homepage' })
+    } else {
+        errorMessage.value = data.msg || 'Registration failed'
     }
 }
 </script>

@@ -27,25 +27,27 @@ async function handleChangePassword() {
         return
     }
 
+    let res
+    isLoading.value = true
     try {
-        isLoading.value = true
-        const res = await api.post('/api/user/account/change_password/', {
+        res = await api.post('/api/user/account/change_password/', {
             old_password: oldPassword.value,
             new_password: newPassword.value
         })
-
-        if (res.data.result) {
-            emit('toast', 'Password updated successfully!', true)
-            oldPassword.value = ''
-            newPassword.value = ''
-            confirmPassword.value = ''
-        } else {
-            emit('toast', res.data.msg || 'Failed to update password', false)
-        }
     } catch (err) {
         emit('toast', err.message, false)
+        return
     } finally {
         isLoading.value = false
+    }
+
+    if (res.data.result) {
+        emit('toast', 'Password updated successfully!', true)
+        oldPassword.value = ''
+        newPassword.value = ''
+        confirmPassword.value = ''
+    } else {
+        emit('toast', res.data.msg || 'Failed to update password', false)
     }
 }
 </script>

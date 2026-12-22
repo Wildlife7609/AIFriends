@@ -130,23 +130,26 @@ const toggleInputMode = () => {
 const sendToBackend = async (blob) => {
     emit('interrupt')
 
+    let response
     try {
-        const response = await api.post(`/api/friend/message/asr/?friend_id=${props.friendId}`, blob, {
+        response = await api.post(`/api/friend/message/asr/?friend_id=${props.friendId}`, blob, {
             headers: {
                 'Content-Type': blob.type
             }
         })
-        const text = response.data?.text?.trim()
-        if (text) {
-            inputText.value = text
-            handleSend()
-        } else {
-            console.warn("ASR returned empty text")
-            toast.show("Didn't catch that. Please try speaking again.", 'warning')
-        }
     } catch (e) {
         console.error("ASR Error:", e)
         toast.show(e.message, 'error', 4000)
+        return
+    }
+
+    const text = response.data?.text?.trim()
+    if (text) {
+        inputText.value = text
+        handleSend()
+    } else {
+        console.warn("ASR returned empty text")
+        toast.show("Didn't catch that. Please try speaking again.", 'warning')
     }
 }
 

@@ -21,7 +21,7 @@ flowchart LR
 
 | 层级 | 文件 | 职责 |
 |---|---|---|
-| **后端异常定义** | [errors.py](../backend/web/utils/errors.py) | 定义 `ErrorCode(StrEnum)`、`AppError` 基类及通用 HTTP 子类（`BadRequestError` 400、`ForbiddenError` 403、`NotFoundError` 404、`ConflictError` 409、`ServiceUnavailableError` 503） |
+| **后端异常定义** | [errors.py](../backend/web/utils/errors.py) | 定义 `ErrorCode(StrEnum)`、`AppError` 基类及通用 HTTP 子类（`BadRequestError` 400、`NotFoundError` 404、`ConflictError` 409） |
 | **后端业务翻译** | [gemini_key.py](../backend/web/utils/gemini_key.py) | `GeminiKeyError(AppError)` 与 `translate_gemini_errors()` 将 Google GenAI SDK 异常映射为标准错误码 |
 | **后端入口兜底** | [exception_handler.py](../backend/web/utils/exception_handler.py) | DRF `EXCEPTION_HANDLER`：捕获 `AppError`、规范化 DRF 异常（401/403/404/429/校验错误）、脱敏记录并兜底未捕获 500、标记事务回滚（`set_rollback()`） |
 | **前端 Axios 边界** | [api.js](../frontend/src/js/http/api.js) | 401 单飞刷新重试、429 刷新限流提示、`gemini_*` 上报、取消请求原样透传、将最终错误转为标准 `Error`（不重复转换、不泄露原始 Axios 或内部 `TypeError` 文案） |
@@ -57,7 +57,7 @@ flowchart LR
 - `code`：`ErrorCode` 字符串枚举值（详见下文）。
 - `msg`：面向用户的安全文案，前端直接展示；500 未捕获异常统一返回脱敏文案 `"An internal server error occurred. Please try again later."`。
 - 可选扩展字段（仅 DRF 特定异常附带）：
-  - `wait`（429 `Throttled`）：剩余等待秒数（整数，已同时拼入 `msg`）。
+  - `wait`（429 `Throttled`）：剩余等待秒数（整数或 `null`，非空时已同时拼入 `msg`）。
   - `details`（400 `ValidationError`）：字段级校验明细。
 
 ### 前端标准 `Error` 契约

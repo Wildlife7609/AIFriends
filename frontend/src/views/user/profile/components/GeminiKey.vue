@@ -30,20 +30,23 @@ async function saveKey() {
         emit('toast', 'Please paste your Gemini API key', false)
         return
     }
+    let res
+    isSaving.value = true
     try {
-        isSaving.value = true
-        const res = await api.post('/api/user/gemini_key/', { api_key: newKey.value.trim() })
-        if (res.data.result) {
-            geminiKey.setStatus(res.data.data)
-            newKey.value = ''
-            emit('toast', 'Key verified and saved!', true)
-        } else {
-            emit('toast', res.data.msg || 'Failed to save the key', false)
-        }
+        res = await api.post('/api/user/gemini_key/', { api_key: newKey.value.trim() })
     } catch (err) {
         emit('toast', err.message, false)
+        return
     } finally {
         isSaving.value = false
+    }
+
+    if (res.data.result) {
+        geminiKey.setStatus(res.data.data)
+        newKey.value = ''
+        emit('toast', 'Key verified and saved!', true)
+    } else {
+        emit('toast', res.data.msg || 'Failed to save the key', false)
     }
 }
 
@@ -54,17 +57,20 @@ async function removeKey() {
         confirmText: 'Remove key',
     })
     if (!ok) return
+    let res
+    isRemoving.value = true
     try {
-        isRemoving.value = true
-        const res = await api.delete('/api/user/gemini_key/')
-        if (res.data.result) {
-            geminiKey.setStatus(res.data.data)
-            emit('toast', 'Key removed from AIFriends', true)
-        }
+        res = await api.delete('/api/user/gemini_key/')
     } catch (err) {
         emit('toast', err.message, false)
+        return
     } finally {
         isRemoving.value = false
+    }
+
+    if (res.data.result) {
+        geminiKey.setStatus(res.data.data)
+        emit('toast', 'Key removed from AIFriends', true)
     }
 }
 </script>

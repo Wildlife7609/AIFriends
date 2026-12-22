@@ -46,50 +46,52 @@ const showToast = (msg, isSuccess = true) => {
 }
 
 const submitCharacter = async () => {
+    const { tts_preset, is_public, ...fields } = character.value
+    const photoFile = photoRef.value?.getUploadFile()
+    const bgFile = bgRef.value?.getUploadFile()
+    const previewFile = imagePromptRef.value?.getPreviewFile()
+
+    // Validation
+    if (!fields.name) return showToast('Character Name is required', false)
+    if (!fields.profile) return showToast('Profile Description is required', false)
+    if (!photoFile) return showToast('Avatar Photo is required', false)
+    if (!bgFile) return showToast('Background Image is required', false)
+
+    // 统一组装 Payload 并注入 FormData
+    const formData = new FormData()
+    const payload = {
+        photo: photoFile,
+        background_image: bgFile,
+        preview_image: previewFile,
+        ...fields,
+        ...tts_preset,
+        is_public: is_public ? 'true' : 'false'
+    }
+
+    for (const [key, val] of Object.entries(payload)) {
+        if (val !== undefined && val !== null && val !== '') {
+            formData.append(key, val)
+        }
+    }
+
+    let data
+    isSubmitting.value = true
     try {
-        isSubmitting.value = true
-        const { tts_preset, is_public, ...fields } = character.value
-        const photoFile = photoRef.value?.getUploadFile()
-        const bgFile = bgRef.value?.getUploadFile()
-        const previewFile = imagePromptRef.value?.getPreviewFile()
-
-        // Validation
-        if (!fields.name) return showToast('Character Name is required', false)
-        if (!fields.profile) return showToast('Profile Description is required', false)
-        if (!photoFile) return showToast('Avatar Photo is required', false)
-        if (!bgFile) return showToast('Background Image is required', false)
-
-        // 统一组装 Payload 并注入 FormData
-        const formData = new FormData()
-        const payload = {
-            photo: photoFile,
-            background_image: bgFile,
-            preview_image: previewFile,
-            ...fields,
-            ...tts_preset,
-            is_public: is_public ? 'true' : 'false'
-        }
-
-        for (const [key, val] of Object.entries(payload)) {
-            if (val !== undefined && val !== null && val !== '') {
-                formData.append(key, val)
-            }
-        }
-
         const res = await api.post('/api/create/character/create/', formData)
-        const data = res.data
-
-        if (data.result === true) {
-            // 全局提示：跳转到个人空间后仍然显示
-            globalToast.show('Character created successfully!')
-            router.push(`/space/${userStore.id}`)
-        } else {
-            showToast(data.msg || 'Creation failed', false)
-        }
+        data = res.data
     } catch (error) {
         showToast(error.message, false)
+        return
     } finally {
         isSubmitting.value = false
+    }
+
+    if (data.result === true) {
+        // 全局提示：跳转到个人空间后仍然显示
+        globalToast.show('Character created successfully!')
+        router.push(`/space/${userStore.id}`)
+    } else {
+        showToast(data.msg || 'Creation failed', false)
     }
 }
 </script>

@@ -115,19 +115,22 @@ const handleDelete = async (id) => {
         confirmText: 'Delete character',
     })
     if (!ok) return
+    let res
     try {
-        const res = await api.post('/api/create/character/remove/', {
+        res = await api.post('/api/create/character/remove/', {
             character_id: id
         });
-        if (res.data.result) {
-            removeCharacter(id);
-            toast.show(`${name} deleted`)
-        } else {
-            toast.show(res.data.msg || "Couldn't delete the character. Please try again.", 'error', 4000)
-        }
     } catch (err) {
         console.error(err);
         toast.show(err.message, 'error', 4000)
+        return
+    }
+
+    if (res.data.result) {
+        removeCharacter(id);
+        toast.show(`${name} deleted`)
+    } else {
+        toast.show(res.data.msg || "Couldn't delete the character. Please try again.", 'error', 4000)
     }
 }
 
