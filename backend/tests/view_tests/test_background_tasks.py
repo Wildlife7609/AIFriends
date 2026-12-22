@@ -18,7 +18,7 @@ from web.services.chat_history_service import finish_turn, start_turn
 from web.tasks import delete_storage_files, index_character_lore
 from web.utils.gemini_key import save_user_gemini_key
 from web.utils.vector_db import chunk_text
-from web.views.create.character.update import CharacterUpdateView
+from web.views.character import CharacterUpdateView
 from tests.helpers import FAKE_KEY, call_view, quota_error
 
 # 测试默认用 ImmediateBackend（tests/run_all.py 设置 TASKS_IMMEDIATE）：任务在投递时当场执行

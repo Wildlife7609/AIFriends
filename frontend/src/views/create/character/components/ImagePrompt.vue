@@ -1,7 +1,7 @@
 <script setup>
 import { Download, ImageIcon, TriangleAlert, UserRound, X, ZoomIn } from '@lucide/vue'
 import { ref, watch } from 'vue'
-import api from '@/js/http/api.js'
+import { previewCharacterImage } from '@/modules/character.js'
 
 const modelValue = defineModel()
 const emit = defineEmits(['useAsAvatar', 'useAsBackground'])
@@ -48,19 +48,10 @@ const handlePreview = async () => {
         previewImageUrl.value = null
         previewFile.value = null
 
-        const res = await api.post('/api/create/character/preview_image/', {
-            image_prompt: modelValue.value.trim()
-        })
-
-        const data = res.data
-        if (data.result === true && data.image_base64) {
-            previewImageUrl.value = data.image_base64
-            // Convert to a File object
-            const blob = await (await fetch(data.image_base64)).blob()
-            previewFile.value = new File([blob], 'preview_portrait.png', { type: 'image/png' })
-        } else {
-            previewError.value = data.msg || 'Failed to generate preview image.'
-        }
+        const imageBase64 = await previewCharacterImage(modelValue.value)
+        previewImageUrl.value = imageBase64
+        const blob = await (await fetch(imageBase64)).blob()
+        previewFile.value = new File([blob], 'preview_portrait.png', { type: 'image/png' })
     } catch (err) {
         if (!err?.handledByBanner) {
             previewError.value = err?.isApiError ? err.message : 'Failed to generate preview image.'

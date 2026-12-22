@@ -17,7 +17,7 @@ from rest_framework.test import force_authenticate
 
 from web.models.character import Character
 from web.utils.uploads import InvalidUpload, clean_image
-from web.views.create.character.create import CharacterCreateView
+from web.views.character import CharacterCreateView
 from web.views.user.profile.update import UpdateProfileView
 
 

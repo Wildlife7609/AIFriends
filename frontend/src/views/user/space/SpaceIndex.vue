@@ -5,7 +5,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useUserStore } from '@/stores/user';
 import { useConfirmStore } from '@/stores/confirm';
 import { useToastStore } from '@/stores/toast';
-import api from '@/js/http/api';
+import { listSpaceCharacters, removeCharacter as deleteCharacterApi } from '@/modules/character.js';
 import Character from '@/components/character/Character.vue';
 import UserInfoField from './components/UserInfoField.vue';
 
@@ -51,21 +51,10 @@ async function loadMore() {
     let newCharacters = []
     let succeeded = false
     try {
-        const res = await api.get('/api/create/character/get_list/', {
-            params: {
-                items_count: characters.value.length,
-                user_id: route.params.user_id,
-            }
-        })
-
-        const data = res.data
-        if (data.result === true) {
-            userProfile.value = data.user_profile
-            newCharacters = data.data || []
-            succeeded = true
-        } else {
-            loadError.value = data.msg || 'Failed to load characters.'
-        }
+        const res = await listSpaceCharacters(route.params.user_id, characters.value.length)
+        userProfile.value = res.userProfile
+        newCharacters = res.characters
+        succeeded = true
     } catch (err) {
         console.error('Failed to load characters:', err)
         loadError.value = err.message
@@ -125,23 +114,16 @@ const handleDelete = async (id) => {
         confirmText: 'Delete character',
     })
     if (!ok) return
-    let res
     try {
-        res = await api.post('/api/create/character/remove/', {
-            character_id: id
-        });
+        await deleteCharacterApi(id)
     } catch (err) {
         console.error(err);
         toast.show(err.message, 'error', 4000)
         return
     }
 
-    if (res.data.result) {
-        removeCharacter(id);
-        toast.show(`${name} deleted`)
-    } else {
-        toast.show(res.data.msg || "Couldn't delete the character. Please try again.", 'error', 4000)
-    }
+    removeCharacter(id);
+    toast.show(`${name} deleted`)
 }
 
 const handleAuthorClick = (authorId) => {

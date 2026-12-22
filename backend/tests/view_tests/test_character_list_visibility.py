@@ -10,7 +10,7 @@ from django.db import transaction
 from django.test import RequestFactory
 from rest_framework.test import force_authenticate
 from web.models.character import Character
-from web.views.create.character.get_list import CharacterGetListView
+from web.views.character import CharacterGetListView
 from web.views.friend.get_or_create import FriendGetOrCreateView
 from web.views.friend.get_list import FriendGetListView
 from tests.helpers import call_view

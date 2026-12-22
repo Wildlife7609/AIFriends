@@ -15,12 +15,14 @@ from web.views.user.background import BackgroundView, BackgroundGenerateView
 from web.views.user.account.google import GoogleConfigView, GoogleConnectInitView
 
 # ── 2. Character CRUD Views ──────────────────────────────────────────
-from web.views.create.character.create import CharacterCreateView
-from web.views.create.character.update import CharacterUpdateView
-from web.views.create.character.get_single import CharacterGetSingleView
-from web.views.create.character.get_list import CharacterGetListView
-from web.views.create.character.remove import CharacterRemoveView
-from web.views.create.character.preview_image import CharacterPreviewImageView
+from web.views.character import (
+    CharacterCreateView,
+    CharacterGetListView,
+    CharacterGetSingleView,
+    CharacterPreviewImageView,
+    CharacterRemoveView,
+    CharacterUpdateView,
+)
 
 # ── 3. Homepage View ─────────────────────────────────────────────────
 from web.views.homepage.index import HomepageIndexView

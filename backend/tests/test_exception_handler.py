@@ -39,7 +39,7 @@ from web.utils.gemini_key import (
     translate_gemini_errors,
 )
 from web.utils.uploads import InvalidUpload
-from web.views.create.character.create import CharacterCreateView
+from web.views.character import CharacterCreateView
 
 User = get_user_model()
 
@@ -497,16 +497,22 @@ class ExceptionRollbackTest(_ExceptionHandlerTestMixin, TestCase):
 
     def test_character_create_rolls_back_on_unexpected_exception(self):
         user = User.objects.create_user(username='rollback_create_char_user', password='password123')
-        fake_image = SimpleUploadedFile('avatar.jpg', b'valid-image', content_type='image/jpeg')
+        fake_photo = SimpleUploadedFile('avatar.jpg', b'valid-image', content_type='image/jpeg')
+        fake_bg = SimpleUploadedFile('bg.jpg', b'valid-image', content_type='image/jpeg')
 
         request = self.factory.post(
             '/api/create/character/create/',
-            {'name': 'RollbackChar', 'profile': 'A test profile.'},
+            {
+                'name': 'RollbackChar',
+                'profile': 'A test profile.',
+                'photo': fake_photo,
+                'background_image': fake_bg,
+            },
         )
         force_authenticate(request, user=user)
 
-        with patch('web.views.create.character.create.cleaned_upload', return_value=fake_image), patch(
-            'web.views.create.character.create.CharacterDetail.objects.create',
+        with patch('web.services.character_service.clean_image', return_value=fake_photo), patch(
+            'web.services.character_service.CharacterDetail.objects.create',
             side_effect=RuntimeError('db write boom'),
         ), self.assertLogs('django', level='ERROR'):
             response = CharacterCreateView.as_view()(request)
@@ -516,14 +522,21 @@ class ExceptionRollbackTest(_ExceptionHandlerTestMixin, TestCase):
 
     def test_character_create_invalid_upload_propagates_with_code(self):
         user = User.objects.create_user(username='invalid_upload_char_user', password='password123')
+        fake_photo = SimpleUploadedFile('avatar.jpg', b'not-an-image', content_type='image/jpeg')
+        fake_bg = SimpleUploadedFile('bg.jpg', b'not-an-image', content_type='image/jpeg')
         request = self.factory.post(
             '/api/create/character/create/',
-            {'name': 'BadUploadChar', 'profile': 'A test profile.'},
+            {
+                'name': 'BadUploadChar',
+                'profile': 'A test profile.',
+                'photo': fake_photo,
+                'background_image': fake_bg,
+            },
         )
         force_authenticate(request, user=user)
 
         with patch(
-            'web.views.create.character.create.cleaned_upload',
+            'web.services.character_service.clean_image',
             side_effect=InvalidUpload('Photo must be a JPEG, PNG, WebP or GIF image.'),
         ):
             response = CharacterCreateView.as_view()(request)

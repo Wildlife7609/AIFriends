@@ -12,9 +12,11 @@ from django.db import transaction
 from django.utils.timezone import now
 from web.models.character import Character, CharacterDetail, LORE_MAX_CHARS
 from web.services import lore_service
-from web.views.create.character.create import CharacterCreateView
-from web.views.create.character.get_single import CharacterGetSingleView
-from web.views.create.character.update import CharacterUpdateView
+from web.views.character import (
+    CharacterCreateView,
+    CharacterGetSingleView,
+    CharacterUpdateView,
+)
 from tests.helpers import call_view
 
 
