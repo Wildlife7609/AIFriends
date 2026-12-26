@@ -1,5 +1,7 @@
 import { defineStore } from "pinia"
 import { computed, ref } from "vue"
+import { useBackgroundStore } from "@/stores/background"
+import { useGeminiKeyStore } from "@/stores/geminiKey"
 
 function defaultAuthMethods() {
     return {
@@ -69,6 +71,8 @@ export const useUserStore = defineStore('user', () => {
         profile.value = ''
         accessToken.value = ''
         authMethods.value = defaultAuthMethods()
+        useBackgroundStore().forgetAccountImage()
+        useGeminiKeyStore().reset()
     }
 
     function setHasPulledUserInfo(value) {

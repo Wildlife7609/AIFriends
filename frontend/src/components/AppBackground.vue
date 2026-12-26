@@ -1,15 +1,7 @@
 <script setup>
-import { watch } from 'vue'
 import { useBackgroundStore } from '@/stores/background'
-import { useUserStore } from '@/stores/user'
 
 const background = useBackgroundStore()
-const user = useUserStore()
-
-// Only on an actual logout, not while the page is still finding out who is logged in
-watch(() => user.isLogin(), (loggedIn, wasLoggedIn) => {
-    if (wasLoggedIn && !loggedIn) background.forgetAccountImage()
-})
 </script>
 
 <template>

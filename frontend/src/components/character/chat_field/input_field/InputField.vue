@@ -20,6 +20,7 @@ const emit = defineEmits(['send', 'interrupt'])
 
 const inputText = ref('')
 const inputRef = ref(null)
+const voiceBtnRef = ref(null)
 
 // Audio / Recording states
 const inputMode = ref('text') // 'text' or 'voice'
@@ -37,6 +38,10 @@ function togglePhoto() {
 const isSpeaking = ref(false)
 // MediaRecorder 录音状态
 let mediaRecorder = null
+let recordingSessionId = 0
+let isStartingRecording = false
+let discardOnStop = false
+let isUnmounted = false
 
 function focus() {
     if (inputMode.value === 'text') {
@@ -48,12 +53,15 @@ function close() {
     inputText.value = ''
     inputMode.value = 'text'
     photoOn.value = false
-    stopRecordingManual()
+    stopRecordingManual({ discard: true })
     emit('interrupt')
 }
 
 const startRecordingManual = async () => {
-    if (isSpeaking.value) return
+    if (isSpeaking.value || isStartingRecording) return
+    isStartingRecording = true
+    discardOnStop = false
+    const sessionId = ++recordingSessionId
     emit('interrupt')
 
     try {
@@ -67,63 +75,91 @@ const startRecordingManual = async () => {
             }
         })
 
+        // 如果在等待麦克风权限/硬件就绪期间已经松手、切换模式或卸载，立刻释放音轨，避免泄漏或滞后开录
+        if (sessionId !== recordingSessionId || inputMode.value !== 'voice' || isUnmounted) {
+            stream.getTracks().forEach(track => track.stop())
+            return
+        }
+
         if (!MediaRecorder.isTypeSupported(recordedMimeType)) {
             recordedMimeType = 'audio/mp4' // 苹果设备使用 mp4 (AAC) 格式
         }
 
-         // 初始化 MediaRecorder
-        mediaRecorder = new MediaRecorder(stream, { mimeType: recordedMimeType })
-        
+        // 初始化 MediaRecorder
+        const recorder = new MediaRecorder(stream, { mimeType: recordedMimeType })
+        mediaRecorder = recorder
+
         // 录音数据产生时的回调，将其塞入缓存
-        mediaRecorder.ondataavailable = (e) => {
+        recorder.ondataavailable = (e) => {
             if (e.data && e.data.size > 0) {
                 audioChunks.push(e.data)
             }
         }
 
         // 录音结束回调（处理数据）
-        mediaRecorder.onstop = async () => {
+        recorder.onstop = async () => {
             // 1. 停止推流
-            stream.getTracks().forEach(track => track.stop());
+            stream.getTracks().forEach(track => track.stop())
+
+            const shouldDiscard = discardOnStop || isUnmounted
+            discardOnStop = false
+            if (mediaRecorder === recorder) {
+                mediaRecorder = null
+            }
 
             // 2. 组合音频数据
-            if (audioChunks.length === 0) return
+            if (shouldDiscard || audioChunks.length === 0) {
+                audioChunks = []
+                return
+            }
 
-            const blob = new Blob(audioChunks, { type: recordedMimeType });
+            const blob = new Blob(audioChunks, { type: recordedMimeType })
+            audioChunks = []
             if (blob.size > 2000) {
                 sendToBackend(blob)
             } else {
                 console.warn("⚠️ Audio clip too short, ignored.")
             }
-
-            // 3. 清理状态
-            audioChunks = []
-            mediaRecorder = null
         }
 
-        mediaRecorder.start()
+        recorder.start()
         isSpeaking.value = true
         console.log("🎙️ Recording started with mime type:", recordedMimeType)
     } catch (e) {
         console.error("🎤 Failed to start recording:", e)
-        toast.show('Voice input needs microphone access. Please allow it in your browser and try again.', 'error', 4000)
+        if (!isUnmounted) {
+            toast.show('Voice input needs microphone access. Please allow it in your browser and try again.', 'error', 4000)
+        }
+    } finally {
+        if (sessionId === recordingSessionId) {
+            isStartingRecording = false
+        }
     }
 }
 
-const stopRecordingManual = async () => {
-    if (!isSpeaking.value || !mediaRecorder) return
+const stopRecordingManual = ({ discard = false } = {}) => {
+    // 递增 sessionId 取消仍在等待 getUserMedia 的启动请求
+    recordingSessionId++
+    isStartingRecording = false
+
+    if (!isSpeaking.value && !mediaRecorder) return
     isSpeaking.value = false
     console.log("🎙️ Recording stopped, processing...")
 
-    mediaRecorder.stop()
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        discardOnStop = discard
+        mediaRecorder.stop()
+    }
 }
 
 const toggleInputMode = () => {
     if (inputMode.value === 'text') {
         inputMode.value = 'voice'
+        nextTick(() => voiceBtnRef.value?.focus())
     } else {
         inputMode.value = 'text'
-        stopRecordingManual()
+        stopRecordingManual({ discard: true })
+        nextTick(() => inputRef.value?.focus())
     }
 }
 
@@ -170,21 +206,38 @@ const handleKeydown = (e) => {
     }
 }
 
+const INTERACTIVE_SELECTOR = 'input, textarea, select, button, a[href], summary, [contenteditable=""], [contenteditable="true"], [role="button"], [role="textbox"]'
+
+function shouldIgnoreGlobalSpace(target) {
+    if (!(target instanceof Element)) return false
+    if (voiceBtnRef.value && (target === voiceBtnRef.value || voiceBtnRef.value.contains(target))) {
+        return false
+    }
+    return Boolean(target.closest(INTERACTIVE_SELECTOR))
+}
+
 // Global Spacebar shortcut handlers for Push-to-Talk
 const handleGlobalKeydown = (e) => {
     if (inputMode.value !== 'voice') return
-    if (e.code === 'Space') {
-        e.preventDefault() // Always prevent default page scroll down
-        if (!e.repeat) {
-            startRecordingManual()
-        }
+    if (e.code !== 'Space') return
+    if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return
+    if (shouldIgnoreGlobalSpace(e.target)) return
+    e.preventDefault() // Always prevent default page scroll down
+    if (!e.repeat) {
+        startRecordingManual()
     }
 }
 
 const handleGlobalKeyup = (e) => {
     if (inputMode.value !== 'voice') return
-    if (e.code === 'Space') {
-        e.preventDefault()
+    if (e.code !== 'Space') return
+    if (!isSpeaking.value && !isStartingRecording && shouldIgnoreGlobalSpace(e.target)) return
+    e.preventDefault()
+    stopRecordingManual()
+}
+
+const handleWindowBlur = () => {
+    if (isSpeaking.value || isStartingRecording) {
         stopRecordingManual()
     }
 }
@@ -192,12 +245,15 @@ const handleGlobalKeyup = (e) => {
 onMounted(() => {
     window.addEventListener('keydown', handleGlobalKeydown)
     window.addEventListener('keyup', handleGlobalKeyup)
+    window.addEventListener('blur', handleWindowBlur)
 })
 
 onBeforeUnmount(() => {
+    isUnmounted = true
     window.removeEventListener('keydown', handleGlobalKeydown)
     window.removeEventListener('keyup', handleGlobalKeyup)
-    stopRecordingManual()
+    window.removeEventListener('blur', handleWindowBlur)
+    stopRecordingManual({ discard: true })
     emit('interrupt')
 })
 
@@ -243,11 +299,14 @@ defineExpose({ focus, close })
 
         <!-- Audio Speaking Sound Waves (Voice Mode) -->
         <button v-else
+            ref="voiceBtnRef"
+            type="button"
             @mousedown="startRecordingManual"
-            @mouseup="stopRecordingManual"
-            @mouseleave="stopRecordingManual"
+            @mouseup="stopRecordingManual()"
+            @mouseleave="stopRecordingManual()"
             @touchstart.prevent="startRecordingManual"
-            @touchend.prevent="stopRecordingManual"
+            @touchend.prevent="stopRecordingManual()"
+            @touchcancel.prevent="stopRecordingManual()"
             class="flex-1 relative flex items-center justify-center h-[54px] rounded-field px-4 overflow-hidden transition-all duration-200 select-none cursor-pointer border"
             :class="isSpeaking ? 'bg-error/20 border-error/30 text-error' : 'bg-white/5 border-white/10 text-white/50 hover:bg-white/10 hover:text-white/80'">
             <div v-if="isSpeaking" class="flex items-center justify-center gap-1 h-6 flex-1">

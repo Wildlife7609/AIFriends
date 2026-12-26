@@ -9,7 +9,7 @@ vi.mock('@/js/http/api', () => ({ default: api }))
 vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => ({ push }) }))
 vi.mock('@/stores/confirm', () => ({ useConfirmStore: () => ({ ask }) }))
 vi.mock('@/stores/toast', () => ({ useToastStore: () => ({ show: vi.fn() }) }))
-vi.mock('@/stores/background', () => ({ useBackgroundStore: () => ({ load: vi.fn().mockResolvedValue() }) }))
+vi.mock('@/stores/background', () => ({ useBackgroundStore: () => ({ load: vi.fn().mockResolvedValue(), forgetAccountImage: vi.fn() }) }))
 
 import { useUserStore } from '@/stores/user'
 import LoginIndex from '@/views/user/account/LoginIndex.vue'

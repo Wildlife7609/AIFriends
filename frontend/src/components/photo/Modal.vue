@@ -1,5 +1,5 @@
 <script setup>
-import { useTemplateRef } from 'vue'
+import { nextTick, onBeforeUnmount, useId, useTemplateRef } from 'vue'
 import Croppie from 'croppie'
 import 'croppie/croppie.css'
 
@@ -16,10 +16,12 @@ const props = defineProps({
 
 const emit = defineEmits(['crop', 'invalid'])
 
+const titleId = useId()
 const dialog = useTemplateRef('dialog')
 const croppieElement = useTemplateRef('croppieElement')
 let croppieInstance = null
-let initTimer = null
+let initFrameId = null
+let modalSessionId = 0
 
 // 浏览器读不出的文件（如改了扩展名的 .txt）不能交给 Croppie：它不报错，裁出来是一张空白 PNG，
 // 后端看到的是合法图片，会照常保存
@@ -30,15 +32,40 @@ const canLoadImage = (url) => new Promise(resolve => {
     img.src = url
 })
 
+const cancelPendingInit = () => {
+    modalSessionId++
+    if (initFrameId !== null) {
+        cancelAnimationFrame(initFrameId)
+        initFrameId = null
+    }
+}
+
+const cleanupCroppie = () => {
+    if (croppieInstance) {
+        croppieInstance.destroy()
+        croppieInstance = null
+    }
+}
+
 const showModal = async (url) => {
+    cancelPendingInit()
+    const sessionId = modalSessionId
+
     if (!await canLoadImage(url)) {
-        emit('invalid')
+        if (sessionId === modalSessionId) emit('invalid')
         return
     }
-    dialog.value.showModal()
+    if (sessionId !== modalSessionId || !dialog.value) return
 
-    clearTimeout(initTimer)
-    initTimer = setTimeout(() => {
+    if (!dialog.value.open) {
+        dialog.value.showModal()
+    }
+    await nextTick()
+    if (sessionId !== modalSessionId || !dialog.value?.open) return
+
+    initFrameId = requestAnimationFrame(() => {
+        initFrameId = null
+        if (sessionId !== modalSessionId || !dialog.value?.open || !croppieElement.value) return
         if (!croppieInstance) {
             croppieInstance = new Croppie(croppieElement.value, {
                 viewport: { width: props.viewportWidth, height: props.viewportHeight, type: props.viewportType },
@@ -48,17 +75,30 @@ const showModal = async (url) => {
             })
         }
         croppieInstance.bind({ url })
-    }, 50)
+    })
+}
+
+const handleDialogClose = () => {
+    cancelPendingInit()
+    cleanupCroppie()
+    if (dialog.value) {
+        dialog.value.returnValue = ''
+    }
 }
 
 const closeModal = () => {
-    clearTimeout(initTimer)
-    dialog.value.close()
-    if (croppieInstance) {
-        croppieInstance.destroy()
-        croppieInstance = null
+    cancelPendingInit()
+    if (dialog.value?.open) {
+        dialog.value.close()
+    } else {
+        cleanupCroppie()
     }
 }
+
+onBeforeUnmount(() => {
+    cancelPendingInit()
+    cleanupCroppie()
+})
 
 const handleCrop = async () => {
     if (!croppieInstance) return
@@ -81,13 +121,13 @@ defineExpose({ showModal, closeModal })
 </script>
 
 <template>
-    <dialog ref="dialog" class="modal modal-bottom sm:modal-middle backdrop-blur-sm transition-all duration-300"
-        @close="closeModal">
+    <dialog ref="dialog" :aria-labelledby="titleId" class="modal modal-bottom sm:modal-middle backdrop-blur-sm transition-all duration-300"
+        @close="handleDialogClose">
         <div
             class="modal-box transition-none flex flex-col items-center max-w-md bg-base-100 shadow-2xl border border-base-200">
             <!-- Header -->
             <div class="w-full pb-4 mb-2 border-b border-base-200">
-                <h3
+                <h3 :id="titleId"
                     class="font-extrabold text-2xl bg-clip-text text-transparent bg-gradient-to-r from-primary to-secondary">
                     {{ title }}
                 </h3>
@@ -120,6 +160,15 @@ defineExpose({ showModal, closeModal })
 </template>
 
 <style scoped>
+dialog:modal {
+    overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+}
+
 :deep(.croppie-container) {
     width: 100%;
     max-height: 440px;

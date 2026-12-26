@@ -11,13 +11,14 @@ const geminiKey = useGeminiKeyStore()
 const route = useRoute()
 const dismissed = ref(false)
 
-// 每次换账号（包括退出）都先清空上一个账号的 Key 状态和报错，登录了再查询这个账号的
+// 登出清理由 user.logout() 统一负责；这里在切换账号/登录时重置本地关闭态并拉取新账号的 Key 状态
 watch(() => user.id, async (id) => {
-    geminiKey.reset()
     dismissed.value = false
     if (!id) return
+    geminiKey.reset()
     try {
         const status = await getGeminiKey()
+        if (user.id !== id) return
         geminiKey.setStatus(status)
     } catch {
         // 查询失败时不打扰用户，等到真正使用 AI 功能出错时再提示
