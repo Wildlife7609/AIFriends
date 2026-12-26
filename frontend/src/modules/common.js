@@ -1,10 +1,10 @@
 /**
- * Shared response contract check for domain API modules.
- * Every successful JSON API endpoint returns `{ result: true, ... }`.
+ * Shared response shape guard for domain API modules.
+ * Guards against non-JSON proxy fallbacks (e.g. an HTML 200 page) slipping through as success.
  */
 export function assertOk(data, fallbackMsg) {
-    if (!data || typeof data !== 'object' || data.result !== true) {
-        const err = new Error(data?.msg || fallbackMsg)
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+        const err = new Error(fallbackMsg)
         err.isApiError = true
         throw err
     }

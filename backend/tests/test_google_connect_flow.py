@@ -541,7 +541,7 @@ class GoogleConnectFlowTests(TestCase):
         )
         self.assertEqual(unauth.status_code, 401)
 
-        # User without usable password -> 400 (result=False, no connect marker issued)
+        # User without usable password -> 400 (no connect marker issued)
         no_pw_user = User.objects.create_user(username='no_pw_init', password=None)
         no_pw_res = client.post(
             '/api/user/account/google/connect/init/',
@@ -550,7 +550,8 @@ class GoogleConnectFlowTests(TestCase):
             **self._auth_headers(no_pw_user),
         )
         self.assertEqual(no_pw_res.status_code, 400)
-        self.assertFalse(no_pw_res.json()['result'])
+        self.assertNotIn('result', no_pw_res.json())
+        self.assertIn('msg', no_pw_res.json())
         self.assertNotIn(CONNECT_INTENT_MARKER, client.session)
 
         # User who already has Google connected -> rejected at init (400, no connect marker issued)
@@ -563,5 +564,6 @@ class GoogleConnectFlowTests(TestCase):
             **self._auth_headers(linked_user),
         )
         self.assertEqual(dup_res.status_code, 400)
-        self.assertFalse(dup_res.json()['result'])
+        self.assertNotIn('result', dup_res.json())
+        self.assertIn('msg', dup_res.json())
         self.assertNotIn(CONNECT_INTENT_MARKER, client.session)

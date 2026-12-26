@@ -89,36 +89,36 @@ describe('FormData builders & API adapters', () => {
         expect(updateFd.has('lore_status')).toBe(false)
     })
 
-    it('normalizes listSpaceCharacters response and throws ApiError on result=false', async () => {
+    it('normalizes listSpaceCharacters response and throws ApiError on non-object payload', async () => {
         api.get.mockResolvedValueOnce({
-            data: { result: true, user_profile: { user_id: 7 }, data: [{ id: 1 }] },
+            data: { user_profile: { user_id: 7 }, data: [{ id: 1 }] },
         })
         await expect(listSpaceCharacters(7, 10)).resolves.toEqual({
             userProfile: { user_id: 7 },
             characters: [{ id: 1 }],
         })
 
-        api.get.mockResolvedValueOnce({ data: { result: false, msg: 'Denied' } })
+        api.get.mockResolvedValueOnce({ data: '<html>502</html>' })
         await expect(listSpaceCharacters(7, 0)).rejects.toMatchObject({
-            message: 'Denied',
+            message: 'Failed to load characters.',
             isApiError: true,
         })
     })
 
     it('unwraps getCharacter, removeCharacter, and previewCharacterImage cleanly', async () => {
-        api.get.mockResolvedValueOnce({ data: { result: true, data: { id: 9, name: 'Mika' } } })
+        api.get.mockResolvedValueOnce({ data: { data: { id: 9, name: 'Mika' } } })
         await expect(getCharacter(9)).resolves.toEqual({ id: 9, name: 'Mika' })
 
-        api.post.mockResolvedValueOnce({ data: { result: true } })
-        await expect(removeCharacter(9)).resolves.toEqual({ result: true })
+        api.post.mockResolvedValueOnce({ data: { msg: 'Character deleted successfully!' } })
+        await expect(removeCharacter(9)).resolves.toEqual({ msg: 'Character deleted successfully!' })
 
-        api.post.mockResolvedValueOnce({ data: { result: true, image_base64: 'data:image/jpeg;base64,AA==' } })
+        api.post.mockResolvedValueOnce({ data: { image_base64: 'data:image/jpeg;base64,AA==' } })
         await expect(previewCharacterImage('  portrait  ')).resolves.toBe('data:image/jpeg;base64,AA==')
         expect(api.post).toHaveBeenLastCalledWith('/api/create/character/preview_image/', {
             image_prompt: 'portrait',
         })
 
-        api.post.mockResolvedValueOnce({ data: { result: true, image_base64: '' } })
+        api.post.mockResolvedValueOnce({ data: { image_base64: '' } })
         await expect(previewCharacterImage('portrait')).rejects.toMatchObject({
             message: 'Failed to generate preview image.',
             isApiError: true,
@@ -129,23 +129,23 @@ describe('FormData builders & API adapters', () => {
         const photoFile = new File(['p'], 'a.png', { type: 'image/png' })
         const bgFile = new File(['b'], 'b.png', { type: 'image/png' })
 
-        api.post.mockResolvedValueOnce({ data: { result: true, data: { id: 10 } } })
+        api.post.mockResolvedValueOnce({ data: { data: { id: 10 } } })
         await expect(createCharacter({ name: 'Mika', profile: 'Bio', is_public: false, tts_preset: {} }, { photoFile, bgFile }))
             .resolves.toEqual({ id: 10 })
         expect(api.post.mock.calls[0][0]).toBe('/api/create/character/create/')
 
-        api.post.mockResolvedValueOnce({ data: { result: true, data: { id: 10 } } })
+        api.post.mockResolvedValueOnce({ data: { data: { id: 10 } } })
         await expect(updateCharacter(10, { name: 'Mika', profile: 'Bio', is_public: true, tts_preset: {} }, {}))
             .resolves.toEqual({ id: 10 })
         expect(api.post.mock.calls[1][0]).toBe('/api/create/character/update/')
 
-        api.get.mockResolvedValueOnce({ data: { result: true, data: { id: 10, lore_status: 'success', lore_error: '' } } })
+        api.get.mockResolvedValueOnce({ data: { data: { id: 10, lore_status: 'success', lore_error: '' } } })
         await expect(getCharacterLoreStatus(10)).resolves.toEqual({ id: 10, lore_status: 'success', lore_error: '' })
         expect(api.get).toHaveBeenCalledWith('/api/create/character/get_single/', {
             params: { character_id: 10, only_status: 'true' },
         })
 
-        api.get.mockResolvedValueOnce({ data: { result: true, data: [{ id: 1 }] } })
+        api.get.mockResolvedValueOnce({ data: { data: [{ id: 1 }] } })
         await expect(listHomepageCharacters(20, 'mika')).resolves.toEqual([{ id: 1 }])
         expect(api.get).toHaveBeenLastCalledWith('/api/homepage/index/', {
             params: { items_count: 20, search_query: 'mika' },

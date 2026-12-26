@@ -40,7 +40,7 @@ def test_get_single():
         author, other, character = _setup()
 
         data = call_view(CharacterGetSingleView, 'get', author, query={'character_id': character.id}).data
-        assert data['result'] and data['data']['prompt'] == 'secret prompt' and data['data']['lore_text'] == 'old lore'
+        assert 'result' not in data and data['data']['prompt'] == 'secret prompt' and data['data']['lore_text'] == 'old lore'
         print("✅ 作者: 能拿到完整设定")
 
         data = call_view(CharacterGetSingleView, 'get', author, query={'character_id': character.id, 'only_status': 'true'}).data

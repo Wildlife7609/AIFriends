@@ -55,12 +55,12 @@ describe('api.js refreshAccessToken & response interceptor', () => {
         const p2 = refreshAccessToken()
         expect(mockAxiosPost).toHaveBeenCalledTimes(1)
 
-        resolveFirst({ status: 200, data: { result: true, access: 'token-1' } })
+        resolveFirst({ status: 200, data: { access: 'token-1' } })
         await expect(Promise.all([p1, p2])).resolves.toEqual(['token-1', 'token-1'])
         expect(user.accessToken).toBe('token-1')
 
         // Subsequent call after settle triggers a fresh refresh POST
-        mockAxiosPost.mockResolvedValueOnce({ status: 200, data: { result: true, access: 'token-2' } })
+        mockAxiosPost.mockResolvedValueOnce({ status: 200, data: { access: 'token-2' } })
         await expect(refreshAccessToken()).resolves.toBe('token-2')
         expect(mockAxiosPost).toHaveBeenCalledTimes(2)
         expect(user.accessToken).toBe('token-2')
@@ -99,7 +99,7 @@ describe('api.js refreshAccessToken & response interceptor', () => {
         expect(toast.visible).toBe(false)
 
         // 200 without access: reject with safe fallback without logging out or leaking internal detail
-        mockAxiosPost.mockResolvedValueOnce({ status: 200, data: { result: true } })
+        mockAxiosPost.mockResolvedValueOnce({ status: 200, data: {} })
         await expect(refreshAccessToken()).rejects.toMatchObject({
             message: 'Something went wrong. Please try again.',
             isApiError: true,
@@ -114,7 +114,7 @@ describe('api.js refreshAccessToken & response interceptor', () => {
         const p1 = refreshAccessToken()
         const p2 = refreshAccessToken()
         const authErr = Object.assign(new Error('Request failed with status code 401'), {
-            response: { status: 401, data: { code: 'unauthenticated', msg: 'Session expired.' } },
+            response: { status: 401, data: { msg: 'Session expired.' } },
         })
         rejectAuth(authErr)
 
@@ -142,13 +142,13 @@ describe('api.js refreshAccessToken & response interceptor', () => {
         // Second 401 with _retry=true does NOT call refresh again and rejects with normalized Error
         const secondRawErr = {
             config: { url: '/api/test/', _retry: true },
-            response: { status: 401, data: { code: 'unauthenticated', msg: 'Invalid token.' } },
+            response: { status: 401, data: { msg: 'Invalid token.' } },
         }
         const normalizedErr = await interceptorHolder.responseRejected(secondRawErr).catch(e => e)
         expect(normalizedErr).toBeInstanceOf(Error)
         expect(normalizedErr.message).toBe('Invalid token.')
         expect(normalizedErr.status).toBe(401)
-        expect(normalizedErr.code).toBe('unauthenticated')
+        expect(normalizedErr.code).toBeUndefined()
         expect(normalizedErr.isApiError).toBe(true)
         expect(mockAxiosPost).toHaveBeenCalledTimes(1)
 
@@ -158,7 +158,7 @@ describe('api.js refreshAccessToken & response interceptor', () => {
         // When refreshAccessToken fails during 401 handling, interceptor propagates the normalized error directly
         mockAxiosPost.mockRejectedValueOnce(
             Object.assign(new Error('401'), {
-                response: { status: 401, data: { code: 'unauthenticated', msg: 'Refresh expired.' } },
+                response: { status: 401, data: { msg: 'Refresh expired.' } },
             })
         )
         const refreshFailedErr = await interceptorHolder.responseRejected({
@@ -172,23 +172,24 @@ describe('api.js refreshAccessToken & response interceptor', () => {
     })
 
     it('normalizes 400, 429, 500, and DRF detail responses into standard Error', async () => {
-        // Ordinary 400 error
-        await expect(interceptorHolder.responseRejected({
+        // Ordinary 400 error (no redundant result/code)
+        const badReqErr = await interceptorHolder.responseRejected({
             config: { url: '/api/create/' },
-            response: { status: 400, data: { result: false, code: 'bad_request', msg: 'Name is required.' } },
-        })).rejects.toMatchObject({
+            response: { status: 400, data: { msg: 'Name is required.' } },
+        }).catch(e => e)
+        expect(badReqErr).toMatchObject({
             message: 'Name is required.',
-            code: 'bad_request',
             status: 400,
             isApiError: true,
         })
+        expect(badReqErr.code).toBeUndefined()
 
-        // 429 throttled error
+        // 429 throttled error (keeps semantic code)
         await expect(interceptorHolder.responseRejected({
             config: { url: '/api/login/' },
             response: {
                 status: 429,
-                data: { result: false, code: 'throttled', msg: 'Too many attempts. Please wait 42 seconds and try again.' },
+                data: { code: 'throttled', msg: 'Too many attempts. Please wait 42 seconds and try again.' },
             },
         })).rejects.toMatchObject({
             message: 'Too many attempts. Please wait 42 seconds and try again.',
@@ -197,19 +198,20 @@ describe('api.js refreshAccessToken & response interceptor', () => {
             isApiError: true,
         })
 
-        // 500 sanitized backend error
-        await expect(interceptorHolder.responseRejected({
+        // 500 sanitized backend error (no redundant result/code)
+        const serverErr = await interceptorHolder.responseRejected({
             config: { url: '/api/profile/' },
             response: {
                 status: 500,
-                data: { result: false, code: 'internal_error', msg: 'An internal server error occurred. Please try again later.' },
+                data: { msg: 'An internal server error occurred. Please try again later.' },
             },
-        })).rejects.toMatchObject({
+        }).catch(e => e)
+        expect(serverErr).toMatchObject({
             message: 'An internal server error occurred. Please try again later.',
-            code: 'internal_error',
             status: 500,
             isApiError: true,
         })
+        expect(serverErr.code).toBeUndefined()
 
         // DRF detail fallback
         await expect(interceptorHolder.responseRejected({
@@ -272,8 +274,6 @@ describe('api.js refreshAccessToken & response interceptor', () => {
             response: {
                 status: 400,
                 data: {
-                    result: false,
-                    code: 'bad_request',
                     msg: 'Username already exists',
                     details: { username: ['Username already exists'] },
                 },

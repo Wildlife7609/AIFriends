@@ -152,7 +152,7 @@ export async function previewCharacterImage(imagePrompt) {
     const { data } = await api.post('/api/create/character/preview_image/', {
         image_prompt: (imagePrompt || '').trim(),
     })
-    if (data?.result === true && data.image_base64) {
+    if (data?.image_base64) {
         return data.image_base64
     }
     const err = new Error(data?.msg || 'Failed to generate preview image.')

@@ -68,14 +68,14 @@ describe('streamApi (real fetchEventSource)', () => {
 
         mockAxiosPost.mockResolvedValue({
             status: 200,
-            data: { result: true, access: 'fresh-token' },
+            data: { access: 'fresh-token' },
         })
 
         const seenAuthHeaders = []
         fetchMock.mockImplementation(async (_url, init) => {
             seenAuthHeaders.push(init.headers.Authorization)
             if (init.headers.Authorization !== 'Bearer fresh-token') {
-                return jsonErrorResponse(401, { code: 'unauthenticated', msg: 'Token expired.' })
+                return jsonErrorResponse(401, { msg: 'Token expired.' })
             }
             return sseResponse([JSON.stringify({ content: 'hello' }), '[DONE]'])
         })
@@ -104,13 +104,13 @@ describe('streamApi (real fetchEventSource)', () => {
 
         mockAxiosPost.mockResolvedValue({
             status: 200,
-            data: { result: true, access: 'still-rejected-token' },
+            data: { access: 'still-rejected-token' },
         })
 
         const seenAuthHeaders = []
         fetchMock.mockImplementation(async (_url, init) => {
             seenAuthHeaders.push(init.headers.Authorization)
-            return jsonErrorResponse(401, { code: 'unauthenticated', msg: 'Invalid token.' })
+            return jsonErrorResponse(401, { msg: 'Invalid token.' })
         })
 
         const onError = vi.fn()
@@ -173,7 +173,7 @@ describe('streamApi (real fetchEventSource)', () => {
 
         await vi.waitFor(() => expect(mockAxiosPost).toHaveBeenCalledTimes(1))
         controller.abort()
-        resolveRefresh({ status: 200, data: { result: true, access: 'fresh-token' } })
+        resolveRefresh({ status: 200, data: { access: 'fresh-token' } })
 
         await streamPromise
         expect(fetchMock).toHaveBeenCalledTimes(1)
@@ -187,7 +187,6 @@ describe('streamApi (real fetchEventSource)', () => {
 
         fetchMock.mockResolvedValueOnce(
             jsonErrorResponse(400, {
-                result: false,
                 code: 'gemini_key_invalid',
                 msg: 'Your Gemini API key is invalid.',
             })

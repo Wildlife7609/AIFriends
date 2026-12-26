@@ -38,7 +38,6 @@ logger = logging.getLogger('django')
 
 class BackgroundGenerationError(AppError):
     status_code = 502
-    default_code = ErrorCode.SERVICE_UNAVAILABLE
 
 
 # -- Auth & Account ------------------------------------------------------------

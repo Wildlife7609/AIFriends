@@ -48,7 +48,7 @@ describe('useFormErrors', () => {
 
 describe('GeminiKey inline validation', () => {
     it('shows inline error and passes suppressGlobalBanner on save', async () => {
-        api.get.mockResolvedValueOnce({ data: { result: true, data: { has_key: false } } })
+        api.get.mockResolvedValueOnce({ data: { data: { has_key: false } } })
         api.post.mockRejectedValueOnce(new Error('That key does not look valid.'))
 
         const wrapper = mount(GeminiKey)
@@ -141,7 +141,7 @@ describe('FriendIndex load error state', () => {
             character: { id: i + 1, name: `Char ${i + 1}` },
             message_count: 0,
         }))
-        api.get.mockResolvedValueOnce({ data: { result: true, data: page1 } })
+        api.get.mockResolvedValueOnce({ data: { data: page1 } })
         const retryBtn = wrapper.findAll('button').find(b => b.text().includes('Retry'))
         await retryBtn.trigger('click')
         await flushPromises()
@@ -150,7 +150,7 @@ describe('FriendIndex load error state', () => {
         expect(api.get).toHaveBeenCalledTimes(2)
 
         // Subsequent scroll intersection still triggers page 2 because sentinel was never unmounted
-        api.get.mockResolvedValueOnce({ data: { result: true, data: [] } })
+        api.get.mockResolvedValueOnce({ data: { data: [] } })
         observerCallback([{ isIntersecting: true }])
         await flushPromises()
 

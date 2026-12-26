@@ -100,7 +100,7 @@ class AuthMethodsServiceTests(TestCase):
         user = self._make_user('self_user', google_uid='sub-self', google_email='private@example.invalid')
         response = self._auth_client(user).get('/api/user/account/get_user_info/')
         self.assertEqual(response.status_code, 200)
-        self.assertTrue(response.data['result'])
+        self.assertNotIn('result', response.data)
         data = response.data['data']
         self.assertEqual(data['has_usable_password'], data['auth_methods']['password'])
         self.assertEqual(

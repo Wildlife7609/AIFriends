@@ -182,7 +182,7 @@ export async function generateBackground({ style, description = '', quality = 'f
         description: description.trim(),
         quality,
     })
-    if (data?.result === true && data?.image_base64) {
+    if (data?.image_base64) {
         return data.image_base64
     }
     const err = new Error(data?.msg || 'Failed to generate background.')

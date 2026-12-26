@@ -51,7 +51,7 @@ describe('account domain module', () => {
 
     it('builds FormData when updating profile with optional photo', async () => {
         const photo = new File(['img'], 'avatar.png', { type: 'image/png' })
-        api.post.mockResolvedValueOnce({ data: { result: true, data: { username: 'alice' } } })
+        api.post.mockResolvedValueOnce({ data: { data: { username: 'alice' } } })
 
         const res = await updateProfile({ username: ' alice ', profile: ' hi ', photoFile: photo })
         expect(res).toEqual({ username: 'alice' })
@@ -62,7 +62,7 @@ describe('account domain module', () => {
         expect(formData.get('profile')).toBe('hi')
         expect(formData.get('photo')).toBe(photo)
 
-        api.post.mockResolvedValueOnce({ data: { result: true, data: { username: 'alice' } } })
+        api.post.mockResolvedValueOnce({ data: { data: { username: 'alice' } } })
         await updateProfile({ username: 'alice', profile: 'hi' })
         const [, formWithoutPhoto] = api.post.mock.calls[1]
         expect(formWithoutPhoto.has('photo')).toBe(false)
@@ -75,7 +75,7 @@ describe('account domain module', () => {
             isApiError: true,
         })
 
-        api.get.mockResolvedValueOnce({ data: {} })
+        api.get.mockResolvedValueOnce({ data: [] })
         await expect(getUserInfo()).rejects.toMatchObject({
             message: 'Could not fetch user info.',
             isApiError: true,
@@ -83,7 +83,7 @@ describe('account domain module', () => {
     })
 
     it('passes suppressGlobalBanner when saving Gemini API key', async () => {
-        api.post.mockResolvedValueOnce({ data: { result: true, data: { has_key: true, key_hint: '1234' } } })
+        api.post.mockResolvedValueOnce({ data: { data: { has_key: true, key_hint: '1234' } } })
         const res = await saveGeminiKey('  AIzaTestKey1234  ')
         expect(res).toEqual({ has_key: true, key_hint: '1234' })
         expect(api.post).toHaveBeenCalledWith(
@@ -95,19 +95,19 @@ describe('account domain module', () => {
 
     it('validates Google connect init response tokens', async () => {
         api.post.mockResolvedValueOnce({
-            data: { result: true, data: { csrf_token: 'csrf', connect_token: 'tok' } },
+            data: { data: { csrf_token: 'csrf', connect_token: 'tok' } },
         })
         await expect(initGoogleConnect('secret')).resolves.toEqual({
             csrfToken: 'csrf',
             connectToken: 'tok',
         })
 
-        api.post.mockResolvedValueOnce({ data: { result: true, data: {} } })
+        api.post.mockResolvedValueOnce({ data: { data: {} } })
         await expect(initGoogleConnect('secret')).rejects.toThrow('Could not start Google connection.')
     })
 
     it('returns base64 image from generateBackground and throws when missing', async () => {
-        api.post.mockResolvedValueOnce({ data: { result: true, image_base64: 'data:image/jpeg;base64,AAA' } })
+        api.post.mockResolvedValueOnce({ data: { image_base64: 'data:image/jpeg;base64,AAA' } })
         await expect(generateBackground({ style: 'oil', description: ' harbor ', quality: 'hd' }))
             .resolves.toBe('data:image/jpeg;base64,AAA')
         expect(api.post).toHaveBeenCalledWith('/api/user/background/generate/', {
@@ -116,7 +116,7 @@ describe('account domain module', () => {
             quality: 'hd',
         })
 
-        api.post.mockResolvedValueOnce({ data: { result: false, msg: 'No image' } })
+        api.post.mockResolvedValueOnce({ data: { msg: 'No image' } })
         await expect(generateBackground({ style: 'oil' })).rejects.toThrow('No image')
     })
 })

@@ -41,7 +41,7 @@ describe('Google account flows', () => {
     })
     it('shows the new-account notice and recovery limitation after refresh', async () => {
         route.query = { new: '1' }
-        api.get.mockResolvedValue({ data: { result: true, data: { user_id: 1, username: 'google_fixture', has_usable_password: false } } })
+        api.get.mockResolvedValue({ data: { data: { user_id: 1, username: 'google_fixture', has_usable_password: false } } })
         const wrapper = mount(GoogleComplete, options)
         await flushPromises()
         expect(wrapper.text()).toContain('Your new account is ready')
@@ -51,8 +51,8 @@ describe('Google account flows', () => {
     it('asks Google-only users for their selectable username to delete', async () => {
         const user = useUserStore()
         user.setUserInfo({ user_id: 1, username: 'google_fixture', has_usable_password: false })
-        api.get.mockResolvedValue({ data: { result: true, data: { characters: 0, others_chats: 0 } } })
-        api.post.mockResolvedValue({ data: { result: true } })
+        api.get.mockResolvedValue({ data: { data: { characters: 0, others_chats: 0 } } })
+        api.post.mockResolvedValue({ data: {} })
         ask.mockResolvedValue(true)
         const wrapper = mount(DeleteAccount, options)
         expect(wrapper.find('.select-all').text()).toBe('google_fixture')

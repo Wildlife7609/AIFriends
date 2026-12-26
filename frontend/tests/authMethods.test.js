@@ -154,7 +154,7 @@ describe('GoogleAuth connect flow & ProfileIndex callback toasts', () => {
             auth_methods: { password: true, google: { enabled: true, connected: false, email: null } },
         })
         api.post.mockResolvedValue({
-            data: { result: true, data: { csrf_token: 'csrf-tok', connect_token: 'conn-tok' } },
+            data: { data: { csrf_token: 'csrf-tok', connect_token: 'conn-tok' } },
         })
         const submitSpy = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {})
 
@@ -217,9 +217,7 @@ describe('GoogleAuth connect flow & ProfileIndex callback toasts', () => {
             route.query = { google_connect: code }
             route.hash = '#security'
             api.get.mockResolvedValue({
-                data: {
-                    result: true,
-                    data: {
+                data: { data: {
                         user_id: 1,
                         username: 'alice',
                         has_usable_password: true,

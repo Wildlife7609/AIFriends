@@ -63,7 +63,10 @@ def test_prompt_follows_toggles():
 def test_memory_prompt_identifies_user_as_the_subject():
     from types import SimpleNamespace
 
-    friend = SimpleNamespace(character=SimpleNamespace(), memory='- Has a cat named Tofu')
+    friend = SimpleNamespace(
+        character=SimpleNamespace(detail=SimpleNamespace(prompt='')),
+        memory='- Has a cat named Tofu',
+    )
     prompt = _service(friend).build_prompt()
     assert '[Long-term Memory About the User]' in prompt
     assert 'facts about the user you are talking to, not facts about you' in prompt
@@ -94,11 +97,11 @@ def test_check_image_reports_failure():
             return CheckImageView.as_view()(request).data
 
         data = check(owner)
-        assert data['result'] is True and data['status'] == 'failed' and data['code'] == 'gemini_paid_required', data
+        assert 'result' not in data and data['status'] == 'failed' and data['code'] == 'gemini_paid_required', data
         print("✅ 本人查询: failed，原因 gemini_paid_required")
 
         other_data = check(other)
-        assert other_data['result'] is True and other_data['status'] == 'pending', other_data
+        assert 'result' not in other_data and other_data['status'] == 'pending', other_data
         print("✅ 其他用户查询同一条消息: 看不到失败记录")
 
         # 模拟 web 进程重启导致照片一直停在 GENERATING：超过 PHOTO_TIMEOUT 后自动报告为失败
@@ -107,7 +110,7 @@ def test_check_image_reports_failure():
             create_time=now() - photo_service.PHOTO_TIMEOUT - timedelta(seconds=10),
         )
         data = check(owner)
-        assert data['result'] is True and data['status'] == 'failed' and data['code'] == 'image_interrupted', data
+        assert 'result' not in data and data['status'] == 'failed' and data['code'] == 'image_interrupted', data
         print("✅ 超时未完成的照片: 自动返回 failed (image_interrupted)，不会一直转圈")
 
         transaction.set_rollback(True)

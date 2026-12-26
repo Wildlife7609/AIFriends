@@ -9,19 +9,13 @@ from typing import Any
 
 
 class ErrorCode(StrEnum):
-    # 通用 HTTP / 框架错误码
-    BAD_REQUEST = 'bad_request'
+    # 细分框架语义 / SSE 无状态码事件错误码
     VALIDATION_ERROR = 'validation_error'
-    UNAUTHENTICATED = 'unauthenticated'
-    FORBIDDEN = 'forbidden'
-    NOT_FOUND = 'not_found'
-    METHOD_NOT_ALLOWED = 'method_not_allowed'
-    CONFLICT = 'conflict'
     THROTTLED = 'throttled'
     SERVICE_UNAVAILABLE = 'service_unavailable'
     INTERNAL_ERROR = 'internal_error'
 
-    # 已有业务错误码（按需扩展，仅保留前端/安全需要区分的语义）
+    # 业务错误码（仅保留前端联动或区分细分语义所需的码）
     SESSION_MISMATCH = 'session_mismatch'
     GEMINI_KEY_MISSING = 'gemini_key_missing'
     GEMINI_KEY_INVALID = 'gemini_key_invalid'
@@ -36,7 +30,7 @@ class AppError(Exception):
     """
     应用级异常基类。
 
-    - 构造契约：非空提示语 `msg` + `ErrorCode` 枚举（通用 HTTP 子类自带默认 `code`，也可按需覆盖）；
+    - 构造契约：非空提示语 `msg` + 可选 `ErrorCode` 枚举（普通 HTTP 4xx/5xx 无需重复输出通用 code）；
     - 通用 HTTP 语义子类保持 `status_code` 固定，避免异常类型与状态码冲突。
     """
 
@@ -52,8 +46,8 @@ class AppError(Exception):
         if not isinstance(msg, str) or not msg.strip():
             raise ValueError('msg must be a non-empty string.')
         resolved_code = self.default_code if code is None else code
-        if not isinstance(resolved_code, ErrorCode):
-            raise TypeError('code must be an ErrorCode.')
+        if resolved_code is not None and not isinstance(resolved_code, ErrorCode):
+            raise TypeError('code must be an ErrorCode or None.')
         if details is not None and not isinstance(details, dict):
             raise TypeError('details must be a dict or None.')
 
@@ -63,11 +57,9 @@ class AppError(Exception):
         self.details = details
 
     def to_payload(self) -> dict[str, Any]:
-        payload: dict[str, Any] = {
-            'result': False,
-            'code': self.code,
-            'msg': self.msg,
-        }
+        payload: dict[str, Any] = {'msg': self.msg}
+        if self.code is not None:
+            payload['code'] = self.code
         if self.details:
             payload['details'] = self.details
         return payload
@@ -75,14 +67,11 @@ class AppError(Exception):
 
 class BadRequestError(AppError):
     status_code = 400
-    default_code = ErrorCode.BAD_REQUEST
 
 
 class NotFoundError(AppError):
     status_code = 404
-    default_code = ErrorCode.NOT_FOUND
 
 
 class ConflictError(AppError):
     status_code = 409
-    default_code = ErrorCode.CONFLICT

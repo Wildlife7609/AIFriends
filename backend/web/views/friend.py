@@ -43,7 +43,6 @@ class FriendGetListView(APIView):
         query = parse_input(FriendListQuery, request.query_params)
         friends = friend_service.list_friends(request.user, query['items_count'])
         return Response({
-            'result': True,
             'msg': 'Success',
             'data': [friend_list_item_to_dict(f) for f in friends],
         })
@@ -56,7 +55,6 @@ class FriendGetOrCreateView(APIView):
         data = parse_input(FriendGetOrCreateInput, request.data)
         friend, character, created = friend_service.get_or_create_friend(request.user, data['character_id'])
         return Response({
-            'result': True,
             'created': created,
             'msg': 'Friend added!' if created else 'Already friends.',
             'data': friend_created_to_dict(friend, character),
@@ -69,7 +67,7 @@ class FriendRemoveView(APIView):
     def post(self, request):
         data = parse_input(FriendRemoveInput, request.data)
         friend_service.remove_friend(request.user, data['friend_id'])
-        return Response({'result': True, 'msg': 'Friend removed successfully.'})
+        return Response({'msg': 'Friend removed successfully.'})
 
 
 class FriendChatView(APIView):
@@ -101,7 +99,6 @@ class GetHistoryView(APIView):
             request.user, query['friend_id'], query['last_message_id']
         )
         return Response({
-            'result': True,
             'messages': [message_history_item_to_dict(m) for m in messages],
         })
 
@@ -114,15 +111,13 @@ class CheckImageView(APIView):
         outcome = friend_service.check_message_image(request.user, query['parent_message_id'])
         if outcome['status'] == 'failed':
             return Response({
-                'result': True,
                 'status': 'failed',
                 'code': outcome['code'],
                 'msg': outcome['msg'],
             })
         if outcome['status'] != 'ready':
-            return Response({'result': True, 'status': 'pending'})
+            return Response({'status': 'pending'})
         return Response({
-            'result': True,
             'status': 'ready',
             'message': image_message_to_dict(outcome['image_msg']),
         })
@@ -139,7 +134,7 @@ class ASRView(APIView):
             mime_type=request.content_type or 'audio/webm',
             friend_id=query['friend_id'],
         )
-        return Response({'result': True, 'text': text})
+        return Response({'text': text})
 
 
 class MessageTTSView(APIView):
@@ -159,8 +154,8 @@ class MessageTTSView(APIView):
                 gender=data.get('gender') or 'female',
                 tts_config=tts_config or None,
             )
-            return Response({'result': True, 'audio': audio_b64, 'format': audio_format})
+            return Response({'audio': audio_b64, 'format': audio_format})
 
         # 模式二：已有消息语音合成模式
         audio_url = friend_service.synthesize_message_audio(request.user, message_id)
-        return Response({'result': True, 'audio_url': audio_url})
+        return Response({'audio_url': audio_url})

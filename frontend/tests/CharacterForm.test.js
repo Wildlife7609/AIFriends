@@ -140,7 +140,7 @@ describe('CreateCharacter', () => {
 
         const photoFile = new File(['p'], 'avatar.png', { type: 'image/png' })
         const bgFile = new File(['b'], 'bg.png', { type: 'image/png' })
-        api.post.mockResolvedValueOnce({ data: { result: true } })
+        api.post.mockResolvedValueOnce({ data: {} })
 
         const wrapper = mount(CreateCharacter, {
             global: {
@@ -220,9 +220,7 @@ describe('CreateCharacter', () => {
 describe('UpdateCharacter', () => {
     it('preserves empty strings and strips read-only fields in FormData', async () => {
         api.get.mockResolvedValueOnce({
-            data: {
-                result: true,
-                data: {
+            data: { data: {
                     name: 'Alice',
                     profile: 'Bio',
                     photo: '/media/old-photo.png',
@@ -237,7 +235,7 @@ describe('UpdateCharacter', () => {
                 },
             },
         })
-        api.post.mockResolvedValueOnce({ data: { result: true } })
+        api.post.mockResolvedValueOnce({ data: {} })
 
         const wrapper = mount(UpdateCharacter, {
             global: {
@@ -300,9 +298,7 @@ describe('UpdateCharacter', () => {
         expect(pushMock).not.toHaveBeenCalled()
 
         api.get.mockResolvedValueOnce({
-            data: {
-                result: true,
-                data: {
+            data: { data: {
                     name: 'Alice',
                     profile: 'Bio',
                     photo: '/media/p.png',

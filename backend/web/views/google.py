@@ -32,6 +32,7 @@ from web.services.google_auth import (
     remember_state_intent,
     safe_compare_digest,
 )
+from web.utils.errors import BadRequestError
 from web.utils.throttling import RealIPScopedRateThrottle
 
 logger = logging.getLogger(__name__)
@@ -54,21 +55,18 @@ class GoogleConnectInitView(APIView):
 
     def post(self, request):
         if not settings.GOOGLE_LOGIN_ENABLED:
-            return Response({'result': False, 'msg': 'Google sign-in is currently unavailable.'}, status=400)
+            raise BadRequestError('Google sign-in is currently unavailable.')
 
         user = request.user
         if SocialAccount.objects.filter(user=user, provider='google').exists():
-            return Response({'result': False, 'msg': 'Your account is already connected to a Google account.'}, status=400)
+            raise BadRequestError('Your account is already connected to a Google account.')
 
         if not user.has_usable_password():
-            return Response(
-                {'result': False, 'msg': 'A password is required to verify your identity before connecting Google.'},
-                status=400,
-            )
+            raise BadRequestError('A password is required to verify your identity before connecting Google.')
 
         password = request.data.get('password', '')
         if not isinstance(password, str) or not password or not user.check_password(password):
-            return Response({'result': False, 'msg': 'Incorrect password.'}, status=400)
+            raise BadRequestError('Incorrect password.')
 
         connect_token = secrets.token_urlsafe(32)
         request._request.session[CONNECT_INTENT_MARKER] = {
@@ -78,7 +76,6 @@ class GoogleConnectInitView(APIView):
             'issued_at': time.time(),
         }
         return Response({
-            'result': True,
             'msg': 'Ready to connect Google.',
             'data': {
                 'csrf_token': get_token(request._request),

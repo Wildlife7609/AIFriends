@@ -32,12 +32,11 @@ flowchart LR
 
 ## 2. API 响应契约
 
-### 成功响应
-统一使用布尔值 `"result": true`（全仓已移除历史遗留的字符串 `"success"` / `"error"`）：
+### 成功响应（HTTP 2xx）
+采用纯 REST 语义：HTTP 2xx 本身即表示成功，响应体直接返回业务数据，**不再包裹冗余的 `result: true`**：
 
 ```json
 {
-  "result": true,
   "msg": "...",
   "data": {}
 }
@@ -45,20 +44,27 @@ flowchart LR
 
 ### 错误响应（HTTP 4xx / 5xx）
 
+普通错误响应只依赖 HTTP 状态码表达通用分类，响应体精简为 `{"msg": "..."}`，**不再输出冗余的 `result: false` 或与状态码重复的通用 `code`**；仅在需要前端联动或区分细分语义时才附带 `code` / `details` / `wait`：
+
 ```json
+// 普通 4xx / 5xx（如 BadRequestError / NotFoundError / 401 / 403 / 500）
 {
-  "result": false,
-  "code": "bad_request",
   "msg": "Human-readable message for the user."
+}
+
+// 带业务/细分语义的错误（如 gemini_* / session_mismatch / validation_error / throttled）
+{
+  "code": "validation_error",
+  "msg": "Human-readable message for the user.",
+  "details": { "field": ["..."] }
 }
 ```
 
-- `result`：固定为布尔 `false`。
-- `code`：`ErrorCode` 字符串枚举值（详见下文）。
 - `msg`：面向用户的安全文案，前端直接展示；500 未捕获异常统一返回脱敏文案 `"An internal server error occurred. Please try again later."`。
-- 可选扩展字段（仅 DRF 特定异常附带）：
+- `code`（可选）：`ErrorCode` 字符串枚举值，仅在需要前端联动、区分细分语义或 SSE 无状态码事件时附带（详见下文）。
+- 可选扩展字段：
   - `wait`（429 `Throttled`）：剩余等待秒数（整数或 `null`，非空时已同时拼入 `msg`）。
-  - `details`（400 `ValidationError`）：字段级校验明细。
+  - `details`（400 `ValidationError` 或附带字段明细的 `BadRequestError`）：字段级校验明细。
 
 ### 前端标准 `Error` 契约
 
@@ -68,7 +74,7 @@ flowchart LR
 |---|---|---|
 | `err.message` | `string` | 优先取后端 `msg` → `detail` → 统一兜底（超时 / 断网 / 通用错误），绝不泄露原始 Axios 英文或未脱敏堆栈 |
 | `err.isApiError` | `true` | 标识已经过边界归一化，防止重试时被重复包装，也便于区分组件内非 API 异常 |
-| `err.code` | `string \| undefined` | 后端返回的业务/通用错误码 |
+| `err.code` | `string \| undefined` | 后端返回的业务/细分错误码（普通 4xx/5xx 为 `undefined`） |
 | `err.status` | `number \| undefined` | HTTP 状态码（断网/超时时为 `undefined`） |
 | `err.cause` | `unknown` | 原始异常对象，便于调试排查 |
 
@@ -76,16 +82,15 @@ flowchart LR
 
 ---
 
-## 3. `ErrorCode` 准入 4 条标准
+## 3. `ErrorCode` 准入标准
 
 向 [errors.py](../backend/web/utils/errors.py) 新增错误码前，必须满足以下至少一条：
 
 1. **前端需要做差异化 UI 联动**：例如 `gemini_paid_required`（禁用生图按钮）、`gemini_search_unavailable`（关闭联网开关）、`gemini_key_*`（顶部提示条）。
-2. **前端或安全逻辑需要按语义分支**：例如 `session_mismatch`（登出时浏览器 Cookie 属于另一账号，需区分于普通 409）。
-3. **对应标准 HTTP / DRF 框架语义**：通用状态码映射（`bad_request`、`validation_error`、`unauthenticated`、`forbidden`、`not_found`、`method_not_allowed`、`conflict`、`throttled`、`service_unavailable`、`internal_error`）。
-4. **不在同一语义下制造同义词**：DRF 内置的 `not_authenticated` / `authentication_failed` 统一归一为 `unauthenticated`，`permission_denied` 归一为 `forbidden`。
+2. **前端或安全逻辑需要按语义分支**：例如 `session_mismatch`（登出时浏览器 Cookie 属于另一账号，需区分于普通 409）、`validation_error`（400 附带字段 `details`）、`throttled`（429 附带 `wait`）。
+3. **无 HTTP 状态码的 SSE 事件区分故障类别**：例如 `service_unavailable`（Google 503 繁忙，与用户 Key 无关）与 `internal_error`（流内意外异常兜底）。
 
-> 如果只是给用户展示一句不同的报错文案，直接用 `raise BadRequestError("...")` / `NotFoundError("...")` / `ConflictError("...")`，**不要**为此新增 `ErrorCode`。
+> 如果只是普通 400/401/403/404/405/409/500 报错，直接用 HTTP 状态码 + `{"msg": "..."}`（如 `raise BadRequestError("...")` / `NotFoundError("...")` / `ConflictError("...")`），**不要**为此新增或输出通用 `ErrorCode`。
 
 ---
 
@@ -93,7 +98,7 @@ flowchart LR
 
 ### 后端编写 View
 - **校验失败直接 `raise`**：使用 `BadRequestError`、`NotFoundError`、`ConflictError` 等，不要手写 `return Response({'result': False, 'msg': ...}, status=4xx)`，也不要写外层 `try / except Exception` 兜底 500。
-- **需要操作 Cookie 的错误响应例外**：如 [refresh_token.py](../backend/web/views/user/account/refresh_token.py) 在 401 时必须调用 `response.delete_cookie('refresh_token')`，可保留显式 `Response` 并带上 `code: ErrorCode.UNAUTHENTICATED`。
+- **需要操作 Cookie 的错误响应例外**：如 [views/account.py](../backend/web/views/account.py) 的 `RefreshTokenView` 在 401 时必须调用 `response.delete_cookie('refresh_token')`，可保留显式 `Response({'msg': ...}, status=401)`。
 - **外部服务调用**：调用 Gemini SDK 时使用 `with translate_gemini_errors():` 自动将 Key 失效、限流、免费版限制等翻译为 `GeminiKeyError`。
 - **日志脱敏**：`api_exception_handler` 记录 500 堆栈时自动经 [logging.py](../backend/web/utils/logging.py) 的 `redact_secrets()` 脱敏，且仅记录不含 query string 的 `request.path`。
 

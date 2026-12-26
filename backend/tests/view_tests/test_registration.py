@@ -22,12 +22,12 @@ def test_registration_switch():
 
         with override_settings(ALLOW_REGISTRATION=False):
             response = call_view(RegisterView, 'post', data=data)
-        assert response.data['result'] is False and not User.objects.filter(username='tmp_register_user').exists()
+        assert response.status_code == 400 and 'result' not in response.data and not User.objects.filter(username='tmp_register_user').exists()
         print("✅ 关闭时: 拒绝注册，没有创建用户")
 
         with override_settings(ALLOW_REGISTRATION=True):
             response = call_view(RegisterView, 'post', data=data)
-        assert response.data['result'] is True and User.objects.filter(username='tmp_register_user').exists(), response.data
+        assert response.status_code == 200 and 'result' not in response.data and User.objects.filter(username='tmp_register_user').exists(), response.data
         print("✅ 打开时: 注册成功")
 
         caches['throttle'].clear()

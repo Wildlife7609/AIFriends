@@ -25,7 +25,6 @@ class CharacterCreateView(APIView):
         data = parse_input(CharacterCreateInput, request.data)
         character = character_service.create_character(request.user, data)
         return Response({
-            'result': True,
             'msg': 'Character created successfully!',
             'data': {'id': character.id},
         })
@@ -38,7 +37,6 @@ class CharacterUpdateView(APIView):
         data = parse_input(CharacterUpdateInput, request.data)
         character = character_service.update_character(request.user, data)
         return Response({
-            'result': True,
             'msg': 'Character updated successfully!',
             'data': {'id': character.id},
         })
@@ -58,7 +56,7 @@ class CharacterGetSingleView(APIView):
             if only_status
             else character_detail_to_dict(character, lore_status, lore_error)
         )
-        return Response({'result': True, 'msg': 'Success', 'data': payload})
+        return Response({'msg': 'Success', 'data': payload})
 
 
 class CharacterGetListView(APIView):
@@ -71,7 +69,6 @@ class CharacterGetListView(APIView):
             request.user, query['user_id'], query['items_count']
         )
         return Response({
-            'result': True,
             'msg': 'Success',
             'user_profile': user_profile.to_dict(),
             'data': [character_card_to_dict(c) for c in characters],
@@ -84,7 +81,7 @@ class CharacterRemoveView(APIView):
     def post(self, request):
         data = parse_input(CharacterRemoveInput, request.data)
         character_service.remove_character(request.user, data['character_id'])
-        return Response({'result': True, 'msg': 'Character deleted successfully!'})
+        return Response({'msg': 'Character deleted successfully!'})
 
 
 class CharacterPreviewImageView(APIView):
@@ -93,7 +90,7 @@ class CharacterPreviewImageView(APIView):
     def post(self, request):
         data = parse_input(CharacterPreviewImageInput, request.data)
         image_base64 = character_service.generate_preview_image(request.user, data['image_prompt'])
-        return Response({'result': True, 'image_base64': image_base64})
+        return Response({'image_base64': image_base64})
 
 
 class HomepageIndexView(APIView):
@@ -104,7 +101,6 @@ class HomepageIndexView(APIView):
             search_query=query['search_query'],
         )
         return Response({
-            'result': True,
             'msg': 'Success',
             'data': [character_card_to_dict(c) for c in characters],
         })

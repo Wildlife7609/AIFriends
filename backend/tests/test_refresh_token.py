@@ -90,7 +90,10 @@ class RefreshTokenAndLogoutTests(TestCase):
         # Copied old token replayed from another browser must be rejected
         response, _ = self._refresh(cookie=first, client=Client())
         self.assertEqual(response.status_code, 401, response.content)
-        self.assertEqual(response.json()['code'], 'unauthenticated')
+        payload = response.json()
+        self.assertNotIn('result', payload)
+        self.assertNotIn('code', payload)
+        self.assertTrue(payload.get('msg'))
         self._assert_refresh_cookie_deleted(response)
 
         # Same browser continues rotating using the cookie set by the previous response

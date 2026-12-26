@@ -12,7 +12,7 @@ from web.models.character import Character, LORE_MAX_CHARS, LORE_TOO_LONG_MSG
 from web.models.user import UserProfile
 from web.services import lore_service
 from web.tasks import delete_storage_files, schedule_lore_indexing
-from web.utils.errors import AppError, BadRequestError, ErrorCode, NotFoundError
+from web.utils.errors import AppError, BadRequestError, NotFoundError
 from web.utils.gemini_key import gemini_client, get_user_gemini_key, translate_gemini_errors
 from web.utils.image_models import image_request
 from web.utils.uploads import AVATAR_SIDE, BACKGROUND_SIDE, PREVIEW_SIDE, clean_image
@@ -221,7 +221,6 @@ def remove_character(user, character_id: int) -> None:
 
 class PreviewGenerationError(AppError):
     status_code = 500
-    default_code = ErrorCode.INTERNAL_ERROR
 
 
 def generate_preview_image(user, image_prompt: str) -> str:

@@ -101,7 +101,7 @@ def test_photo_slow_failure_is_polled():
 
         # 此时 check_image 仍是 pending
         data = call_view(CheckImageView, 'get', user, query={'parent_message_id': pending['parent_message_id']}).data
-        assert data['result'] is True and data['status'] == 'pending', data
+        assert 'result' not in data and data['status'] == 'pending', data
 
         # 生图任务执行并失败
         fn, args = deferred[0]
@@ -109,7 +109,7 @@ def test_photo_slow_failure_is_polled():
             fn(*args)
 
         data = call_view(CheckImageView, 'get', user, query={'parent_message_id': pending['parent_message_id']}).data
-        assert data['result'] is True and data['status'] == 'failed' and data['code'] == 'gemini_paid_required', data
+        assert 'result' not in data and data['status'] == 'failed' and data['code'] == 'gemini_paid_required', data
         print("✅ check_image 返回 failed: gemini_paid_required")
 
         # 验证 FriendChatView 流前 400 ValidationError 经 SSERenderer 渲染后仍是合法 JSON
@@ -118,7 +118,6 @@ def test_photo_slow_failure_is_polled():
         assert bad_resp.status_code == 400
         bad_payload = json.loads(bad_resp.content)
         assert bad_payload == {
-            'result': False,
             'code': 'validation_error',
             'msg': 'message is required.',
             'details': {'message': ['message is required.']},

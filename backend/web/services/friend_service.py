@@ -67,7 +67,6 @@ Provide ONLY the final transcript. NO preambles, NO markdown formatting, NO expl
 
 class TTSSynthesisError(AppError):
     status_code = 500
-    default_code = ErrorCode.INTERNAL_ERROR
 
 
 # -- Friend CRUD ---------------------------------------------------------------

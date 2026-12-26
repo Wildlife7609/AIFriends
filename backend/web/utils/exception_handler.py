@@ -1,6 +1,6 @@
 """
 统一 DRF API 入口异常处理：
-1. 捕获应用级 AppError，标记事务回滚并输出 {"result": false, "code": ..., "msg": ...}；
+1. 捕获应用级 AppError，标记事务回滚并输出 {"msg": ...}（仅在有业务/细分语义时附带 code / details）；
 2. 复用 DRF 内置 exception_handler（保留 HTTP 状态码、响应头与回滚行为），规范化输出格式；
 3. 兜底未捕获异常为脱敏 500 JSON，记录不含敏感请求内容的错误日志；支持测试开关按需放行原始异常。
 """
@@ -10,7 +10,7 @@ import traceback
 from typing import Any
 
 from django.conf import settings
-from rest_framework.exceptions import APIException, Throttled, ValidationError
+from rest_framework.exceptions import Throttled, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import exception_handler, set_rollback
 
@@ -20,23 +20,6 @@ from web.utils.logging import redact_secrets
 logger = logging.getLogger('django')
 
 INTERNAL_ERROR_MSG = 'An internal server error occurred. Please try again later.'
-
-STATUS_DEFAULT_CODES: dict[int, str] = {
-    400: ErrorCode.BAD_REQUEST,
-    401: ErrorCode.UNAUTHENTICATED,
-    403: ErrorCode.FORBIDDEN,
-    404: ErrorCode.NOT_FOUND,
-    405: ErrorCode.METHOD_NOT_ALLOWED,
-    409: ErrorCode.CONFLICT,
-    429: ErrorCode.THROTTLED,
-}
-
-# 将 DRF 内置的同义错误码归一到项目精简契约
-DRF_CODE_ALIASES: dict[str, str] = {
-    'not_authenticated': ErrorCode.UNAUTHENTICATED,
-    'authentication_failed': ErrorCode.UNAUTHENTICATED,
-    'permission_denied': ErrorCode.FORBIDDEN,
-}
 
 
 def _extract_first_message(data: Any) -> str | None:
@@ -60,14 +43,6 @@ def _extract_first_message(data: Any) -> str | None:
             if found:
                 return found
     return None
-
-
-def _resolve_drf_code(exc: Exception, status_code: int) -> str:
-    if isinstance(exc, APIException):
-        codes = exc.get_codes()
-        if isinstance(codes, str) and codes:
-            return DRF_CODE_ALIASES.get(codes, codes)
-    return STATUS_DEFAULT_CODES.get(status_code, ErrorCode.BAD_REQUEST)
 
 
 def _sanitized_context(context: dict[str, Any] | None) -> tuple[str, str, str]:
@@ -107,7 +82,7 @@ def api_exception_handler(exc, context):
             logger.warning(
                 "AppError %s (%s) in %s (%s %s)",
                 exc.status_code,
-                exc.code,
+                exc.code or type(exc).__name__,
                 view_name,
                 method,
                 path,
@@ -118,11 +93,7 @@ def api_exception_handler(exc, context):
     if response is not None:
         if response.status_code >= 500:
             _log_server_exception(exc, context)
-            response.data = {
-                'result': False,
-                'code': ErrorCode.INTERNAL_ERROR,
-                'msg': INTERNAL_ERROR_MSG,
-            }
+            response.data = {'msg': INTERNAL_ERROR_MSG}
             return response
 
         if isinstance(exc, Throttled):
@@ -133,7 +104,6 @@ def api_exception_handler(exc, context):
                 else "Too many attempts. Please try again later."
             )
             response.data = {
-                'result': False,
                 'code': ErrorCode.THROTTLED,
                 'msg': msg,
                 'wait': wait,
@@ -142,22 +112,16 @@ def api_exception_handler(exc, context):
             details = response.data
             msg = _extract_first_message(details) or 'Invalid request.'
             response.data = {
-                'result': False,
                 'code': ErrorCode.VALIDATION_ERROR,
                 'msg': msg,
                 'details': details,
             }
         else:
-            code = _resolve_drf_code(exc, response.status_code)
             if isinstance(response.data, dict) and 'msg' in response.data:
                 msg = str(response.data['msg'])
             else:
                 msg = _extract_first_message(response.data) or 'Request failed.'
-            response.data = {
-                'result': False,
-                'code': code,
-                'msg': msg,
-            }
+            response.data = {'msg': msg}
         return response
 
     if getattr(settings, 'API_PROPAGATE_UNHANDLED_EXCEPTIONS', False):
@@ -165,11 +129,4 @@ def api_exception_handler(exc, context):
 
     set_rollback()
     _log_server_exception(exc, context)
-    return Response(
-        {
-            'result': False,
-            'code': ErrorCode.INTERNAL_ERROR,
-            'msg': INTERNAL_ERROR_MSG,
-        },
-        status=500,
-    )
+    return Response({'msg': INTERNAL_ERROR_MSG}, status=500)

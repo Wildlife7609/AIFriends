@@ -53,7 +53,7 @@ class _ExceptionTestView(APIView):
 
 class _IntegrationConflictView(_ExceptionTestView):
     def post(self, request):
-        raise ConflictError('Already linked.', ErrorCode.CONFLICT)
+        raise ConflictError('Already linked.', ErrorCode.SESSION_MISMATCH)
 
 
 urlpatterns = [
@@ -82,39 +82,44 @@ class _ExceptionHandlerTestMixin:
         request = self.factory.get('/api/test/')
         return RaiseView.as_view()(request)
 
-    def assertErrorPayload(self, data, code, msg, **extra):
-        self.assertIs(data['result'], False)
-        self.assertEqual(
-            data,
-            {'result': False, 'code': code, 'msg': msg, **extra},
-        )
+    def assertErrorPayload(self, data, msg, *, code=None, **extra):
+        expected = {'msg': msg, **extra}
+        if code is not None:
+            expected['code'] = code
+        self.assertNotIn('result', data)
+        if code is None:
+            self.assertNotIn('code', data)
+        self.assertEqual(data, expected)
 
-    def assertErrorResponse(self, response, status, code, msg, **extra):
+    def assertErrorResponse(self, response, status, msg, *, code=None, **extra):
         self.assertEqual(response.status_code, status)
-        self.assertErrorPayload(response.data, code, msg, **extra)
+        self.assertErrorPayload(response.data, msg, code=code, **extra)
 
 
 class AppErrorTypesTest(SimpleTestCase):
-    def test_http_semantic_subclasses_have_fixed_status_and_default_code(self):
+    def test_http_semantic_subclasses_have_fixed_status_and_optional_code(self):
         cases = [
-            (BadRequestError, 'bad', 400, ErrorCode.BAD_REQUEST),
-            (NotFoundError, 'missing', 404, ErrorCode.NOT_FOUND),
-            (ConflictError, 'conflict', 409, ErrorCode.CONFLICT),
+            (BadRequestError, 'bad', 400),
+            (NotFoundError, 'missing', 404),
+            (ConflictError, 'conflict', 409),
         ]
-        for error_cls, msg, expected_status, expected_code in cases:
+        for error_cls, msg, expected_status in cases:
             exc = error_cls(msg)
             with self.subTest(error=error_cls.__name__):
                 self.assertIsInstance(exc, AppError)
                 self.assertEqual(exc.status_code, expected_status)
-                self.assertEqual(exc.code, expected_code)
+                self.assertIsNone(exc.code)
                 payload = exc.to_payload()
-                self.assertIs(payload['result'], False)
-                self.assertEqual(
-                    payload,
-                    {'result': False, 'code': expected_code, 'msg': exc.msg},
-                )
+                self.assertEqual(payload, {'msg': exc.msg})
 
-    def test_rejects_empty_code_and_invalid_msg(self):
+        coded = ConflictError('Wrong account.', ErrorCode.SESSION_MISMATCH)
+        self.assertEqual(coded.code, ErrorCode.SESSION_MISMATCH)
+        self.assertEqual(
+            coded.to_payload(),
+            {'code': ErrorCode.SESSION_MISMATCH, 'msg': 'Wrong account.'},
+        )
+
+    def test_rejects_invalid_code_and_invalid_msg(self):
         for bad_msg in ('', '   ', None, 123):
             with self.subTest(msg=bad_msg), self.assertRaises(ValueError):
                 BadRequestError(bad_msg)
@@ -125,11 +130,12 @@ class AppErrorTypesTest(SimpleTestCase):
 
         # Swapping (code, msg) order is caught at runtime because 'bad' is not an ErrorCode.
         with self.assertRaises(TypeError):
-            BadRequestError(ErrorCode.BAD_REQUEST, 'bad')
+            BadRequestError(ErrorCode.SESSION_MISMATCH, 'bad')
 
-        # Base AppError has no default_code so omitting code raises TypeError.
-        with self.assertRaises(TypeError):
-            AppError('Missing code.')
+        # Base AppError allows omitting code for plain status-driven errors.
+        plain = AppError('Plain error.')
+        self.assertIsNone(plain.code)
+        self.assertEqual(plain.to_payload(), {'msg': 'Plain error.'})
 
     def test_gemini_key_error_inherits_app_error_and_maps_status(self):
         self.assertIsInstance(key_missing(), AppError)
@@ -142,34 +148,39 @@ class AppErrorTypesTest(SimpleTestCase):
         mapped = GeminiKeyError('Billing required.', ErrorCode.GEMINI_PAID_REQUIRED)
         self.assertEqual(mapped.status_code, 402)
         self.assertEqual(mapped.status, 402)
-        payload = mapped.to_payload()
-        self.assertIs(payload['result'], False)
         self.assertEqual(
-            payload,
-            {'result': False, 'code': 'gemini_paid_required', 'msg': 'Billing required.'},
+            mapped.to_payload(),
+            {'code': 'gemini_paid_required', 'msg': 'Billing required.'},
         )
 
     def test_invalid_upload_inherits_bad_request_error(self):
         exc = InvalidUpload('Image too large.')
         self.assertIsInstance(exc, BadRequestError)
         self.assertEqual(exc.status_code, 400)
-        self.assertEqual(exc.code, ErrorCode.BAD_REQUEST)
+        self.assertIsNone(exc.code)
         self.assertEqual(exc.msg, 'Image too large.')
 
 
 class ApiExceptionHandlerTest(_ExceptionHandlerTestMixin, SimpleTestCase):
     def test_handles_app_error(self):
-        response = self._dispatch_exception(
-            ConflictError('Already linked.', ErrorCode.CONFLICT)
-        )
+        plain_response = self._dispatch_exception(ConflictError('Already linked.'))
+        self.assertErrorResponse(plain_response, 409, 'Already linked.')
 
-        self.assertErrorResponse(response, 409, ErrorCode.CONFLICT, 'Already linked.')
+        coded_response = self._dispatch_exception(
+            ConflictError('Wrong account.', ErrorCode.SESSION_MISMATCH)
+        )
+        self.assertErrorResponse(
+            coded_response,
+            409,
+            'Wrong account.',
+            code=ErrorCode.SESSION_MISMATCH,
+        )
 
     def test_handles_gemini_key_error_directly_through_entry_handler(self):
         exc = paid_required()
         response = self._dispatch_exception(exc)
 
-        self.assertErrorResponse(response, 402, ErrorCode.GEMINI_PAID_REQUIRED, exc.msg)
+        self.assertErrorResponse(response, 402, exc.msg, code=ErrorCode.GEMINI_PAID_REQUIRED)
 
     def test_business_503_preserves_public_message_and_logs_warning(self):
         exc = service_unavailable()
@@ -179,11 +190,20 @@ class ApiExceptionHandlerTest(_ExceptionHandlerTestMixin, SimpleTestCase):
         self.assertErrorResponse(
             response,
             503,
-            ErrorCode.SERVICE_UNAVAILABLE,
             exc.msg,
+            code=ErrorCode.SERVICE_UNAVAILABLE,
         )
         joined_logs = '\n'.join(logs.output)
         self.assertIn('AppError 503 (service_unavailable)', joined_logs)
+
+        class UpstreamImageError(AppError):
+            status_code = 502
+
+        with self.assertLogs('django', level='WARNING') as codeless_logs:
+            codeless_response = self._dispatch_exception(UpstreamImageError('Image backend failed.'))
+
+        self.assertErrorResponse(codeless_response, 502, 'Image backend failed.')
+        self.assertIn('AppError 502 (UpstreamImageError)', '\n'.join(codeless_logs.output))
 
     def test_drf_throttled_preserves_retry_after_header(self):
         response = self._dispatch_exception(Throttled(wait=12.2))
@@ -192,8 +212,8 @@ class ApiExceptionHandlerTest(_ExceptionHandlerTestMixin, SimpleTestCase):
         self.assertErrorResponse(
             response,
             429,
-            ErrorCode.THROTTLED,
             'Too many attempts. Please wait 13 seconds and try again.',
+            code=ErrorCode.THROTTLED,
             wait=13,
         )
 
@@ -204,17 +224,17 @@ class ApiExceptionHandlerTest(_ExceptionHandlerTestMixin, SimpleTestCase):
                 self.assertErrorResponse(
                     response,
                     429,
-                    ErrorCode.THROTTLED,
                     'Too many attempts. Please try again later.',
+                    code=ErrorCode.THROTTLED,
                     wait=expected_wait,
                 )
 
     def test_drf_403_permission_denied_and_401_to_403_downgrade(self):
         response = self._dispatch_exception(PermissionDenied('Staff only.'))
-        self.assertErrorResponse(response, 403, ErrorCode.FORBIDDEN, 'Staff only.')
+        self.assertErrorResponse(response, 403, 'Staff only.')
 
         # When an authenticator returns no WWW-Authenticate header (e.g. SessionAuthentication),
-        # DRF downgrades NotAuthenticated from 401 to 403 while we normalize code to 'unauthenticated'.
+        # DRF downgrades NotAuthenticated from 401 to 403.
         class _NoHeaderAuth(BaseAuthentication):
             def authenticate(self, request):
                 return None
@@ -232,7 +252,6 @@ class ApiExceptionHandlerTest(_ExceptionHandlerTestMixin, SimpleTestCase):
         self.assertErrorResponse(
             downgraded,
             403,
-            ErrorCode.UNAUTHENTICATED,
             'Authentication credentials were not provided.',
         )
 
@@ -248,7 +267,7 @@ class ApiExceptionHandlerTest(_ExceptionHandlerTestMixin, SimpleTestCase):
         response = ProtectedView.as_view()(self.factory.get('/api/test/protected/'))
 
         self.assertEqual(response['WWW-Authenticate'], 'Bearer realm="api"')
-        self.assertErrorResponse(response, 401, ErrorCode.UNAUTHENTICATED, 'Invalid token.')
+        self.assertErrorResponse(response, 401, 'Invalid token.')
 
     def test_drf_405_preserves_allow_header(self):
         class PostOnlyView(_ExceptionTestView):
@@ -259,8 +278,9 @@ class ApiExceptionHandlerTest(_ExceptionHandlerTestMixin, SimpleTestCase):
 
         self.assertEqual(response.status_code, 405)
         self.assertIn('POST', response['Allow'])
-        self.assertIs(response.data['result'], False)
-        self.assertEqual(response.data['code'], ErrorCode.METHOD_NOT_ALLOWED)
+        self.assertNotIn('result', response.data)
+        self.assertNotIn('code', response.data)
+        self.assertIn('msg', response.data)
 
     def test_drf_validation_error_normalizes_msg_and_details(self):
         response = self._dispatch_exception(
@@ -272,8 +292,8 @@ class ApiExceptionHandlerTest(_ExceptionHandlerTestMixin, SimpleTestCase):
         self.assertEqual(response.status_code, 400)
         self.assertErrorPayload(
             payload,
-            ErrorCode.VALIDATION_ERROR,
             'Must be at least 8 characters.',
+            code=ErrorCode.VALIDATION_ERROR,
             details={'detail': [], 'password': ['Must be at least 8 characters.']},
         )
 
@@ -286,15 +306,15 @@ class ApiExceptionHandlerTest(_ExceptionHandlerTestMixin, SimpleTestCase):
         self.assertEqual(response.status_code, 400)
         self.assertErrorPayload(
             payload,
-            ErrorCode.VALIDATION_ERROR,
             'Enter a valid email address.',
+            code=ErrorCode.VALIDATION_ERROR,
             details=nested,
         )
 
     def test_django_http404_normalized(self):
         response = self._dispatch_exception(Http404('Item missing.'))
 
-        self.assertErrorResponse(response, 404, ErrorCode.NOT_FOUND, 'Item missing.')
+        self.assertErrorResponse(response, 404, 'Item missing.')
 
     @override_settings(API_PROPAGATE_UNHANDLED_EXCEPTIONS=True)
     def test_unhandled_exception_propagates_when_debug_switch_enabled(self):
@@ -312,7 +332,7 @@ class ApiExceptionHandlerTest(_ExceptionHandlerTestMixin, SimpleTestCase):
         self.assertEqual(response.status_code, 409)
         self.assertIn('application/json', response['Content-Type'])
         payload = json.loads(response.content)
-        self.assertErrorPayload(payload, ErrorCode.CONFLICT, 'Already linked.')
+        self.assertErrorPayload(payload, 'Already linked.', code=ErrorCode.SESSION_MISMATCH)
 
 
 class ExceptionLoggingTest(_ExceptionHandlerTestMixin, SimpleTestCase):
@@ -327,7 +347,7 @@ class ExceptionLoggingTest(_ExceptionHandlerTestMixin, SimpleTestCase):
                 APIException('Database connection failed: password=db_secret_999')
             )
 
-        self.assertErrorResponse(resp500, 500, ErrorCode.INTERNAL_ERROR, INTERNAL_ERROR_MSG)
+        self.assertErrorResponse(resp500, 500, INTERNAL_ERROR_MSG)
         self.assertNotIn('db_secret_999', str(resp500.data))
         self.assertNotIn('db_secret_999', '\n'.join(logs500.output))
         self.assertIn('[REDACTED]', '\n'.join(logs500.output))
@@ -335,7 +355,7 @@ class ExceptionLoggingTest(_ExceptionHandlerTestMixin, SimpleTestCase):
         with self.assertLogs('django', level='ERROR') as logs502:
             resp502 = self._dispatch_exception(UpstreamGatewayError())
 
-        self.assertErrorResponse(resp502, 502, ErrorCode.INTERNAL_ERROR, INTERNAL_ERROR_MSG)
+        self.assertErrorResponse(resp502, 502, INTERNAL_ERROR_MSG)
         self.assertNotIn('gw_secret_888', '\n'.join(logs502.output))
 
     def test_unhandled_500_sanitizes_response_and_logs_without_secrets(self):
@@ -352,7 +372,7 @@ class ExceptionLoggingTest(_ExceptionHandlerTestMixin, SimpleTestCase):
         with self.assertLogs('django', level='ERROR') as logs:
             response = CrashView.as_view()(request)
 
-        self.assertErrorResponse(response, 500, ErrorCode.INTERNAL_ERROR, INTERNAL_ERROR_MSG)
+        self.assertErrorResponse(response, 500, INTERNAL_ERROR_MSG)
         self.assertNotIn('db_secret_leak_xyz', str(response.data))
         self.assertNotIn('RuntimeError', str(response.data))
 
@@ -379,7 +399,7 @@ class ExceptionLoggingTest(_ExceptionHandlerTestMixin, SimpleTestCase):
         with self.assertLogs('django', level='ERROR') as logs:
             response = SecretLeakCrashView.as_view()(request)
 
-        self.assertErrorResponse(response, 500, ErrorCode.INTERNAL_ERROR, INTERNAL_ERROR_MSG)
+        self.assertErrorResponse(response, 500, INTERNAL_ERROR_MSG)
         joined_logs = '\n'.join(logs.output)
         self.assertIn('SecretLeakCrashView', joined_logs)
         self.assertIn('[REDACTED]', joined_logs)
@@ -393,7 +413,7 @@ class ExceptionLoggingTest(_ExceptionHandlerTestMixin, SimpleTestCase):
         ) as logs:
             response = self._dispatch_exception(RuntimeError('raw_secret_value_should_never_log'))
 
-        self.assertErrorResponse(response, 500, ErrorCode.INTERNAL_ERROR, INTERNAL_ERROR_MSG)
+        self.assertErrorResponse(response, 500, INTERNAL_ERROR_MSG)
         joined_logs = '\n'.join(logs.output)
         self.assertIn('RuntimeError: Traceback unavailable.', joined_logs)
         self.assertNotIn('raw_secret_value_should_never_log', joined_logs)
@@ -434,13 +454,13 @@ class ExceptionRollbackTest(_ExceptionHandlerTestMixin, TestCase):
             def post(self, request):
                 user = User.objects.create(username='rollback_app_error_user')
                 created_ids.append(user.pk)
-                raise ConflictError('Conflict after write.', ErrorCode.CONFLICT)
+                raise ConflictError('Conflict after write.')
 
         request = self.factory.post('/api/test/atomic-app-error/')
         with patch.dict(connection.settings_dict, {'ATOMIC_REQUESTS': True}):
             with transaction.atomic():
                 response = WriteThenAppErrorView.as_view()(request)
-                self.assertErrorResponse(response, 409, ErrorCode.CONFLICT, 'Conflict after write.')
+                self.assertErrorResponse(response, 409, 'Conflict after write.')
                 self.assertTrue(transaction.get_rollback())
 
         self.assertEqual(len(created_ids), 1)
@@ -464,7 +484,7 @@ class ExceptionRollbackTest(_ExceptionHandlerTestMixin, TestCase):
         ):
             with transaction.atomic():
                 response = WriteThenCrashView.as_view()(request)
-                self.assertErrorResponse(response, 500, ErrorCode.INTERNAL_ERROR, INTERNAL_ERROR_MSG)
+                self.assertErrorResponse(response, 500, INTERNAL_ERROR_MSG)
                 self.assertTrue(transaction.get_rollback())
 
         self.assertEqual(len(created_ids), 1)
@@ -486,8 +506,8 @@ class ExceptionRollbackTest(_ExceptionHandlerTestMixin, TestCase):
                 self.assertErrorResponse(
                     response,
                     400,
-                    ErrorCode.VALIDATION_ERROR,
                     'Invalid value.',
+                    code=ErrorCode.VALIDATION_ERROR,
                     details={'field': ['Invalid value.']},
                 )
                 self.assertTrue(transaction.get_rollback())
@@ -517,10 +537,10 @@ class ExceptionRollbackTest(_ExceptionHandlerTestMixin, TestCase):
         ), self.assertLogs('django', level='ERROR'):
             response = CharacterCreateView.as_view()(request)
 
-        self.assertErrorResponse(response, 500, ErrorCode.INTERNAL_ERROR, INTERNAL_ERROR_MSG)
+        self.assertErrorResponse(response, 500, INTERNAL_ERROR_MSG)
         self.assertFalse(Character.objects.filter(name='RollbackChar').exists())
 
-    def test_character_create_invalid_upload_propagates_with_code(self):
+    def test_character_create_invalid_upload_propagates_without_generic_code(self):
         user = User.objects.create_user(username='invalid_upload_char_user', password='password123')
         fake_photo = SimpleUploadedFile('avatar.jpg', b'not-an-image', content_type='image/jpeg')
         fake_bg = SimpleUploadedFile('bg.jpg', b'not-an-image', content_type='image/jpeg')
@@ -544,7 +564,6 @@ class ExceptionRollbackTest(_ExceptionHandlerTestMixin, TestCase):
         self.assertErrorResponse(
             response,
             400,
-            ErrorCode.BAD_REQUEST,
             'Photo must be a JPEG, PNG, WebP or GIF image.',
         )
 
@@ -556,7 +575,7 @@ class ExceptionRollbackTest(_ExceptionHandlerTestMixin, TestCase):
 
         quota_response = QuotaView.as_view()(self.factory.get('/api/test/gemini-quota/'))
         self.assertEqual(quota_response.status_code, 429)
-        self.assertIs(quota_response.data['result'], False)
+        self.assertNotIn('result', quota_response.data)
         self.assertEqual(quota_response.data['code'], ErrorCode.GEMINI_QUOTA_EXCEEDED)
 
         class UnknownView(_ExceptionTestView):
@@ -566,5 +585,5 @@ class ExceptionRollbackTest(_ExceptionHandlerTestMixin, TestCase):
 
         with self.assertLogs('django', level='ERROR') as logs:
             unknown_response = UnknownView.as_view()(self.factory.get('/api/test/gemini-unknown/'))
-        self.assertErrorResponse(unknown_response, 500, ErrorCode.INTERNAL_ERROR, INTERNAL_ERROR_MSG)
+        self.assertErrorResponse(unknown_response, 500, INTERNAL_ERROR_MSG)
         self.assertNotIn('abc123', '\n'.join(logs.output))

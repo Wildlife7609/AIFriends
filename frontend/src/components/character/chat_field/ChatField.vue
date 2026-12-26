@@ -206,7 +206,7 @@ function handleImagePending(parentMessageId) {
         try {
             const data = await checkMessageImage(parentMessageId)
             if (finished) return // another poll already handled the result
-            if (data?.result && data.status === 'ready') {
+            if (data?.status === 'ready') {
                 console.log("📸 [handleImagePending] Image ready!", data.message)
                 stop()
                 const imageMsg = {
@@ -219,7 +219,7 @@ function handleImagePending(parentMessageId) {
                 // Swap in place so the photo appears where the placeholder was
                 if (!replaceImagePlaceholder(parentMessageId, imageMsg)) handlePushBackMessage(imageMsg)
                 chatHistoryRef.value?.scrollToBottom()
-            } else if (data?.result && data.status === 'failed') {
+            } else if (data?.status === 'failed') {
                 // 生图失败：移除占位；若已由全局横幅接管，不再在对话里重复插入错误提示
                 stop()
                 replaceImagePlaceholder(parentMessageId, null)
