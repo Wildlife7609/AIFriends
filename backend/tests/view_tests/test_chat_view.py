@@ -336,6 +336,7 @@ def test_realtime_thread_pool_runs_photo_generation():
     （这里不包 transaction.atomic 回滚，而是真正提交并在 finally 里删掉临时用户，确保子线程能看到记录。）
     """
     print("=== Testing Realtime Thread Pool ===")
+    User.objects.filter(username='tmp_chat_realtime_pool').delete()
     user, friend = _setup('tmp_chat_realtime_pool')
     storage = InMemoryStorage()
     try:
