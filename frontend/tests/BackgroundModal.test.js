@@ -70,7 +70,7 @@ describe('BackgroundModal generator', () => {
         await flushPromises()
         expect(generator(wrapper)).toMatchObject({ words: 'a sunny street in Lisbon', preview: true })
 
-        api.post.mockResolvedValueOnce({ data: { data: { preset: 'custom', veil: null, image: '/media/user/backgrounds/1_x.jpg' } } })
+        api.post.mockResolvedValueOnce({ data: { result: true, data: { preset: 'custom', veil: null, image: '/media/user/backgrounds/1_x.jpg' } } })
         await button(wrapper, 'Use as background').trigger('click')
         await flushPromises()
         const [, form] = api.post.mock.calls[1]

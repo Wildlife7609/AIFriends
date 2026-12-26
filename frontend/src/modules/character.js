@@ -3,6 +3,7 @@
  * and HTTP API calls with normalized responses.
  */
 import api from '@/js/http/api.js'
+import { assertOk } from '@/modules/common.js'
 
 export const CHARACTER_ERROR_FIELDS = ['name', 'profile', 'photo', 'background_image', 'lore_text']
 
@@ -92,15 +93,6 @@ export function buildUpdateFormData(characterId, character, { photoFile, bgFile,
 }
 
 // -- API & Responses ----------------------------------------------------------
-
-function assertOk(data, fallbackMsg) {
-    if (data?.result !== true) {
-        const err = new Error(data?.msg || fallbackMsg)
-        err.isApiError = true
-        throw err
-    }
-    return data
-}
 
 export async function createCharacter(character, files) {
     const formData = buildCreateFormData(character, files)

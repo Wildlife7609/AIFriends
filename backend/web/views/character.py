@@ -13,8 +13,8 @@ from web.serializers.character import (
     character_card_to_dict,
     character_detail_to_dict,
     character_status_to_dict,
-    parse_input,
 )
+from web.serializers.common import parse_input
 from web.services import character_service
 
 

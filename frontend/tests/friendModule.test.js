@@ -10,6 +10,7 @@ vi.mock('@/js/http/api.js', () => ({
 import api from '@/js/http/api.js'
 import {
     auditionVoice,
+    checkMessageImage,
     getChatHistory,
     getOrCreateFriend,
     listFriends,
@@ -70,5 +71,26 @@ describe('friend domain module', () => {
 
         api.post.mockResolvedValueOnce({ data: { result: false, msg: 'TTS failed' } })
         await expect(synthesizeMessageAudio('ai-99')).rejects.toThrow('TTS failed')
+    })
+
+    it('handles checkMessageImage, default mp3 MIME, missing audition audio, and malformed responses', async () => {
+        api.get.mockResolvedValueOnce({ data: { result: true, status: 'pending' } })
+        await expect(checkMessageImage(77)).resolves.toEqual({ result: true, status: 'pending' })
+        expect(api.get).toHaveBeenCalledWith('/api/friend/message/check_image/', {
+            params: { parent_message_id: 77 },
+        })
+
+        api.post.mockResolvedValueOnce({ data: { result: true, audio: 'MP3DATA' } })
+        await expect(auditionVoice({ text: 'hi', voiceId: 'Kore', gender: 'female' }))
+            .resolves.toBe('data:audio/mpeg;base64,MP3DATA')
+
+        api.post.mockResolvedValueOnce({ data: { result: true } })
+        await expect(auditionVoice({ text: 'hi', voiceId: 'Kore', gender: 'female' })).resolves.toBeNull()
+
+        api.get.mockResolvedValueOnce({ data: '<html>error</html>' })
+        await expect(listFriends()).rejects.toMatchObject({
+            message: 'Failed to load friends.',
+            isApiError: true,
+        })
     })
 })

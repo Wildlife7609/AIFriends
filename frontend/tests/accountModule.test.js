@@ -11,6 +11,7 @@ vi.mock('@/js/http/api.js', () => ({
 import api from '@/js/http/api.js'
 import {
     generateBackground,
+    getUserInfo,
     initGoogleConnect,
     saveGeminiKey,
     updateProfile,
@@ -60,6 +61,25 @@ describe('account domain module', () => {
         expect(formData.get('username')).toBe('alice')
         expect(formData.get('profile')).toBe('hi')
         expect(formData.get('photo')).toBe(photo)
+
+        api.post.mockResolvedValueOnce({ data: { result: true, data: { username: 'alice' } } })
+        await updateProfile({ username: 'alice', profile: 'hi' })
+        const [, formWithoutPhoto] = api.post.mock.calls[1]
+        expect(formWithoutPhoto.has('photo')).toBe(false)
+    })
+
+    it('rejects malformed or non-JSON 200 responses via assertOk', async () => {
+        api.get.mockResolvedValueOnce({ data: '<!doctype html>' })
+        await expect(getUserInfo()).rejects.toMatchObject({
+            message: 'Could not fetch user info.',
+            isApiError: true,
+        })
+
+        api.get.mockResolvedValueOnce({ data: {} })
+        await expect(getUserInfo()).rejects.toMatchObject({
+            message: 'Could not fetch user info.',
+            isApiError: true,
+        })
     })
 
     it('passes suppressGlobalBanner when saving Gemini API key', async () => {

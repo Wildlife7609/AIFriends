@@ -3,15 +3,7 @@
  * client-side form validation, request building, and HTTP API calls.
  */
 import api from '@/js/http/api.js'
-
-function assertOk(data, fallbackMsg) {
-    if (!data || data.result === false) {
-        const err = new Error(data?.msg || fallbackMsg)
-        err.isApiError = true
-        throw err
-    }
-    return data
-}
+import { assertOk } from '@/modules/common.js'
 
 // -- Validation ---------------------------------------------------------------
 
@@ -190,7 +182,7 @@ export async function generateBackground({ style, description = '', quality = 'f
         description: description.trim(),
         quality,
     })
-    if (data?.result !== false && data?.image_base64) {
+    if (data?.result === true && data?.image_base64) {
         return data.image_base64
     }
     const err = new Error(data?.msg || 'Failed to generate background.')

@@ -67,9 +67,3 @@ def clean_image(uploaded, label: str, max_side: int, field: str | None = None) -
         _fail(f"{label} must be a JPEG, PNG, WebP or GIF image.")
     # 扩展名由我们决定，upload_to 会据此生成存储路径
     return ContentFile(buffer.getvalue(), name=f'upload.{ext}')
-
-
-def cleaned_upload(request, field: str, label: str, max_side: int) -> ContentFile | None:
-    """The cleaned image for request.FILES[field], or None if that field wasn't uploaded."""
-    uploaded = request.FILES.get(field)
-    return clean_image(uploaded, label, max_side, field=field) if uploaded else None

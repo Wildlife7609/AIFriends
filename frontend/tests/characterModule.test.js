@@ -11,10 +11,14 @@ import api from '@/js/http/api.js'
 import {
     buildCreateFormData,
     buildUpdateFormData,
+    createCharacter,
     getCharacter,
+    getCharacterLoreStatus,
+    listHomepageCharacters,
     listSpaceCharacters,
     previewCharacterImage,
     removeCharacter,
+    updateCharacter,
     validateCharacterForm,
 } from '@/modules/character.js'
 
@@ -118,6 +122,33 @@ describe('FormData builders & API adapters', () => {
         await expect(previewCharacterImage('portrait')).rejects.toMatchObject({
             message: 'Failed to generate preview image.',
             isApiError: true,
+        })
+    })
+
+    it('covers createCharacter, updateCharacter, getCharacterLoreStatus, and listHomepageCharacters', async () => {
+        const photoFile = new File(['p'], 'a.png', { type: 'image/png' })
+        const bgFile = new File(['b'], 'b.png', { type: 'image/png' })
+
+        api.post.mockResolvedValueOnce({ data: { result: true, data: { id: 10 } } })
+        await expect(createCharacter({ name: 'Mika', profile: 'Bio', is_public: false, tts_preset: {} }, { photoFile, bgFile }))
+            .resolves.toEqual({ id: 10 })
+        expect(api.post.mock.calls[0][0]).toBe('/api/create/character/create/')
+
+        api.post.mockResolvedValueOnce({ data: { result: true, data: { id: 10 } } })
+        await expect(updateCharacter(10, { name: 'Mika', profile: 'Bio', is_public: true, tts_preset: {} }, {}))
+            .resolves.toEqual({ id: 10 })
+        expect(api.post.mock.calls[1][0]).toBe('/api/create/character/update/')
+
+        api.get.mockResolvedValueOnce({ data: { result: true, data: { id: 10, lore_status: 'success', lore_error: '' } } })
+        await expect(getCharacterLoreStatus(10)).resolves.toEqual({ id: 10, lore_status: 'success', lore_error: '' })
+        expect(api.get).toHaveBeenCalledWith('/api/create/character/get_single/', {
+            params: { character_id: 10, only_status: 'true' },
+        })
+
+        api.get.mockResolvedValueOnce({ data: { result: true, data: [{ id: 1 }] } })
+        await expect(listHomepageCharacters(20, 'mika')).resolves.toEqual([{ id: 1 }])
+        expect(api.get).toHaveBeenLastCalledWith('/api/homepage/index/', {
+            params: { items_count: 20, search_query: 'mika' },
         })
     })
 })

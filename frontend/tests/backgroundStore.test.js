@@ -45,7 +45,7 @@ describe('background store', () => {
     it('saves a logged-in change to the account, and undoes it if saving fails', async () => {
         useUserStore().setAccessToken('token')
         const store = useBackgroundStore()
-        api.post.mockResolvedValueOnce({ data: { data: { preset: 'cyber', veil: null, image: '' } } })
+        api.post.mockResolvedValueOnce({ data: { result: true, data: { preset: 'cyber', veil: null, image: '' } } })
         await store.update({ preset: 'cyber' })
         expect(api.post).toHaveBeenCalledWith('/api/user/background/', { preset: 'cyber' })
         expect(store.preset).toBe('cyber')

@@ -112,12 +112,17 @@ def test_photo_slow_failure_is_polled():
         assert data['result'] is True and data['status'] == 'failed' and data['code'] == 'gemini_paid_required', data
         print("✅ check_image 返回 failed: gemini_paid_required")
 
-        # 验证 FriendChatView 流前 400 AppError 经 SSERenderer 渲染后仍是合法 JSON
+        # 验证 FriendChatView 流前 400 ValidationError 经 SSERenderer 渲染后仍是合法 JSON
         bad_resp = call_view(FriendChatView, 'post', user, data={'friend_id': friend.id, 'message': '   '})
         bad_resp.render()
         assert bad_resp.status_code == 400
         bad_payload = json.loads(bad_resp.content)
-        assert bad_payload == {'result': False, 'code': 'bad_request', 'msg': 'message is required.'}, bad_payload
+        assert bad_payload == {
+            'result': False,
+            'code': 'validation_error',
+            'msg': 'message is required.',
+            'details': {'message': ['message is required.']},
+        }, bad_payload
         transaction.set_rollback(True)
 
 

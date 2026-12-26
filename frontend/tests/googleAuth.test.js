@@ -51,7 +51,7 @@ describe('Google account flows', () => {
     it('asks Google-only users for their selectable username to delete', async () => {
         const user = useUserStore()
         user.setUserInfo({ user_id: 1, username: 'google_fixture', has_usable_password: false })
-        api.get.mockResolvedValue({ data: { data: { characters: 0, others_chats: 0 } } })
+        api.get.mockResolvedValue({ data: { result: true, data: { characters: 0, others_chats: 0 } } })
         api.post.mockResolvedValue({ data: { result: true } })
         ask.mockResolvedValue(true)
         const wrapper = mount(DeleteAccount, options)

@@ -32,6 +32,16 @@ class OptionalNonBlankCharField(serializers.CharField):
         return dictionary.get(self.field_name, serializers.empty)
 
 
+class OptionalChoiceField(serializers.ChoiceField):
+    """
+    ChoiceField safe for partial updates over multipart/form-data: omitted keys are
+    skipped, while explicitly sent empty strings still fail `invalid_choice` validation.
+    """
+
+    def get_value(self, dictionary):
+        return dictionary.get(self.field_name, serializers.empty)
+
+
 class ForgivingOffsetField(serializers.Field):
     """Pagination offset/cursor query param: coerces invalid or negative values to 0."""
 

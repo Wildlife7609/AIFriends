@@ -36,18 +36,21 @@ async function handleRegister() {
     }
 
     isLoading.value = true
+    let authData
     try {
-        const authData = await register({ username: username.value, password: password.value })
-        user.setAccessToken(authData.access_token)
-        user.setUserInfo(authData)
-        // A new account keeps the background picked before signing up
-        background.update({ preset: background.preset, veil: background.veil }).catch(() => {})
-        await router.push({ name: 'homepage' })
+        authData = await register({ username: username.value, password: password.value })
     } catch (error) {
         applyApiError(error, ['username', 'password'])
+        return
     } finally {
         isLoading.value = false
     }
+
+    user.setAccessToken(authData.access_token)
+    user.setUserInfo(authData)
+    // A new account keeps the background picked before signing up
+    background.update({ preset: background.preset, veil: background.veil }).catch(() => {})
+    await router.push({ name: 'homepage' })
 }
 </script>
 

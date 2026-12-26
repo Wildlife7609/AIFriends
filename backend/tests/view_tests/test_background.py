@@ -70,9 +70,11 @@ def test_background_settings():
         assert data['preset'] == 'cats' and data['veil'] == 60, data
         print("✅ 选预设 cats、纱 60%: 已保存")
 
-        for bad in ({'preset': 'nope'}, {'preset': 'auto'}, {'preset': 'custom'}, {'veil': -5}, {'veil': 95}, {'veil': 'thick'}):
+        for bad in ({'preset': ''}, {'preset': 'nope'}, {'preset': 'auto'}, {'preset': 'custom'}, {'veil': -5}, {'veil': 95}, {'veil': 'thick'}):
             response = call_view(BackgroundView, 'post', user, bad)
             assert response.status_code == 400, (bad, response.data)
+        multipart_empty = _upload(user, preset='')
+        assert multipart_empty.status_code == 400, multipart_empty.data
         profile = UserProfile.objects.get(user=user)
         assert (profile.background_preset, profile.background_veil) == ('cats', 60)
         print("✅ 未知预设、没图选 custom、纱超出 0–90 或不是数字: 都是 400，设置不变")

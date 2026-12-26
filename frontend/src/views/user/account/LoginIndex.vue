@@ -45,17 +45,20 @@ async function handleLogin() {
     }
 
     isLoading.value = true
+    let authData
     try {
-        const authData = await login({ username: username.value, password: password.value })
-        user.setAccessToken(authData.access_token)
-        user.setUserInfo(authData)
-        background.load().catch(() => { })  // the account's background replaces this device's
-        await router.push({ name: 'homepage' })
+        authData = await login({ username: username.value, password: password.value })
     } catch (error) {
         applyApiError(error, ['username', 'password'])
+        return
     } finally {
         isLoading.value = false
     }
+
+    user.setAccessToken(authData.access_token)
+    user.setUserInfo(authData)
+    background.load().catch(() => { })  // the account's background replaces this device's
+    await router.push({ name: 'homepage' })
 }
 </script>
 

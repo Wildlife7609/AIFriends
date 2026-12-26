@@ -7,6 +7,7 @@ Business rules that depend on DB state, passwords, or external APIs live in
 """
 from rest_framework import serializers
 from web.models.user import UserGeminiKey
+from web.serializers.common import OptionalChoiceField
 from web.utils.backgrounds import DESCRIPTION_MAX, PRESETS, QUALITIES, STYLES, VEIL_MAX, VEIL_MIN
 
 
@@ -149,7 +150,7 @@ class GeminiKeyInput(serializers.Serializer):
 
 class BackgroundUpdateInput(serializers.Serializer):
     image = serializers.FileField(required=False, allow_null=True, allow_empty_file=True)
-    preset = serializers.ChoiceField(
+    preset = OptionalChoiceField(
         choices=list(PRESETS),
         required=False,
         error_messages={'invalid_choice': 'Unknown background.'},

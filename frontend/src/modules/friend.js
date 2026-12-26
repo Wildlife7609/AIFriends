@@ -2,15 +2,7 @@
  * Friend & Message domain module: HTTP API calls with normalized responses.
  */
 import api from '@/js/http/api.js'
-
-function assertOk(data, fallbackMsg) {
-    if (!data || data.result === false) {
-        const err = new Error(data?.msg || fallbackMsg)
-        err.isApiError = true
-        throw err
-    }
-    return data
-}
+import { assertOk } from '@/modules/common.js'
 
 export async function listFriends(itemsCount = 0) {
     const { data } = await api.get('/api/friend/get_list/', {

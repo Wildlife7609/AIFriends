@@ -12,7 +12,6 @@ from web.serializers.common import (
     ForgivingOffsetField,
     OptionalBooleanField,
     OptionalNonBlankCharField,
-    parse_input,
 )
 
 
