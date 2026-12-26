@@ -69,11 +69,11 @@
 
 | Use | Model |
 | :--- | :--- |
-| Chat, agent tools, memory | `gemini-3.6-flash` |
-| Voice input (ASR) | `gemini-3.5-flash-lite` |
+| Chat, agent tools | `gemini-3.6-flash` |
+| Voice input (ASR), long-term memory | `gemini-3.5-flash-lite` |
 | Voice replies (TTS) | `gemini-3.8-flash-lite-tts` |
 | Photos, previews, Fast backgrounds | `gemini-3.1-flash-lite-image` |
-| HD backgrounds | `gemini-nano-banana-2.1` |
+| HD backgrounds | `gemini-nano-banana-3` |
 | Lore embeddings | `gemini-embedding-2` |
 
 ---

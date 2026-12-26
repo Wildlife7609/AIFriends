@@ -183,10 +183,10 @@ def test_background_generate():
 
             _generate(user, {'style': 'oil', 'quality': 'hd'})
             call = client.calls[3]
-            assert call['model'] == 'gemini-nano-banana-2.1', call['model']
+            assert call['model'] == 'gemini-nano-banana-3', call['model']
             assert call['config'].image_config.image_size == '2K' and call['config'].image_config.aspect_ratio == '16:9'
             assert call['config'].thinking_config.thinking_level == genai_types.ThinkingLevel.MINIMAL, call['config']
-            print("✅ HD: Nano Banana 2.1、2K、16:9、最低思考档")
+            print("✅ HD: Nano Banana 3、2K、16:9、最低思考档")
 
             for bad in ({'style': 'pixel'}, {'style': 'oil', 'description': 'x' * 201}, {'style': 'any'},
                         {'style': 'oil', 'quality': '4k'}):
