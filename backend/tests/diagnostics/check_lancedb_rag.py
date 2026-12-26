@@ -10,7 +10,7 @@ from web.services.lore_service import run_indexing
 from web.utils.vector_db import query_character_lore
 from tests.diagnostics.diag_utils import load_test_key, refuse_if_shared_storage
 
-# 用法：USE_GCS=False python -m tests.diagnostics.test_lancedb_rag
+# 用法：USE_GCS=False python -m tests.diagnostics.check_lancedb_rag
 #（Key 读取方式见 diag_utils.load_test_key）
 
 def run_lancedb_rag_test():
@@ -26,7 +26,7 @@ def run_lancedb_rag_test():
     """
     print("=== Testing LanceDB Character Lore RAG System ===")
     # 测试会写入索引但结束后不会删除，不能写进与线上共用的存储
-    refuse_if_shared_storage("test_lancedb_rag")
+    refuse_if_shared_storage("check_lancedb_rag")
     API_KEY = load_test_key()
 
     # 1. 获取一个角色
