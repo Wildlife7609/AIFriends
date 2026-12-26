@@ -11,8 +11,8 @@ django.setup()
 from django.conf import settings
 from django.core.cache import caches
 from django.test import RequestFactory
-from web.views.homepage.index import HomepageIndexView
-from web.views.user.account.login import LoginView
+from web.views.character import HomepageIndexView
+from web.views.account import LoginView
 
 ANON_LIMIT = int(settings.REST_FRAMEWORK['DEFAULT_THROTTLE_RATES']['anon'].split('/')[0])
 LOGIN_LIMIT = int(settings.REST_FRAMEWORK['DEFAULT_THROTTLE_RATES']['login'].split('/')[0])

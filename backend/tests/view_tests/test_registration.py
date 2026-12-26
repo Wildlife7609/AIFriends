@@ -9,7 +9,7 @@ from django.contrib.auth.models import User
 from django.core.cache import caches
 from django.db import transaction
 from django.test import override_settings
-from web.views.user.account.register import RegisterView
+from web.views.account import RegisterView
 from tests.helpers import call_view
 
 

@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useToastStore } from '@/stores/toast'
 import { useFormErrors } from '@/composables/useFormErrors'
-import api from '@/js/http/api'
+import { getUserInfo, updateProfile, validateProfileForm } from '@/modules/account.js'
 
 import Username from './components/Username.vue'
 import Photo from '@/components/photo/Photo.vue'
@@ -33,8 +33,8 @@ onMounted(async () => {
         const entry = GOOGLE_CONNECT_MESSAGES[connectCode] || GOOGLE_CONNECT_MESSAGES.error
         if (connectCode === 'success' || connectCode === 'already_connected') {
             try {
-                const { data } = await api.get('/api/user/account/get_user_info/')
-                if (data.result && data.data) user.setUserInfo(data.data)
+                const userInfo = await getUserInfo()
+                if (userInfo) user.setUserInfo(userInfo)
             } catch { /* Toast still informs the user of the callback result. */ }
         }
         showToast(entry.msg, entry.ok)
@@ -70,43 +70,22 @@ const showToast = (msg, isSuccess = true) => {
 
 async function saveChanges() {
     clear()
-    const currentUsername = form.value.username?.trim()
-    const currentProfile = form.value.profile?.trim()
-
-    let hasClientError = false
-    if (!currentUsername) {
-        setField('username', 'Please enter a username.')
-        hasClientError = true
-    }
-    if (!currentProfile) {
-        setField('profile', 'Please enter a bio.')
-        hasClientError = true
-    }
-    if (hasClientError) return
-
-    const formData = new FormData()
-    formData.append('username', currentUsername)
-    formData.append('profile', currentProfile)
-
-    const file = photoRef.value?.getUploadFile()
-    if (file) {
-        formData.append('photo', file)
-    }
-
-    let data
-    try {
-        const res = await api.post('/api/user/profile/update/', formData)
-        data = res.data
-    } catch (error) {
-        applyApiError(error, ['username', 'profile', 'photo'])
+    const errors = validateProfileForm(form.value)
+    if (Object.keys(errors).length > 0) {
+        for (const [field, msg] of Object.entries(errors)) setField(field, msg)
         return
     }
 
-    if (data.result) {
-        user.setProfile(data.data)
+    try {
+        const updated = await updateProfile({
+            username: form.value.username,
+            profile: form.value.profile,
+            photoFile: photoRef.value?.getUploadFile() || null,
+        })
+        user.setProfile(updated)
         showToast('Profile updated successfully!', true)
-    } else {
-        formError.value = data.msg || 'Update failed'
+    } catch (error) {
+        applyApiError(error, ['username', 'profile', 'photo'])
     }
 }
 </script>

@@ -1,6 +1,11 @@
 import { defineStore } from "pinia"
 import { ref, computed } from "vue"
-import api from "@/js/http/api.js"
+import {
+    deleteBackground,
+    getBackground,
+    updateBackground,
+    uploadBackground,
+} from "@/modules/account.js"
 import { resolveBackground, DEFAULT_PRESET, PRESET_IDS } from "@/js/backgrounds.js"
 import { useUserStore } from "@/stores/user"
 
@@ -46,8 +51,7 @@ export const useBackgroundStore = defineStore('background', () => {
 
     // 登录后从账号读取（自定义图片的地址会过期，每次打开都重新拿）
     async function load() {
-        const res = await api.get('/api/user/background/')
-        if (res.data?.result) apply(res.data.data)
+        apply(await getBackground())
     }
 
     // 先在页面上生效，登录了再存到账号；保存失败则恢复原样并把错误抛给调用方
@@ -56,8 +60,7 @@ export const useBackgroundStore = defineStore('background', () => {
         apply({ ...before, ...changes })
         if (!useUserStore().isLogin()) return
         try {
-            const res = await api.post('/api/user/background/', changes)
-            apply(res.data.data)
+            apply(await updateBackground(changes))
         } catch (err) {
             apply(before)
             throw err
@@ -65,15 +68,11 @@ export const useBackgroundStore = defineStore('background', () => {
     }
 
     async function upload(file) {
-        const form = new FormData()
-        form.append('image', file)
-        const res = await api.post('/api/user/background/', form)
-        apply(res.data.data)
+        apply(await uploadBackground(file))
     }
 
     async function removeImage() {
-        const res = await api.delete('/api/user/background/')
-        apply(res.data.data)
+        apply(await deleteBackground())
     }
 
     // 退出登录：自己的图片属于账号，不留在这台设备上

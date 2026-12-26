@@ -2,19 +2,22 @@ from django.urls import path, re_path
 from web.views.index import index
 
 # ── 1. User & Account Views ──────────────────────────────────────────
-from web.views.user.account.login import LoginView
-from web.views.user.account.register import RegisterView
-from web.views.user.account.logout import LogoutView
-from web.views.user.account.refresh_token import RefreshTokenView
-from web.views.user.account.get_user_info import GetUserInfoView
-from web.views.user.account.change_password import ChangePasswordView
-from web.views.user.account.delete_account import DeleteAccountView
-from web.views.user.profile.update import UpdateProfileView
-from web.views.user.gemini_key import GeminiKeyView
-from web.views.user.background import BackgroundView, BackgroundGenerateView
-from web.views.user.account.google import GoogleConfigView, GoogleConnectInitView
+from web.views.account import (
+    BackgroundGenerateView,
+    BackgroundView,
+    ChangePasswordView,
+    DeleteAccountView,
+    GeminiKeyView,
+    GetUserInfoView,
+    LoginView,
+    LogoutView,
+    RefreshTokenView,
+    RegisterView,
+    UpdateProfileView,
+)
+from web.views.google import GoogleConfigView, GoogleConnectInitView
 
-# ── 2. Character CRUD Views ──────────────────────────────────────────
+# ── 2. Character & Homepage Views ────────────────────────────────────
 from web.views.character import (
     CharacterCreateView,
     CharacterGetListView,
@@ -22,20 +25,20 @@ from web.views.character import (
     CharacterPreviewImageView,
     CharacterRemoveView,
     CharacterUpdateView,
+    HomepageIndexView,
 )
 
-# ── 3. Homepage View ─────────────────────────────────────────────────
-from web.views.homepage.index import HomepageIndexView
-
-# ── 4. Friend & Message Views ────────────────────────────────────────
-from web.views.friend.get_list import FriendGetListView
-from web.views.friend.get_or_create import FriendGetOrCreateView
-from web.views.friend.remove import FriendRemoveView
-from web.views.friend.chat import FriendChatView
-from web.views.friend.message.get_history import GetHistoryView
-from web.views.friend.message.check_image import CheckImageView
-from web.views.friend.message.asr.asr import ASRView
-from web.views.friend.message.tts import MessageTTSView
+# ── 3. Friend & Message Views ────────────────────────────────────────
+from web.views.friend import (
+    ASRView,
+    CheckImageView,
+    FriendChatView,
+    FriendGetListView,
+    FriendGetOrCreateView,
+    FriendRemoveView,
+    GetHistoryView,
+    MessageTTSView,
+)
 
 urlpatterns = [
     # ── 1. User & Account ──────────────────────────────────────────

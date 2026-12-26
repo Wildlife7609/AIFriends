@@ -11,8 +11,7 @@ from django.test import RequestFactory
 from rest_framework.test import force_authenticate
 from web.models.character import Character
 from web.views.character import CharacterGetListView
-from web.views.friend.get_or_create import FriendGetOrCreateView
-from web.views.friend.get_list import FriendGetListView
+from web.views.friend import FriendGetListView, FriendGetOrCreateView
 from tests.helpers import call_view
 
 

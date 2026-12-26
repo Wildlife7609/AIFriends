@@ -17,7 +17,7 @@ from web.models.friend import Friend, Message, MessageStatus
 from web.services import photo_service
 from web.services.agent_service import AgentService
 from web.utils.gemini_key import classify_gemini_error
-from web.views.friend.message.check_image import CheckImageView
+from web.views.friend import CheckImageView
 
 
 def _service(friend, **flags):

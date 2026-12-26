@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { Ban, Check, ImageIcon, RotateCcw, Sparkles, Trash2, Upload } from '@lucide/vue'
-import api from '@/js/http/api.js'
+import { generateBackground } from '@/modules/account.js'
 import { useBackgroundStore } from '@/stores/background'
 import { useUserStore } from '@/stores/user'
 import { useToastStore } from '@/stores/toast'
@@ -108,12 +108,11 @@ async function generate() {
     generating.value = true
     generateError.value = ''
     try {
-        const res = await api.post('/api/user/background/generate/', {
+        generated.value = await generateBackground({
             style: style.value,
-            description: description.value.trim(),
+            description: description.value,
             quality: quality.value,
         })
-        generated.value = res.data.image_base64
     } catch (err) {
         if (!err?.handledByBanner) {
             generateError.value = err.message

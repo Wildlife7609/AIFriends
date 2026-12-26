@@ -13,7 +13,7 @@ from web.models.character import Character
 from web.models.friend import Friend, Message
 from web.models.user import UserGeminiKey
 from web.utils.gemini_key import save_user_gemini_key
-from web.views.user.account.delete_account import DeleteAccountView
+from web.views.account import DeleteAccountView
 from tests.helpers import FAKE_KEY, call_view
 
 

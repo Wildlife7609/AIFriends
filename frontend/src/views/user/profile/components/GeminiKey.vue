@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
-import api from '@/js/http/api'
+import { deleteGeminiKey, getGeminiKey, saveGeminiKey } from '@/modules/account.js'
 import { useGeminiKeyStore } from '@/stores/geminiKey'
 import { useConfirmStore } from '@/stores/confirm'
 
@@ -23,8 +23,7 @@ const updatedAt = computed(() =>
 
 onMounted(async () => {
     try {
-        const res = await api.get('/api/user/gemini_key/')
-        if (res.data.result) geminiKey.setStatus(res.data.data)
+        geminiKey.setStatus(await getGeminiKey())
     } catch {
         // 状态查询失败时保持现状
     }
@@ -36,27 +35,16 @@ async function saveKey() {
         keyError.value = 'Please paste your Gemini API key.'
         return
     }
-    let res
     isSaving.value = true
     try {
-        res = await api.post(
-            '/api/user/gemini_key/',
-            { api_key: newKey.value.trim() },
-            { suppressGlobalBanner: true },
-        )
-    } catch (err) {
-        keyError.value = err.message
-        return
-    } finally {
-        isSaving.value = false
-    }
-
-    if (res.data.result) {
-        geminiKey.setStatus(res.data.data)
+        const status = await saveGeminiKey(newKey.value)
+        geminiKey.setStatus(status)
         newKey.value = ''
         emit('toast', 'Key verified and saved!', true)
-    } else {
-        keyError.value = res.data.msg || 'Failed to save the key.'
+    } catch (err) {
+        keyError.value = err.message
+    } finally {
+        isSaving.value = false
     }
 }
 
@@ -67,20 +55,15 @@ async function removeKey() {
         confirmText: 'Remove key',
     })
     if (!ok) return
-    let res
     isRemoving.value = true
     try {
-        res = await api.delete('/api/user/gemini_key/')
+        const status = await deleteGeminiKey()
+        geminiKey.setStatus(status)
+        emit('toast', 'Key removed from AIFriends', true)
     } catch (err) {
         emit('toast', err.message, false)
-        return
     } finally {
         isRemoving.value = false
-    }
-
-    if (res.data.result) {
-        geminiKey.setStatus(res.data.data)
-        emit('toast', 'Key removed from AIFriends', true)
     }
 }
 </script>

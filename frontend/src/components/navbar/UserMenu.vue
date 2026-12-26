@@ -2,7 +2,7 @@
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { ChevronRight, LogOut, UserRound } from '@lucide/vue'
-import api from "@/js/http/api.js"
+import { logout as logoutAccount } from '@/modules/account.js'
 
 const user = useUserStore()
 const router = useRouter()
@@ -14,7 +14,7 @@ const closeMenu = () => {
 
 async function handleLogout() {
     try {
-        await api.post('/api/user/account/logout/')
+        await logoutAccount()
     } catch (error) {
         console.error('Logout error:', error)
     } finally {

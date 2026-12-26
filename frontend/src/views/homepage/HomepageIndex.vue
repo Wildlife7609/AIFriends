@@ -2,7 +2,7 @@
 import { RotateCw, Sparkles, TriangleAlert } from '@lucide/vue'
 import { ref, onMounted, onBeforeUnmount, nextTick, useTemplateRef, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import api from '@/js/http/api'
+import { listHomepageCharacters } from '@/modules/character.js'
 import Character from '@/components/character/Character.vue'
 
 const characters = ref([])
@@ -33,18 +33,8 @@ async function loadMore() {
     let succeeded = false
 
     try {
-        const res = await api.get('/api/homepage/index/', {
-            params: {
-                items_count: characters.value.length,
-                search_query: route.query.q || '',
-            }
-        })
-        if (res.data.result) {
-            newCharacters = res.data.data || []
-            succeeded = true
-        } else {
-            loadError.value = res.data.msg || 'Failed to load characters.'
-        }
+        newCharacters = await listHomepageCharacters(characters.value.length, route.query.q || '')
+        succeeded = true
     } catch (err) {
         console.error(err)
         loadError.value = err.message

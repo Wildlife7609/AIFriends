@@ -1,7 +1,7 @@
 <script setup>
 import { Lock, MessageCircle } from '@lucide/vue'
 import { computed, ref, useTemplateRef } from 'vue';
-import api from '@/js/http/api.js';
+import { getOrCreateFriend } from '@/modules/friend.js';
 import ChatField from './chat_field/ChatField.vue';
 import { useUserStore } from '@/stores/user';
 import { useToastStore } from '@/stores/toast';
@@ -50,12 +50,7 @@ const openChat = async () => {
     if (!friend.value) {
         isLoadingFriend.value = true
         try {
-            const res = await api.post('/api/friend/get_or_create/', {
-                character_id: props.character.id
-            })
-            if (res.data.result) {
-                friend.value = res.data.data
-            }
+            friend.value = await getOrCreateFriend(props.character.id)
         } catch (err) {
             console.error(err)
             if (!err.handledByBanner) {

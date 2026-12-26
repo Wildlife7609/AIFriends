@@ -1,7 +1,7 @@
 <script setup>
 import { nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useUserStore } from '@/stores/user'
-import api from '@/js/http/api'
+import { initGoogleConnect } from '@/modules/account.js'
 
 const user = useUserStore()
 const showConnectForm = ref(false)
@@ -34,29 +34,19 @@ async function handleConnectSubmit() {
         errorMessage.value = 'Please enter your current password.'
         return
     }
-    let data
     isSubmitting.value = true
     try {
-        const res = await api.post('/api/user/account/google/connect/init/', {
-            password: password.value,
-        })
-        data = res.data
+        const tokens = await initGoogleConnect(password.value)
+        csrfToken.value = tokens.csrfToken
+        connectToken.value = tokens.connectToken
+        password.value = ''
+        await nextTick()
+        oauthFormRef.value?.submit()
     } catch (err) {
         errorMessage.value = err.message
-        return
     } finally {
         isSubmitting.value = false
     }
-
-    if (!data.result || !data.data?.csrf_token || !data.data?.connect_token) {
-        errorMessage.value = data.msg || 'Could not start Google connection.'
-        return
-    }
-    csrfToken.value = data.data.csrf_token
-    connectToken.value = data.data.connect_token
-    password.value = ''
-    await nextTick()
-    oauthFormRef.value?.submit()
 }
 </script>
 

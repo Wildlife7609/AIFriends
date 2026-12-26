@@ -1,7 +1,7 @@
 <script setup>
 import { Play, Settings2, TriangleAlert, Volume2 } from '@lucide/vue'
 import { ref, computed, watch, onUnmounted } from 'vue'
-import api from '@/js/http/api.js'
+import { auditionVoice } from '@/modules/friend.js'
 
 const modelValue = defineModel()
 const props = defineProps({
@@ -132,16 +132,18 @@ async function togglePreview(voice) {
         const controller = new AbortController()
         currentAbortController = controller
 
-        let res
         try {
-            res = await api.post('/api/friend/message/tts/', {
-                text,
-                voice_id: voice.name,
-                gender: voice.gender,
-                style,
-                pace,
-                accent,
-            }, { signal: controller.signal })
+            audioUrl = await auditionVoice(
+                {
+                    text,
+                    voiceId: voice.name,
+                    gender: voice.gender,
+                    style,
+                    pace,
+                    accent,
+                },
+                { signal: controller.signal },
+            )
         } catch (e) {
             if (e.name !== 'CanceledError' && e.name !== 'AbortError') {
                 console.error('Preview failed:', e)
@@ -153,14 +155,11 @@ async function togglePreview(voice) {
             return
         }
 
-        if (!res.data?.audio) {
+        if (!audioUrl) {
             stopPreview()
             return
         }
 
-        const format = res.data.format || 'mp3'
-        const mime = format === 'wav' ? 'audio/wav' : 'audio/mpeg'
-        audioUrl = `data:${mime};base64,${res.data.audio}`
         audioCache.set(cacheKey, audioUrl)
     }
 

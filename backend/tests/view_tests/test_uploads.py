@@ -18,7 +18,7 @@ from rest_framework.test import force_authenticate
 from web.models.character import Character
 from web.utils.uploads import InvalidUpload, clean_image
 from web.views.character import CharacterCreateView
-from web.views.user.profile.update import UpdateProfileView
+from web.views.account import UpdateProfileView
 
 
 def _image_bytes(size=(64, 64), mode='RGB', fmt='PNG', color=(200, 50, 50), exif=None) -> bytes:

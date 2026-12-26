@@ -19,9 +19,7 @@ from web.services import photo_service
 from web.services.agent_service import AgentService
 from web.services.chat_history_service import start_photo, start_turn
 from web.utils.gemini_key import save_user_gemini_key
-from web.views.friend.chat import FriendChatView
-from web.views.friend.message.check_image import CheckImageView
-from web.views.friend.message.get_history import GetHistoryView
+from web.views.friend import CheckImageView, FriendChatView, GetHistoryView
 from tests.helpers import (
     FAKE_KEY, FAKE_IMAGE_BYTES, FAKE_SEARCH_SUGGESTIONS, FakeGemini, FakeGenaiClient,
     free_tier_image_error, server_busy_error, call_view, sse_events,

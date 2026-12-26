@@ -4,7 +4,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useGeminiKeyStore } from '@/stores/geminiKey'
-import api from '@/js/http/api'
+import { getGeminiKey } from '@/modules/account.js'
 
 const user = useUserStore()
 const geminiKey = useGeminiKeyStore()
@@ -17,8 +17,8 @@ watch(() => user.id, async (id) => {
     dismissed.value = false
     if (!id) return
     try {
-        const res = await api.get('/api/user/gemini_key/')
-        if (res.data.result) geminiKey.setStatus(res.data.data)
+        const status = await getGeminiKey()
+        geminiKey.setStatus(status)
     } catch {
         // 查询失败时不打扰用户，等到真正使用 AI 功能出错时再提示
     }

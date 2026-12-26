@@ -3,7 +3,7 @@ import { Camera, CircleAlert, TriangleAlert, Volume2, X } from '@lucide/vue'
 import { ref, nextTick, onMounted, onBeforeUnmount, watch } from 'vue'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
-import api from '@/js/http/api.js'
+import { getChatHistory } from '@/modules/friend.js'
 import CONFIG_API from '@/js/config/config.js'
 import SearchSuggestions from './SearchSuggestions.vue'
 
@@ -69,19 +69,8 @@ async function loadMore() {
     let newMessages = []
     let succeeded = false
     try {
-        const res = await api.get('/api/friend/message/get_history/', {
-            params: {
-                last_message_id: lastMessageId,
-                friend_id: props.friendId,
-            }
-        })
-        const data = res.data
-        if (data.result) {
-            newMessages = data.messages
-            succeeded = true
-        } else {
-            loadError.value = data.msg || 'Failed to load chat history.'
-        }
+        newMessages = await getChatHistory(props.friendId, lastMessageId)
+        succeeded = true
     } catch (err) {
         console.error(err)
         loadError.value = err.message

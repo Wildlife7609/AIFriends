@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import api from '@/js/http/api'
+import { deleteAccount, getDeleteAccountSummary } from '@/modules/account.js'
 import { useUserStore } from '@/stores/user'
 import { useConfirmStore } from '@/stores/confirm'
 import { useToastStore } from '@/stores/toast'
@@ -27,18 +27,17 @@ async function handleDelete() {
         return
     }
     isDeleting.value = true
-    let deleteRes
     try {
-        let summaryRes
+        let summary
         try {
             // 先查清楚会删掉什么：自己的角色会一起删除，别人和这些角色的聊天也会消失
-            summaryRes = await api.get('/api/user/account/delete/')
+            summary = await getDeleteAccountSummary()
         } catch (err) {
             errorMessage.value = err.message
             return
         }
 
-        const { characters, others_chats } = summaryRes.data.data
+        const { characters, others_chats } = summary
         let message = 'Your profile, chats, long-term memories, Gemini API key and everything else in your account will be permanently deleted.'
         if (characters > 0) {
             message += `\n\nThe ${characters} character${characters > 1 ? 's' : ''} you created will be deleted too`
@@ -51,7 +50,7 @@ async function handleDelete() {
         if (!ok) return
 
         try {
-            deleteRes = await api.post('/api/user/account/delete/', user.hasUsablePassword
+            await deleteAccount(user.hasUsablePassword
                 ? { password: password.value }
                 : { username_confirmation: usernameConfirmation.value })
         } catch (err) {
@@ -64,13 +63,9 @@ async function handleDelete() {
         usernameConfirmation.value = ''
     }
 
-    if (deleteRes.data.result) {
-        user.logout()
-        toast.show('Your account has been deleted')
-        router.push({ name: 'homepage' })
-    } else {
-        errorMessage.value = deleteRes.data.msg || "Couldn't delete your account."
-    }
+    user.logout()
+    toast.show('Your account has been deleted')
+    router.push({ name: 'homepage' })
 }
 </script>
 

@@ -9,6 +9,7 @@ from web.serializers.character import (
     CharacterPreviewImageInput,
     CharacterRemoveInput,
     CharacterUpdateInput,
+    HomepageListQuery,
     character_card_to_dict,
     character_detail_to_dict,
     character_status_to_dict,
@@ -93,3 +94,17 @@ class CharacterPreviewImageView(APIView):
         data = parse_input(CharacterPreviewImageInput, request.data)
         image_base64 = character_service.generate_preview_image(request.user, data['image_prompt'])
         return Response({'result': True, 'image_base64': image_base64})
+
+
+class HomepageIndexView(APIView):
+    def get(self, request):
+        query = parse_input(HomepageListQuery, request.query_params)
+        characters = character_service.list_public_characters(
+            items_count=query['items_count'],
+            search_query=query['search_query'],
+        )
+        return Response({
+            'result': True,
+            'msg': 'Success',
+            'data': [character_card_to_dict(c) for c in characters],
+        })

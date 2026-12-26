@@ -1,7 +1,7 @@
 <script setup>
 import { Camera, Mic, SendHorizontal, X } from '@lucide/vue'
 import { ref, nextTick, onMounted, onBeforeUnmount } from 'vue'
-import api from '@/js/http/api.js'
+import { transcribeAudio } from '@/modules/friend.js'
 import { useGeminiKeyStore } from '@/stores/geminiKey.js'
 import { useToastStore } from '@/stores/toast'
 
@@ -130,13 +130,9 @@ const toggleInputMode = () => {
 const sendToBackend = async (blob) => {
     emit('interrupt')
 
-    let response
+    let text
     try {
-        response = await api.post(`/api/friend/message/asr/?friend_id=${props.friendId}`, blob, {
-            headers: {
-                'Content-Type': blob.type
-            }
-        })
+        text = await transcribeAudio(props.friendId, blob)
     } catch (e) {
         console.error("ASR Error:", e)
         if (!e.handledByBanner) {
@@ -145,7 +141,6 @@ const sendToBackend = async (blob) => {
         return
     }
 
-    const text = response.data?.text?.trim()
     if (text) {
         inputText.value = text
         handleSend()

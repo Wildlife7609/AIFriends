@@ -18,7 +18,7 @@ from django.test import RequestFactory
 from rest_framework.test import force_authenticate
 from web.models.user import UserProfile
 from web.utils.gemini_key import save_user_gemini_key
-from web.views.user.background import BackgroundView, BackgroundGenerateView
+from web.views.account import BackgroundView, BackgroundGenerateView
 from tests.helpers import FAKE_KEY, FAKE_IMAGE_BYTES, FakeGenaiClient, call_view, free_tier_image_error
 
 
@@ -46,7 +46,7 @@ def _patched_storage():
     return storage, (
         patch.object(field, 'storage', storage),
         patch('web.utils.storage.default_storage', storage),
-        patch('web.views.user.background.transaction.on_commit', lambda fn: fn()),
+        patch('web.services.account_service.transaction.on_commit', lambda fn: fn()),
     )
 
 
@@ -162,7 +162,7 @@ def test_background_generate():
 
         save_user_gemini_key(user, FAKE_KEY)
         client = FakeGenaiClient(image=FAKE_IMAGE_BYTES)
-        with patch('web.views.user.background.gemini_client', lambda key: client):
+        with patch('web.services.account_service.gemini_client', lambda key: client):
             response = _generate(user, {'style': 'oil', 'description': 'a sunny street in Lisbon'})
             assert response.status_code == 200 and response.data['image_base64'].startswith('data:image/jpeg;base64,')
             call = client.calls[0]
@@ -197,7 +197,7 @@ def test_background_generate():
         assert storage.listdir('') == ([], []), storage.listdir('')
         print("✅ 生成只是预览: 数据库里没有记录，存储里也没有多出任何文件")
 
-        with patch('web.views.user.background.gemini_client', lambda key: FakeGenaiClient(error=free_tier_image_error())):
+        with patch('web.services.account_service.gemini_client', lambda key: FakeGenaiClient(error=free_tier_image_error())):
             response = _generate(user, {'style': 'oil'})
         assert response.data['code'] == 'gemini_paid_required', response.data
         print("✅ 免费 Key: gemini_paid_required")

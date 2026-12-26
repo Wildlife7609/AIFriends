@@ -1,6 +1,6 @@
 <script setup>
 import { ref, watch } from 'vue'
-import api from '@/js/http/api'
+import { changePassword, validateChangePasswordForm } from '@/modules/account.js'
 import { useFormErrors } from '@/composables/useFormErrors'
 
 const emit = defineEmits(['toast'])
@@ -20,45 +20,30 @@ watch(confirmPassword, () => clearField('confirm_password'))
 
 async function handleChangePassword() {
     clear()
-    let hasClientError = false
-    if (!oldPassword.value) {
-        setField('old_password', 'Please enter your current password.')
-        hasClientError = true
+    const errors = validateChangePasswordForm({
+        oldPassword: oldPassword.value,
+        newPassword: newPassword.value,
+        confirmPassword: confirmPassword.value,
+    })
+    if (Object.keys(errors).length > 0) {
+        for (const [field, msg] of Object.entries(errors)) setField(field, msg)
+        return
     }
-    if (!newPassword.value) {
-        setField('new_password', 'Please enter a new password.')
-        hasClientError = true
-    } else if (newPassword.value.length < 6) {
-        setField('new_password', 'New password must be at least 6 characters long.')
-        hasClientError = true
-    }
-    if (newPassword.value && newPassword.value !== confirmPassword.value) {
-        setField('confirm_password', 'New passwords do not match.')
-        hasClientError = true
-    }
-    if (hasClientError) return
 
-    let res
     isLoading.value = true
     try {
-        res = await api.post('/api/user/account/change_password/', {
-            old_password: oldPassword.value,
-            new_password: newPassword.value
+        await changePassword({
+            oldPassword: oldPassword.value,
+            newPassword: newPassword.value,
         })
-    } catch (err) {
-        applyApiError(err, ['old_password', 'new_password'])
-        return
-    } finally {
-        isLoading.value = false
-    }
-
-    if (res.data.result) {
         emit('toast', 'Password updated successfully!', true)
         oldPassword.value = ''
         newPassword.value = ''
         confirmPassword.value = ''
-    } else {
-        formError.value = res.data.msg || 'Failed to update password.'
+    } catch (err) {
+        applyApiError(err, ['old_password', 'new_password'])
+    } finally {
+        isLoading.value = false
     }
 }
 </script>

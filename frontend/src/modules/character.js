@@ -139,6 +139,16 @@ export async function listSpaceCharacters(userId, itemsCount = 0) {
     }
 }
 
+export async function listHomepageCharacters(itemsCount = 0, searchQuery = '') {
+    const { data } = await api.get('/api/homepage/index/', {
+        params: {
+            items_count: itemsCount,
+            search_query: searchQuery || '',
+        },
+    })
+    return assertOk(data, 'Failed to load characters.').data || []
+}
+
 export async function removeCharacter(characterId) {
     const { data } = await api.post('/api/create/character/remove/', {
         character_id: characterId,

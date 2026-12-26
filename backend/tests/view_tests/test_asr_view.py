@@ -11,11 +11,11 @@ from django.db import transaction
 from web.models.character import Character
 from web.models.friend import Friend
 from web.utils.gemini_key import save_user_gemini_key
-from web.views.friend.message.asr.asr import ASRView
+from web.views.friend import ASRView
 from tests.helpers import FAKE_KEY, FakeGenaiClient, call_view, quota_error
 
 FAKE_AUDIO = b'\x00' * 32000  # 1 秒静音
-GEMINI = 'web.views.friend.message.asr.asr.gemini_client'
+GEMINI = 'web.services.friend_service.gemini_client'
 
 
 def _post(user, body, friend=None):

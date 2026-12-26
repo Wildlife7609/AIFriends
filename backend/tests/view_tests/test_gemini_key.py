@@ -18,8 +18,8 @@ from web.models.friend import Friend
 from web.models.user import UserGeminiKey
 from web.utils import gemini_key
 from web.services import lore_service
-from web.views.friend.chat import FriendChatView
-from web.views.user.gemini_key import GeminiKeyView
+from web.views.friend import FriendChatView
+from web.views.account import GeminiKeyView
 
 FAKE_KEY = "AIzaSy" + "TestOnlyKey0000000000000000abcd"
 
@@ -61,13 +61,13 @@ def test_gemini_key_endpoint():
         assert not UserGeminiKey.objects.filter(user=user).exists()
         print("✅ 格式不对的 Key: 400，没有保存")
 
-        with patch('web.views.user.gemini_key.validate_gemini_key', side_effect=gemini_key.key_invalid()):
+        with patch('web.services.account_service.validate_gemini_key', side_effect=gemini_key.key_invalid()):
             response = _call(GeminiKeyView, 'post', user, {'api_key': FAKE_KEY})
         assert response.status_code == 400 and response.data['code'] == 'gemini_key_invalid'
         assert not UserGeminiKey.objects.filter(user=user).exists()
         print("✅ Google 验证不通过的 Key: 400，没有保存")
 
-        with patch('web.views.user.gemini_key.validate_gemini_key'):
+        with patch('web.services.account_service.validate_gemini_key'):
             response = _call(GeminiKeyView, 'post', user, {'api_key': FAKE_KEY})
         assert response.status_code == 200, response.data
         assert FAKE_KEY not in response.content.decode()

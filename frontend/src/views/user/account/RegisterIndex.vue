@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useBackgroundStore } from '@/stores/background'
 import { useFormErrors } from '@/composables/useFormErrors'
-import api from '@/js/http/api'
+import { register, validateRegisterForm } from '@/modules/account.js'
 
 const router = useRouter()
 const user = useUserStore()
@@ -25,47 +25,28 @@ watch(confirmPassword, () => clearField('confirmPassword'))
 async function handleRegister() {
     clear()
 
-    let hasClientError = false
-    if (!username.value.trim()) {
-        setField('username', 'Please fill in your username.')
-        hasClientError = true
+    const errors = validateRegisterForm({
+        username: username.value,
+        password: password.value,
+        confirmPassword: confirmPassword.value,
+    })
+    if (Object.keys(errors).length > 0) {
+        for (const [field, msg] of Object.entries(errors)) setField(field, msg)
+        return
     }
-    if (!password.value.trim()) {
-        setField('password', 'Please fill in your password.')
-        hasClientError = true
-    } else if (password.value.length < 6) {
-        setField('password', 'The password must be at least 6 characters long.')
-        hasClientError = true
-    }
-    if (password.value && password.value !== confirmPassword.value) {
-        setField('confirmPassword', 'Passwords do not match.')
-        hasClientError = true
-    }
-    if (hasClientError) return
 
-    let data
     isLoading.value = true
     try {
-        const res = await api.post('/api/user/account/register/', {
-            username: username.value.trim(),
-            password: password.value
-        })
-        data = res.data
-    } catch (error) {
-        applyApiError(error, ['username', 'password'])
-        return
-    } finally {
-        isLoading.value = false
-    }
-
-    if (data.result) {
-        user.setAccessToken(data.data.access_token)
-        user.setUserInfo(data.data)
+        const authData = await register({ username: username.value, password: password.value })
+        user.setAccessToken(authData.access_token)
+        user.setUserInfo(authData)
         // A new account keeps the background picked before signing up
         background.update({ preset: background.preset, veil: background.veil }).catch(() => {})
         await router.push({ name: 'homepage' })
-    } else {
-        formError.value = data.msg || 'Registration failed'
+    } catch (error) {
+        applyApiError(error, ['username', 'password'])
+    } finally {
+        isLoading.value = false
     }
 }
 </script>

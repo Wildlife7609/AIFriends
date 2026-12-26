@@ -2,7 +2,7 @@
 import { MessagesSquare, RotateCw, TriangleAlert, UserMinus } from '@lucide/vue'
 import { ref, nextTick, onMounted, onBeforeUnmount, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
-import api from '@/js/http/api'
+import { listFriends, removeFriend } from '@/modules/friend.js'
 import Character from '@/components/character/Character.vue'
 import { useConfirmStore } from '@/stores/confirm'
 import { useToastStore } from '@/stores/toast'
@@ -32,15 +32,8 @@ async function loadMore() {
     let succeeded = false
 
     try {
-        const res = await api.get('/api/friend/get_list/', {
-            params: { items_count: friends.value.length }
-        })
-        if (res.data.result) {
-            newFriends = res.data.data || []
-            succeeded = true
-        } else {
-            loadError.value = res.data.msg || 'Failed to load friends.'
-        }
+        newFriends = await listFriends(friends.value.length)
+        succeeded = true
     } catch (err) {
         console.error(err)
         loadError.value = err.message
@@ -66,20 +59,13 @@ const handleRemoveFriend = async (friend) => {
         : `\n\n${name} is private now, so you won't be able to chat with them again.`
     const ok = await confirmDialog.ask({ title: `Delete your chat with ${name}?`, message, confirmText: 'Delete chat' })
     if (!ok) return
-    let res
     try {
-        res = await api.post('/api/friend/remove/', { friend_id: friend.friend_id })
+        await removeFriend(friend.friend_id)
+        friends.value = friends.value.filter(f => f.friend_id !== friend.friend_id)
+        toast.show(`Chat with ${name} deleted`)
     } catch (err) {
         console.error(err)
         toast.show(err.message, 'error', 4000)
-        return
-    }
-
-    if (res.data.result) {
-        friends.value = friends.value.filter(f => f.friend_id !== friend.friend_id)
-        toast.show(`Chat with ${name} deleted`)
-    } else {
-        toast.show(res.data.msg || "Couldn't delete the chat. Please try again.", 'error', 4000)
     }
 }
 

@@ -3,7 +3,7 @@ import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useBackgroundStore } from '@/stores/background'
-import api from '@/js/http/api'
+import { getUserInfo } from '@/modules/account.js'
 
 const route = useRoute()
 const user = useUserStore()
@@ -14,9 +14,8 @@ const error = ref('')
 onMounted(async () => {
     try {
         // The shared API interceptor refreshes the HttpOnly cookie if needed.
-        const { data } = await api.get('/api/user/account/get_user_info/')
-        if (!data.result) throw new Error('Could not finish signing in.')
-        user.setUserInfo(data.data)
+        const userInfo = await getUserInfo()
+        user.setUserInfo(userInfo)
         background.load().catch(() => {})
     } catch {
         error.value = 'Could not finish Google sign-in. Please try again.'

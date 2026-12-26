@@ -7,6 +7,7 @@ Input shape validation is handled by `web.serializers.character`.
 import base64
 import logging
 from django.db import transaction
+from django.db.models import Q
 from web.models.character import Character, CharacterDetail, LORE_MAX_CHARS, LORE_TOO_LONG_MSG
 from web.models.user import UserProfile
 from web.services import lore_service
@@ -19,6 +20,7 @@ from web.utils.uploads import AVATAR_SIDE, BACKGROUND_SIDE, PREVIEW_SIDE, clean_
 logger = logging.getLogger('django')
 
 SPACE_PAGE_SIZE = 10
+HOMEPAGE_PAGE_SIZE = 20
 TTS_PRESET_FIELDS = ('style', 'pace', 'accent')
 
 
@@ -198,6 +200,19 @@ def list_characters_for_space(viewer, user_id: int | str, items_count: int = 0):
         .order_by('-id')[items_count : items_count + SPACE_PAGE_SIZE]
     )
     return user_profile, page
+
+
+def list_public_characters(items_count: int = 0, search_query: str = '') -> list[Character]:
+    queryset = Character.objects.filter(is_public=True)
+    if search_query:
+        queryset = queryset.filter(
+            Q(name__icontains=search_query) | Q(profile__icontains=search_query)
+        )
+    return list(
+        queryset
+        .select_related('author__user')
+        .order_by('-id')[items_count : items_count + HOMEPAGE_PAGE_SIZE]
+    )
 
 
 def remove_character(user, character_id: int) -> None:

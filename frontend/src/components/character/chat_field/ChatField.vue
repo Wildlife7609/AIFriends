@@ -4,7 +4,7 @@ import { computed, nextTick, ref, useTemplateRef, onUnmounted, watch } from 'vue
 import InputField from '@/components/character/chat_field/input_field/InputField.vue'
 import ChatHistory from '@/components/character/chat_field/chat_history/ChatHistory.vue'
 import CharacterPhotoField from '@/components/character/chat_field/character_photo_field/CharacterPhotoField.vue'
-import api from '@/js/http/api.js'
+import { checkMessageImage, synthesizeMessageAudio } from '@/modules/friend.js'
 import CONFIG_API from '@/js/config/config.js'
 import { useChatStream } from '@/composables/useChatStream.js'
 import { useGeminiKeyStore, isGeminiKeyError } from '@/stores/geminiKey.js'
@@ -204,30 +204,28 @@ function handleImagePending(parentMessageId) {
         }
 
         try {
-            const res = await api.get('/api/friend/message/check_image/', {
-                params: { parent_message_id: parentMessageId }
-            })
+            const data = await checkMessageImage(parentMessageId)
             if (finished) return // another poll already handled the result
-            if (res.data.result && res.data.status === 'ready') {
-                console.log("📸 [handleImagePending] Image ready!", res.data.message)
+            if (data?.result && data.status === 'ready') {
+                console.log("📸 [handleImagePending] Image ready!", data.message)
                 stop()
                 const imageMsg = {
-                    id: `ai-${res.data.message.id}`,
+                    id: `ai-${data.message.id}`,
                     role: 'assistant',
-                    content: resolveMediaUrl(res.data.message.output),
+                    content: resolveMediaUrl(data.message.output),
                     message_type: 'image',
-                    time: res.data.message.create_time
+                    time: data.message.create_time
                 }
                 // Swap in place so the photo appears where the placeholder was
                 if (!replaceImagePlaceholder(parentMessageId, imageMsg)) handlePushBackMessage(imageMsg)
                 chatHistoryRef.value?.scrollToBottom()
-            } else if (res.data.result && res.data.status === 'failed') {
+            } else if (data?.result && data.status === 'failed') {
                 // 生图失败：移除占位；若已由全局横幅接管，不再在对话里重复插入错误提示
                 stop()
                 replaceImagePlaceholder(parentMessageId, null)
-                const handledByBanner = isGeminiKeyError(res.data.code) && geminiKey.reportProblem(res.data.code, res.data.msg)
+                const handledByBanner = isGeminiKeyError(data.code) && geminiKey.reportProblem(data.code, data.msg)
                 if (!handledByBanner) {
-                    handleSystemNotice(res.data.msg, 'error')
+                    handleSystemNotice(data.msg, 'error')
                 }
             } else {
                 console.log(`📸 [handleImagePending] Image still generating... (Attempt ${attempts}/${maxAttempts})`)
@@ -485,19 +483,9 @@ const playMessageAudio = async (msg) => {
     // If we still don't have a URL, request it from the backend MessageTTSView
     if (!url) {
         try {
-            const cleanId = String(msg.id).replace('ai-', '')
-            const res = await api.post('/api/friend/message/tts/', {
-                message_id: cleanId
-            })
-            if (res.data?.result) {
-                url = resolveMediaUrl(res.data.audio_url)
-                msg.audio_url = url // Cache it on the message object
-            } else {
-                if (!isOpen.value || playToken !== audioPlayToken) return
-                toast.show(res.data?.msg || 'Failed to synthesize audio', 'error', 4000)
-                stopCurrentMessageAudio()
-                return
-            }
+            const audioUrl = await synthesizeMessageAudio(msg.id)
+            url = resolveMediaUrl(audioUrl)
+            msg.audio_url = url // Cache it on the message object
         } catch (err) {
             if (!isOpen.value || playToken !== audioPlayToken) return
             console.error("Failed to play message audio:", err)

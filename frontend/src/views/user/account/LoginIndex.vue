@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useBackgroundStore } from '@/stores/background'
 import { useFormErrors } from '@/composables/useFormErrors'
-import api from '@/js/http/api'
+import { getGoogleConfig, login, validateLoginForm } from '@/modules/account.js'
 
 const router = useRouter()
 const route = useRoute()
@@ -29,48 +29,32 @@ onMounted(async () => {
     }
     if (route.query.error) formError.value = messages[route.query.error] || 'Google sign-in failed. Please try again.'
     try {
-        const { data } = await api.get('/api/user/account/google/config/')
-        googleEnabled.value = data.enabled
-        csrfToken.value = data.csrf_token
+        const config = await getGoogleConfig()
+        googleEnabled.value = config.enabled
+        csrfToken.value = config.csrfToken
     } catch { /* Existing username sign-in remains available. */ }
 })
 
 async function handleLogin() {
     clear()
 
-    let hasClientError = false
-    if (!username.value.trim()) {
-        setField('username', 'Please fill in your username.')
-        hasClientError = true
+    const errors = validateLoginForm({ username: username.value, password: password.value })
+    if (Object.keys(errors).length > 0) {
+        for (const [field, msg] of Object.entries(errors)) setField(field, msg)
+        return
     }
-    if (!password.value.trim()) {
-        setField('password', 'Please fill in your password.')
-        hasClientError = true
-    }
-    if (hasClientError) return
 
-    let data
     isLoading.value = true
     try {
-        const res = await api.post('/api/user/account/login/', {
-            username: username.value.trim(),
-            password: password.value
-        })
-        data = res.data
-    } catch (error) {
-        applyApiError(error, ['username', 'password'])
-        return
-    } finally {
-        isLoading.value = false
-    }
-
-    if (data.result) {
-        user.setAccessToken(data.data.access_token)
-        user.setUserInfo(data.data)
+        const authData = await login({ username: username.value, password: password.value })
+        user.setAccessToken(authData.access_token)
+        user.setUserInfo(authData)
         background.load().catch(() => { })  // the account's background replaces this device's
         await router.push({ name: 'homepage' })
-    } else {
-        formError.value = data.msg || 'Login failed'
+    } catch (error) {
+        applyApiError(error, ['username', 'password'])
+    } finally {
+        isLoading.value = false
     }
 }
 </script>
