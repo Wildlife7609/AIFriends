@@ -1,8 +1,8 @@
 """
-背景资料（lore）的索引流程：投递、执行，以及判断是否被中断。
-向量怎么存在 web/utils/vector_db.py，这里只管业务状态。
+背景资料（lore）的索引流程：状态管理、执行，以及判断是否被中断。
+向量怎么存在 web/utils/vector_db.py，任务投递入口在 web/tasks.py（schedule_lore_indexing）。
 
-- schedule_indexing：作者保存背景资料后调用，标记 pending 并投递后台任务。
+- mark_pending：由 web.tasks.schedule_lore_indexing 在投递后台任务前调用，标记 pending 并刷新时间戳。
   投递写在调用方的事务里：事务回滚，任务也一起撤销；提交后 worker 才看得到，读到的一定是新内容。
 - run_indexing：worker 执行的内容，用作者自己的 Key 建索引。
 - display_status：给前端看的状态。worker 被杀（部署、OOM）时状态会停在 pending/indexing，
@@ -26,11 +26,9 @@ INTERRUPTED_MSG = "Indexing was interrupted. Please click Retry."
 BATCH_SIZE = 15
 
 
-def schedule_indexing(character_id: int) -> None:
-    """标记为 pending 并投递索引任务。要在保存完角色之后调用，否则 character.save() 会把状态写回旧值。"""
-    from web.tasks import index_character_lore  # web.tasks 依赖本模块，这里延迟导入避免循环
+def mark_pending(character_id: int) -> None:
+    """标记为 pending 并刷新时间戳。"""
     _set_status(character_id, LoreStatus.PENDING)
-    index_character_lore.enqueue(character_id)
 
 
 def is_interrupted(character: Character) -> bool:

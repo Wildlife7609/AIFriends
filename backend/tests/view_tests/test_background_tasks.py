@@ -56,7 +56,7 @@ def _character(username, lore, with_key=True):
     if with_key:
         save_user_gemini_key(author, FAKE_KEY)
     character = Character.objects.create(author=author.userprofile, name='tmp_character')
-    CharacterDetail.objects.create(character=character, lore_text=lore)
+    CharacterDetail.objects.filter(character=character).update(lore_text=lore)
     return author, character
 
 
@@ -189,7 +189,7 @@ def test_file_cleanup_tasks():
         audio = storage.save('audio_replies/a.wav', ContentFile(b'wav'))
         photo = storage.save('selfies/b.jpg', ContentFile(b'jpg'))
         text = Message.objects.create(friend=friend, user_message='hi', output='hello', audio_file=audio)
-        Message.objects.create(friend=friend, reply_to=text, output=photo, message_type='image')
+        Message.objects.create(friend=friend, reply_to=text, image_file=photo, message_type='image')
 
         friend.delete()
         assert not storage.exists(audio) and not storage.exists(photo)

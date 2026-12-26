@@ -40,13 +40,12 @@ def _generate(user, data):
 
 
 def _patched_storage():
-    """上传存进内存而不是磁盘；被替换的旧图在"事务提交"时删除，测试里立即执行。"""
+    """上传存进内存而不是磁盘；被替换的旧图由后台任务删除（测试里 TASKS_IMMEDIATE 当场执行）。"""
     storage = InMemoryStorage()
     field = UserProfile._meta.get_field('background_image')
     return storage, (
         patch.object(field, 'storage', storage),
-        patch('web.utils.storage.default_storage', storage),
-        patch('web.services.account_service.transaction.on_commit', lambda fn: fn()),
+        patch('web.tasks.default_storage', storage),
     )
 
 
@@ -101,7 +100,7 @@ def test_background_image_upload():
     """
     print("=== Testing Background Image Upload ===")
     storage, patches = _patched_storage()
-    with transaction.atomic(), patches[0], patches[1], patches[2]:
+    with transaction.atomic(), patches[0], patches[1]:
         user = User.objects.create_user(username='tmp_bg_upload', password='x')
 
         response = _upload(user, image=_png(5000, 2500))
@@ -134,7 +133,7 @@ def test_account_deletion_removes_background():
     """删除账号时，自定义背景图和头像一样被删掉（signals.cleanup_user_assets 投递后台任务，测试里任务当场执行）。"""
     print("=== Testing Account Deletion Removes Background ===")
     storage, patches = _patched_storage()
-    with transaction.atomic(), patches[0], patch('web.tasks.default_storage', storage):
+    with transaction.atomic(), patches[0], patches[1]:
         user = User.objects.create_user(username='tmp_bg_delete', password='x')
         _upload(user, image=_png())
         name = UserProfile.objects.get(user=user).background_image.name
@@ -155,7 +154,7 @@ def test_background_generate():
     """
     print("=== Testing Background Generate ===")
     storage, patches = _patched_storage()
-    with transaction.atomic(), patches[0], patches[1], patches[2]:
+    with transaction.atomic(), patches[0], patches[1]:
         user = User.objects.create_user(username='tmp_bg_generate', password='x')
 
         response = _generate(user, {'style': 'oil'})

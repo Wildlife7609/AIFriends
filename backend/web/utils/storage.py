@@ -45,35 +45,6 @@ class CachedGoogleCloudStorage(GoogleCloudStorage):
         super().delete(name)
 
 
-def resolve_image_url(output: str | None) -> str:
-    """
-    解析图片消息的 output 为最新、有效的可访问 URL。
-    支持处理：
-    1. 相对路径 (如 'selfies/uuid.jpg')
-    2. 旧的带有效期的 GCS 私有签名 URL (提取 'selfies/uuid.jpg' 并重新签名)
-    3. 本地存储 URL (如 '/media/selfies/uuid.jpg')
-    """
-    if not output:
-        return ""
-
-    if 'selfies/' in output:
-        filename = output.split('selfies/', 1)[1].split('?')[0].split('#')[0]
-        storage_path = f"selfies/{filename}"
-        try:
-            return default_storage.url(storage_path)
-        except Exception as e:
-            logger.warning("Failed to resolve storage URL for %s: %s", storage_path, e)
-            return output
-
-    if output.startswith(('http://', 'https://', '/')):
-        return output
-
-    try:
-        return default_storage.url(output)
-    except Exception:
-        return output
-
-
 def remove_old_photo(photo):
     """删除已被替换的旧图片文件（保留默认头像）。"""
     if photo and photo.name != "user/photos/default.png":

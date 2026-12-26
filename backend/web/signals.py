@@ -2,7 +2,6 @@ import logging
 from django.contrib.auth.models import User
 from django.db.models.signals import post_save, post_delete
 from django.dispatch import receiver
-from django.conf import settings
 from web.models.friend import Message
 from web.models.character import Character, CharacterDetail
 from web.models.user import UserProfile
@@ -26,21 +25,14 @@ def _delete_files_later(*names):
 @receiver(post_delete, sender=Message)
 def cleanup_message_files(sender, instance, **kwargs):
     """Message 删除后，删掉它的语音文件和照片文件"""
-    audio_name = instance.audio_file if instance.audio_file else None
+    _delete_files_later(instance.audio_file or None, instance.image_file or None)
 
-    image_name = None
-    if instance.message_type == 'image' and instance.output:
-        if 'selfies/' in instance.output:
-            image_name = 'selfies/' + instance.output.split('selfies/', 1)[1].split('?')[0].split('#')[0]
-        else:
-            media_url = settings.MEDIA_URL
-            if instance.output.startswith(media_url):
-                image_name = instance.output[len(media_url):].split('?')[0]
-            else:
-                image_name = instance.output
-        logger.debug("Message post_delete: instance.output=%r → image_name=%r", instance.output, image_name)
 
-    _delete_files_later(audio_name, image_name)
+@receiver(post_save, sender=Character)
+def create_character_detail(sender, instance, created, raw=False, **kwargs):
+    """当创建新 Character 时，自动为其创建对应的 CharacterDetail 记录，保证 1:1 强一致。"""
+    if created and not raw:
+        CharacterDetail.objects.get_or_create(character=instance)
 
 
 @receiver(post_delete, sender=Character)

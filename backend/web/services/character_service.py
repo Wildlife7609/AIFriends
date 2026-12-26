@@ -8,10 +8,10 @@ import base64
 import logging
 from django.db import transaction
 from django.db.models import Q
-from web.models.character import Character, CharacterDetail, LORE_MAX_CHARS, LORE_TOO_LONG_MSG
+from web.models.character import Character, LORE_MAX_CHARS, LORE_TOO_LONG_MSG
 from web.models.user import UserProfile
 from web.services import lore_service
-from web.tasks import delete_storage_files
+from web.tasks import delete_storage_files, schedule_lore_indexing
 from web.utils.errors import AppError, BadRequestError, ErrorCode, NotFoundError
 from web.utils.gemini_key import gemini_client, get_user_gemini_key, translate_gemini_errors
 from web.utils.image_models import image_request
@@ -61,16 +61,15 @@ def create_character(user, data: dict) -> Character:
         tts_preset=tts_preset,
     )
 
-    CharacterDetail.objects.create(
-        character=character,
-        prompt=data.get('prompt', ''),
-        lore_text=lore_text,
-        image_prompt=data.get('image_prompt', ''),
-        preview_image=preview_image,
-    )
+    detail = character.detail
+    detail.prompt = data.get('prompt', '')
+    detail.lore_text = lore_text
+    detail.image_prompt = data.get('image_prompt', '')
+    detail.preview_image = preview_image
+    detail.save(update_fields=['prompt', 'lore_text', 'image_prompt', 'preview_image'])
 
     if lore_text:
-        lore_service.schedule_indexing(character.id)
+        schedule_lore_indexing(character.id)
 
     return character
 
@@ -98,16 +97,13 @@ def update_character(user, data: dict) -> Character:
         if data.get('preview_image') else None
     )
 
+    detail = character.detail
     if 'lore_text' in data:
         submitted_lore = data['lore_text']
-        saved_lore = character.detail.lore_text if hasattr(character, 'detail') else ''
+        saved_lore = detail.lore_text
         # 只检查新提交的内容：上限出现之前存下的超长资料原样保存不受影响
         if len(submitted_lore) > LORE_MAX_CHARS and submitted_lore != saved_lore:
             raise BadRequestError(LORE_TOO_LONG_MSG, details={'lore_text': [LORE_TOO_LONG_MSG]})
-
-    detail = getattr(character, 'detail', None)
-    if not detail:
-        detail, _ = CharacterDetail.objects.get_or_create(character=character)
 
     for field in ('name', 'profile', 'greeting', 'tags', 'voice_id', 'is_public'):
         if field in data:
@@ -166,7 +162,7 @@ def update_character(user, data: dict) -> Character:
 
     # Must come after character.save(), which would otherwise write the old lore status back
     if lore_changed:
-        lore_service.schedule_indexing(character.id)
+        schedule_lore_indexing(character.id)
 
     return character
 

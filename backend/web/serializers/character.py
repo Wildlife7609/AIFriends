@@ -193,7 +193,7 @@ def character_status_to_dict(character, lore_status: str, lore_error: str) -> di
 
 
 def character_detail_to_dict(character, lore_status: str, lore_error: str) -> dict:
-    detail = getattr(character, 'detail', None)
+    detail = character.detail
     return {
         'id': character.id,
         'name': character.name,
@@ -208,8 +208,8 @@ def character_detail_to_dict(character, lore_status: str, lore_error: str) -> di
         'lore_status': lore_status,
         'lore_error': lore_error,
         'tts_preset': character.tts_preset or {},
-        'prompt': detail.prompt if detail else '',
-        'lore_text': detail.lore_text if detail else '',
-        'image_prompt': detail.image_prompt if detail else '',
-        'preview_image': detail.preview_image_url if detail else '',
+        'prompt': detail.prompt,
+        'lore_text': detail.lore_text,
+        'image_prompt': detail.image_prompt,
+        'preview_image': detail.preview_image_url,
     }

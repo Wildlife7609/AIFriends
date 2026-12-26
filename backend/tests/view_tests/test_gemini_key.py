@@ -135,7 +135,7 @@ def test_ai_features_without_key():
         print("✅ 聊天: 400 gemini_key_missing")
 
         # 没有 Key：索引任务把状态标记为 failed 并说明原因（向量库用假的，不碰磁盘）
-        CharacterDetail.objects.create(character=character, lore_text='some lore')
+        CharacterDetail.objects.filter(character=character).update(lore_text='some lore')
         with patch('web.services.lore_service.vector_db.delete_character_lore_index'):
             lore_service.run_indexing(character.id)
         character.refresh_from_db()

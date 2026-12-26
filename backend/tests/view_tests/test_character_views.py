@@ -24,7 +24,7 @@ def _setup():
     author = User.objects.create_user(username='tmp_char_author', password='x')
     other = User.objects.create_user(username='tmp_char_other', password='x')
     character = Character.objects.create(author=author.userprofile, name='tmp_character', lore_status='success')
-    CharacterDetail.objects.create(character=character, prompt='secret prompt', lore_text='old lore')
+    CharacterDetail.objects.filter(character=character).update(prompt='secret prompt', lore_text='old lore')
     return author, other, character
 
 
@@ -54,7 +54,7 @@ def test_get_single():
         transaction.set_rollback(True)
 
 
-SCHEDULE = 'web.services.lore_service.schedule_indexing'
+SCHEDULE = 'web.services.character_service.schedule_lore_indexing'
 
 
 def test_update_lore_schedules_indexing():

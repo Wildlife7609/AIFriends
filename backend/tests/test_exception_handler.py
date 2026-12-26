@@ -512,7 +512,7 @@ class ExceptionRollbackTest(_ExceptionHandlerTestMixin, TestCase):
         force_authenticate(request, user=user)
 
         with patch('web.services.character_service.clean_image', return_value=fake_photo), patch(
-            'web.services.character_service.CharacterDetail.objects.create',
+            'web.models.character.CharacterDetail.save',
             side_effect=RuntimeError('db write boom'),
         ), self.assertLogs('django', level='ERROR'):
             response = CharacterCreateView.as_view()(request)

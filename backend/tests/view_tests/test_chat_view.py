@@ -30,7 +30,7 @@ def _setup(username):
     user = User.objects.create_user(username=username, password='x')
     save_user_gemini_key(user, FAKE_KEY)
     character = Character.objects.create(author=user.userprofile, name='tmp_chat_character')
-    CharacterDetail.objects.create(character=character, prompt='You are a test character.', image_prompt='test look')
+    CharacterDetail.objects.filter(character=character).update(prompt='You are a test character.', image_prompt='test look')
     return user, Friend.objects.create(me=user.userprofile, character=character)
 
 
@@ -140,11 +140,12 @@ def test_photo_success_saves_image():
             photo_service.generate(photo.id, 'on a beach', FAKE_KEY)
 
         photo.refresh_from_db()
-        assert photo.status == MessageStatus.DONE and storage.exists(photo.output), (photo.status, photo.output)
+        assert photo.status == MessageStatus.DONE and storage.exists(photo.image_file), (photo.status, photo.image_file)
+        assert photo.output == '', photo.output
         call = genai_client.calls[0]
         assert call['model'] == 'gemini-3.1-flash-lite-image', call['model']
         assert call['contents'] == 'test look, on a beach.' and call['config'].image_config.aspect_ratio == '3:4', call
-        print(f"✅ 图片已保存（{photo.output}），状态 DONE")
+        print(f"✅ 图片已保存（{photo.image_file}），状态 DONE")
         transaction.set_rollback(True)
 
 
@@ -374,8 +375,8 @@ def test_realtime_thread_pool_runs_photo_generation():
 
         assert worker_tids and worker_tids[0] != main_tid, (main_tid, worker_tids)
         photo.refresh_from_db()
-        assert photo.status == MessageStatus.DONE and storage.exists(photo.output), (photo.status, photo.output)
-        print(f"✅ 真实线程池在子线程完成生图并写库（{photo.output}），前置异常未影响线程池")
+        assert photo.status == MessageStatus.DONE and storage.exists(photo.image_file), (photo.status, photo.image_file)
+        print(f"✅ 真实线程池在子线程完成生图并写库（{photo.image_file}），前置异常未影响线程池")
     finally:
         with patch('web.tasks.default_storage', storage), \
                 patch('web.tasks.vector_db.delete_character_lore_index'):

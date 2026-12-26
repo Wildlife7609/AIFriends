@@ -54,3 +54,7 @@ class CharacterDetailAdmin(admin.ModelAdmin):
     raw_id_fields = ('character',)
     list_display = ('character',)
     search_fields = ('character__name',)
+
+    def has_delete_permission(self, request, obj=None):
+        # Keep Character <-> CharacterDetail 1:1 invariant intact; delete Character instead
+        return False

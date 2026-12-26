@@ -23,6 +23,12 @@ def index_character_lore(character_id: int) -> None:
     lore_service.run_indexing(character_id)
 
 
+def schedule_lore_indexing(character_id: int) -> None:
+    """标记为 pending 并投递索引任务。要在保存完角色之后调用，否则 character.save() 会把状态写回旧值。"""
+    lore_service.mark_pending(character_id)
+    index_character_lore.enqueue(character_id)
+
+
 @task
 def update_friend_memory(friend_id: int) -> None:
     """根据最近的对话更新长期记忆。"""

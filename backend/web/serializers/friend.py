@@ -8,7 +8,6 @@ from django.core.files.storage import default_storage
 from rest_framework import serializers
 
 from web.serializers.common import ForgivingOffsetField
-from web.utils.storage import resolve_image_url
 
 
 # -- Custom Fields -------------------------------------------------------------
@@ -148,14 +147,14 @@ def message_history_item_to_dict(message) -> dict:
     return {
         'id': message.id,
         'user_message': message.user_message,
-        'output': resolve_image_url(message.output) if message.message_type == 'image' else message.output,
+        'output': message.image_url if message.message_type == 'image' else message.output,
         'message_type': message.message_type,
         'audio_url': default_storage.url(message.audio_file) if message.audio_file else '',
         'create_time': message.create_time.isoformat(),
         'replies': [
             {
                 'id': r.id,
-                'output': resolve_image_url(r.output) if r.message_type == 'image' else r.output,
+                'output': r.image_url if r.message_type == 'image' else r.output,
                 'message_type': r.message_type,
                 'create_time': r.create_time.isoformat(),
             }
@@ -169,7 +168,7 @@ def image_message_to_dict(image_msg) -> dict:
     return {
         'id': image_msg.id,
         'user_message': image_msg.user_message,
-        'output': resolve_image_url(image_msg.output),
+        'output': image_msg.image_url,
         'message_type': image_msg.message_type,
         'create_time': image_msg.create_time.isoformat(),
     }

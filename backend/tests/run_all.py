@@ -38,6 +38,7 @@ DJANGO_TEST_MODULES = [
     'tests.test_google_connect_flow',
     'tests.test_refresh_token',
     'tests.test_exception_handler',
+    'tests.test_data_model_invariants',
 ]
 
 

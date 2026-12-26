@@ -18,6 +18,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from web.models.character import Character
 from web.models.friend import Friend
 from web.models.user import UserGeminiKey
+from web.tasks import delete_storage_files
 from web.utils.backgrounds import IMAGE_SIDE, background_prompt
 from web.utils.errors import AppError, BadRequestError, ConflictError, ErrorCode
 from web.utils.gemini_key import (
@@ -207,28 +208,30 @@ def update_background(user: User, data: dict) -> dict:
     if 'veil' in data:
         profile.background_veil = data['veil']
 
-    old_image = None
+    old_image_name = None
     if image:
-        old_image = profile.background_image
+        if profile.background_image:
+            old_image_name = profile.background_image.name
         profile.background_image = image
         profile.background_preset = 'custom'  # a new image is shown right away
 
-    profile.save()
-    if old_image:
-        # Delete the replaced file only once the new one is saved
-        transaction.on_commit(lambda: remove_old_photo(old_image))
+    with transaction.atomic():
+        profile.save()
+        if old_image_name:
+            delete_storage_files.enqueue([old_image_name])
     return profile.background_dict()
 
 
 def delete_background(user: User) -> dict:
     profile = user.userprofile
-    old_image = profile.background_image
+    old_image_name = profile.background_image.name if profile.background_image else None
     profile.background_image = None
     if profile.background_preset == 'custom':
         profile.background_preset = 'street'
-    profile.save()
-    if old_image:
-        transaction.on_commit(lambda: remove_old_photo(old_image))
+    with transaction.atomic():
+        profile.save()
+        if old_image_name:
+            delete_storage_files.enqueue([old_image_name])
     return profile.background_dict()
 
 

@@ -71,7 +71,7 @@ class AgentService:
         # 模型真的搜索了时，Google 要求在回复旁原样显示的"搜索建议"（HTML），按条款不能保存
         self.search_suggestions_html = ''
         self.character = friend.character
-        self.character_detail = getattr(friend.character, 'detail', None)
+        self.character_detail = friend.character.detail
         self.user_message_text = user_message_text
         self.voice_enabled = voice_enabled
         self.pending_photo_scenes: list[str] = []  # 模型调用 generate_selfie 时记录场景，由 chat.py 主线程启动生图
@@ -105,7 +105,7 @@ class AgentService:
         parts = []
 
         # 1. 角色人设
-        if self.character_detail and self.character_detail.prompt:
+        if self.character_detail.prompt:
             parts.append(self.character_detail.prompt.strip())
 
         # 2. 声音标签指引（仅在启用语音时注入，并严格限定在 Gemini 3.8 TTS 支持的白名单内）

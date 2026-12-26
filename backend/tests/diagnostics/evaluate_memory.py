@@ -56,7 +56,7 @@ def main():
         call_command('migrate', verbosity=0, interactive=False, skip_checks=True)
         user = User.objects.create_user(username='memory_eval', password='not-a-real-user')
         character = Character.objects.create(author=user.userprofile, name='Alex')
-        CharacterDetail.objects.create(character=character, prompt='You are Alex, a friendly conversational companion. If you do not know a personal fact, say so rather than guessing.')
+        CharacterDetail.objects.filter(character=character).update(prompt='You are Alex, a friendly conversational companion. If you do not know a personal fact, say so rather than guessing.')
         friend = Friend.objects.create(me=user.userprofile, character=character)
         for statement, _, _ in CASES:
             Message.objects.create(friend=friend, user_message=statement, output='Thanks for telling me.')

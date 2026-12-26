@@ -3,7 +3,7 @@
 在 web 进程的线程池里执行（web/realtime.py），用户正在等，提交后立刻开始。
 
 照片记录（message_type='image'）在模型调用 generate_selfie 时就建好，挂在这一轮对话下面，状态是生成中；
-这里生成完把它改成完成（output 是图片路径）或失败（error_code / error_msg）。
+这里生成完把它改成完成（image_file 是图片相对存储路径）或失败（error_code / error_msg）。
 web 进程在生成途中重启的话记录会停在生成中，超过 PHOTO_TIMEOUT 就当作失败告诉前端，不会一直转圈。
 """
 import logging
@@ -34,8 +34,7 @@ def generate(photo_id: int, scene: str, api_key: str) -> None:
     if photo is None:
         return  # 这一轮对话已经因为出错被删除
 
-    detail = getattr(photo.friend.character, 'detail', None)
-    stable_look = detail.image_prompt.strip() if detail else ''
+    stable_look = photo.friend.character.detail.image_prompt.strip()
     prompt = f"{stable_look}, {scene}." if stable_look else f"{scene}, high quality, detailed."
 
     try:
@@ -56,7 +55,7 @@ def generate(photo_id: int, scene: str, api_key: str) -> None:
 
     name = default_storage.save(f"selfies/{uuid.uuid4().hex}.jpg", ContentFile(image_bytes))
     saved = Message.objects.filter(id=photo_id, status=MessageStatus.GENERATING).update(
-        output=name, status=MessageStatus.DONE)
+        image_file=name, status=MessageStatus.DONE)
     if not saved:
         default_storage.delete(name)  # 生成期间这一轮对话被删除了，图片也不需要了
         return

@@ -1,3 +1,4 @@
+from django.core.files.storage import default_storage
 from django.db import models
 from web.models.user import UserProfile
 from django.utils.timezone import localtime
@@ -35,17 +36,22 @@ class Message(models.Model):
     friend = models.ForeignKey(Friend, on_delete=models.CASCADE, related_name='messages')
     reply_to = models.ForeignKey('self', on_delete=models.CASCADE, null=True, blank=True, related_name='replies')
     user_message = models.TextField(max_length=500, blank=True)
-    output = models.TextField(max_length=5000)
+    output = models.TextField(max_length=5000, blank=True, default='')
     message_type = models.CharField(
         max_length=10,
         default='text',
         choices=[('text', 'Text'), ('image', 'Image')]
     )
+    image_file = models.CharField(max_length=255, blank=True, default='')
     audio_file = models.CharField(max_length=255, blank=True, null=True)
     status = models.CharField(max_length=12, choices=MessageStatus.choices, default=MessageStatus.DONE)
     error_code = models.CharField(max_length=50, blank=True, default='')
     error_msg = models.TextField(blank=True, default='')
     create_time = models.DateTimeField(auto_now_add=True)
+
+    @property
+    def image_url(self) -> str:
+        return default_storage.url(self.image_file) if self.image_file else ''
 
     def __str__(self):
         return f"{self.friend.character.name} - {self.friend.me.user.username} - {self.user_message[:50]} - {localtime(self.create_time).strftime('%Y-%m-%d %H:%M:%S')}"

@@ -170,7 +170,11 @@ def transcribe_audio(user, audio_data: bytes, mime_type: str = 'audio/webm', fri
             if char.profile:
                 context_clues.append(f"- Character Setting/Profile Context: '{char.profile[:250].strip()}'")
 
-            last_msg = Message.objects.filter(friend=friend).order_by('-id').first()
+            last_msg = (
+                Message.objects.filter(friend=friend, reply_to__isnull=True, status=MessageStatus.DONE)
+                .order_by('-id')
+                .first()
+            )
             if last_msg:
                 if last_msg.user_message:
                     context_clues.append(f"- Previous User message: '{last_msg.user_message[:100]}'")
