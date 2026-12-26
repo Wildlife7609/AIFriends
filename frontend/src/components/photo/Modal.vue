@@ -79,6 +79,7 @@ const showModal = async (url) => {
 }
 
 const handleDialogClose = () => {
+    if (dialog.value?.open) return
     cancelPendingInit()
     cleanupCroppie()
     if (dialog.value) {
@@ -102,6 +103,7 @@ onBeforeUnmount(() => {
 
 const handleCrop = async () => {
     if (!croppieInstance) return
+    const sessionId = modalSessionId
 
     const result = await croppieInstance.result({
         type: 'base64',
@@ -113,6 +115,7 @@ const handleCrop = async () => {
         circle: props.viewportType === 'circle'
     })
 
+    if (sessionId !== modalSessionId) return
     emit('crop', result)
     closeModal()
 }

@@ -143,7 +143,7 @@ describe('photo Modal lifecycle', () => {
         wrapper.unmount()
     })
 
-    it('cleans up Croppie and pending frame on unmount', async () => {
+    it('destroys active Croppie on unmount', async () => {
         const wrapper = mount(Modal)
         const dialogEl = wrapper.find('dialog').element
         wireDialogMethods(dialogEl)
@@ -154,6 +154,42 @@ describe('photo Modal lifecycle', () => {
 
         wrapper.unmount()
         expect(croppieInstances[0].destroy).toHaveBeenCalledTimes(1)
+    })
+
+    it('cancels pending animation frame on unmount without instantiating Croppie', async () => {
+        const wrapper = mount(Modal)
+        const dialogEl = wrapper.find('dialog').element
+        wireDialogMethods(dialogEl)
+
+        await wrapper.vm.showModal('data:image/png;base64,valid')
+        expect(rafCallbacks.size).toBe(1)
+
+        wrapper.unmount()
+        expect(cancelRafSpy).toHaveBeenCalledTimes(1)
+        flushAnimationFrames()
+        expect(croppieInstances).toHaveLength(0)
+    })
+
+    it('does not emit crop if closed while croppie.result() is pending', async () => {
+        let resolveResult
+        const wrapper = mount(Modal)
+        const dialogEl = wrapper.find('dialog').element
+        wireDialogMethods(dialogEl)
+
+        await wrapper.vm.showModal('data:image/png;base64,valid')
+        flushAnimationFrames()
+        croppieInstances[0].result.mockImplementationOnce(
+            () => new Promise(resolve => { resolveResult = resolve })
+        )
+
+        const clickPromise = wrapper.find('button.btn-primary').trigger('click')
+        wrapper.vm.closeModal()
+        resolveResult('data:image/png;base64,late')
+        await clickPromise
+        await nextTick()
+
+        expect(wrapper.emitted('crop')).toBeUndefined()
+        wrapper.unmount()
     })
 
     it('emits invalid and does not open dialog for unreadable images', async () => {

@@ -36,11 +36,10 @@ function togglePhoto() {
     photoOn.value = !photoOn.value
 }
 const isSpeaking = ref(false)
-// MediaRecorder 录音状态
-let mediaRecorder = null
+// MediaRecorder 录音状态（按单次录音实例保存 discard，避免异步 onstop 与下一次开录互相覆盖）
+let activeRecording = null
 let recordingSessionId = 0
 let isStartingRecording = false
-let discardOnStop = false
 let isUnmounted = false
 
 function focus() {
@@ -60,14 +59,15 @@ function close() {
 const startRecordingManual = async () => {
     if (isSpeaking.value || isStartingRecording) return
     isStartingRecording = true
-    discardOnStop = false
     const sessionId = ++recordingSessionId
     emit('interrupt')
 
+    let stream = null
+    let recording = null
     try {
         let audioChunks = []
         let recordedMimeType = 'audio/webm'
-        const stream = await navigator.mediaDevices.getUserMedia({
+        stream = await navigator.mediaDevices.getUserMedia({
             audio: {
                 echoCancellation: true,
                 noiseSuppression: true,
@@ -87,7 +87,8 @@ const startRecordingManual = async () => {
 
         // 初始化 MediaRecorder
         const recorder = new MediaRecorder(stream, { mimeType: recordedMimeType })
-        mediaRecorder = recorder
+        recording = { recorder, discard: false }
+        activeRecording = recording
 
         // 录音数据产生时的回调，将其塞入缓存
         recorder.ondataavailable = (e) => {
@@ -101,10 +102,9 @@ const startRecordingManual = async () => {
             // 1. 停止推流
             stream.getTracks().forEach(track => track.stop())
 
-            const shouldDiscard = discardOnStop || isUnmounted
-            discardOnStop = false
-            if (mediaRecorder === recorder) {
-                mediaRecorder = null
+            const shouldDiscard = recording.discard || isUnmounted
+            if (activeRecording === recording) {
+                activeRecording = null
             }
 
             // 2. 组合音频数据
@@ -126,6 +126,10 @@ const startRecordingManual = async () => {
         isSpeaking.value = true
         console.log("🎙️ Recording started with mime type:", recordedMimeType)
     } catch (e) {
+        stream?.getTracks().forEach(track => track.stop())
+        if (recording && activeRecording === recording) {
+            activeRecording = null
+        }
         console.error("🎤 Failed to start recording:", e)
         if (!isUnmounted) {
             toast.show('Voice input needs microphone access. Please allow it in your browser and try again.', 'error', 4000)
@@ -142,13 +146,14 @@ const stopRecordingManual = ({ discard = false } = {}) => {
     recordingSessionId++
     isStartingRecording = false
 
-    if (!isSpeaking.value && !mediaRecorder) return
+    const recording = activeRecording
+    if (!isSpeaking.value && !recording) return
     isSpeaking.value = false
     console.log("🎙️ Recording stopped, processing...")
 
-    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
-        discardOnStop = discard
-        mediaRecorder.stop()
+    if (recording && recording.recorder.state !== 'inactive') {
+        recording.discard = discard
+        recording.recorder.stop()
     }
 }
 
@@ -269,77 +274,74 @@ defineExpose({ focus, close })
                 <Camera class="w-4 h-4" />
                 Ask for a photo
                 <button type="button" class="opacity-70 hover:opacity-100" aria-label="Don't ask for a photo"
-                    @click="photoOn = false"><X class="w-4 h-4" /></button>
+                    @click="photoOn = false">
+                    <X class="w-4 h-4" />
+                </button>
             </span>
             <span class="text-xs text-white/50 leading-snug">Optional: describe the scene, outfit or style</span>
         </div>
 
         <div class="flex items-center gap-3">
-        <!-- 按钮提示统一用 daisyUI tooltip，朝窗口内侧显示（窗口边缘会裁掉超出的部分） -->
-        <!-- 📷 Ask the character for a photo with the next message -->
-        <div class="tooltip tooltip-right shrink-0" :data-tip="geminiKey.photoUnavailable ? 'Photos need a paid Gemini API key'
+            <!-- 按钮提示统一用 daisyUI tooltip，朝窗口内侧显示（窗口边缘会裁掉超出的部分） -->
+            <!-- 📷 Ask the character for a photo with the next message -->
+            <div class="tooltip tooltip-right shrink-0" :data-tip="geminiKey.photoUnavailable ? 'Photos need a paid Gemini API key'
                 : photoOn ? 'The reply will come with a photo' : 'Ask for a photo'">
-        <button type="button" @click="togglePhoto"
-            class="w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200 shrink-0 border"
-            :class="photoOn ? 'bg-primary border-primary text-primary-content'
-                : geminiKey.photoUnavailable ? 'bg-white/5 border-white/10 text-white/25'
-                : 'bg-white/5 border-white/10 text-white/50 hover:bg-white/10 hover:text-white/80'"
-            aria-label="Ask for a photo">
-            <Camera class="w-6 h-6" />
-        </button>
-        </div>
-
-        <!-- Text area (Text Mode) -->
-        <div v-if="inputMode === 'text'" class="flex-1 relative">
-            <textarea ref="inputRef" autofocus v-model="inputText" @keydown="handleKeydown"
-                :placeholder="photoOn ? 'Describe it…' : 'Type a message...'" rows="1"
-                class="w-full resize-none rounded-field px-4 py-2.5 text-base leading-relaxed bg-white/10 border border-white/20 text-white placeholder-white/40 focus:outline-none focus:border-white/40 transition-all duration-200 max-h-32 overflow-y-auto backdrop-blur-sm"
-                style="field-sizing: content;" />
-        </div>
-
-        <!-- Audio Speaking Sound Waves (Voice Mode) -->
-        <button v-else
-            ref="voiceBtnRef"
-            type="button"
-            @mousedown="startRecordingManual"
-            @mouseup="stopRecordingManual()"
-            @mouseleave="stopRecordingManual()"
-            @touchstart.prevent="startRecordingManual"
-            @touchend.prevent="stopRecordingManual()"
-            @touchcancel.prevent="stopRecordingManual()"
-            class="flex-1 relative flex items-center justify-center h-[54px] rounded-field px-4 overflow-hidden transition-all duration-200 select-none cursor-pointer border"
-            :class="isSpeaking ? 'bg-error/20 border-error/30 text-error' : 'bg-white/5 border-white/10 text-white/50 hover:bg-white/10 hover:text-white/80'">
-            <div v-if="isSpeaking" class="flex items-center justify-center gap-1 h-6 flex-1">
-                <span class="w-2 h-2 bg-error rounded-full animate-ping mr-2 shrink-0"></span>
-                <div v-for="i in 24" :key="i" class="w-0.5 bg-error rounded-full animate-wave"
-                    :style="{ animationDelay: `${i * 0.02}s` }"></div>
-                <span class="text-xs text-error/80 font-medium ml-2 select-none">Release to send</span>
+                <button type="button" @click="togglePhoto"
+                    class="w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200 shrink-0 border"
+                    :class="photoOn ? 'bg-primary border-primary text-primary-content'
+                        : geminiKey.photoUnavailable ? 'bg-white/5 border-white/10 text-white/25'
+                            : 'bg-white/5 border-white/10 text-white/50 hover:bg-white/10 hover:text-white/80'"
+                    aria-label="Ask for a photo">
+                    <Camera class="w-6 h-6" />
+                </button>
             </div>
-            <div v-else class="text-sm tracking-wide select-none flex items-center gap-2 font-medium">
-                <Mic class="w-4 h-4" />
-                <span>Hold to talk (or hold Space)</span>
+
+            <!-- Text area (Text Mode) -->
+            <div v-if="inputMode === 'text'" class="flex-1 relative">
+                <textarea ref="inputRef" autofocus v-model="inputText" @keydown="handleKeydown"
+                    :placeholder="photoOn ? 'Describe it…' : 'Type a message...'" rows="1"
+                    class="w-full resize-none rounded-field px-4 py-2.5 text-base leading-relaxed bg-white/10 border border-white/20 text-white placeholder-white/40 focus:outline-none focus:border-white/40 transition-all duration-200 max-h-32 overflow-y-auto backdrop-blur-sm"
+                    style="field-sizing: content;" />
             </div>
-        </button>
 
-        <!-- Microphone Toggle Button -->
-        <div class="tooltip tooltip-left shrink-0" :data-tip="inputMode === 'voice' ? 'Switch to typing' : 'Switch to voice input'">
-        <button @click="toggleInputMode" type="button"
-            class="w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200 shrink-0 border"
-            :class="inputMode === 'voice' ? 'bg-primary border-primary text-primary-content hover:bg-primary/80' : 'bg-white/5 border-white/10 text-white/50 hover:bg-white/10 hover:text-white/80'"
-            aria-label="Voice input">
-            <Mic class="w-6 h-6" />
-        </button>
-        </div>
+            <!-- Audio Speaking Sound Waves (Voice Mode) -->
+            <button v-else ref="voiceBtnRef" type="button" @mousedown="startRecordingManual"
+                @mouseup="stopRecordingManual()" @mouseleave="stopRecordingManual()"
+                @touchstart.prevent="startRecordingManual" @touchend.prevent="stopRecordingManual()"
+                @touchcancel.prevent="stopRecordingManual()"
+                class="flex-1 relative flex items-center justify-center h-[54px] rounded-field px-4 overflow-hidden transition-all duration-200 select-none cursor-pointer border"
+                :class="isSpeaking ? 'bg-error/20 border-error/30 text-error' : 'bg-white/5 border-white/10 text-white/50 hover:bg-white/10 hover:text-white/80'">
+                <div v-if="isSpeaking" class="flex items-center justify-center gap-1 h-6 flex-1">
+                    <span class="w-2 h-2 bg-error rounded-full animate-ping mr-2 shrink-0"></span>
+                    <div v-for="i in 24" :key="i" class="w-0.5 bg-error rounded-full animate-wave"
+                        :style="{ animationDelay: `${i * 0.02}s` }"></div>
+                    <span class="text-xs text-error/80 font-medium ml-2 select-none">Release to send</span>
+                </div>
+                <div v-else class="text-sm tracking-wide select-none flex items-center gap-2 font-medium">
+                    <Mic class="w-4 h-4" />
+                    <span>Hold to talk (or hold Space)</span>
+                </div>
+            </button>
 
-        <!-- Send Button -->
-        <div class="tooltip tooltip-left shrink-0" data-tip="Send (Enter)">
-        <button @click="handleSend"
-            :disabled="(!inputText.trim() && !photoOn) || inputMode === 'voice'"
-            class="w-10 h-10 rounded-full flex items-center justify-center bg-primary hover:bg-primary/80 border-0 text-primary-content transition-colors duration-200 shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
-            aria-label="Send">
-            <SendHorizontal class="h-6 w-6" />
-        </button>
-        </div>
+            <!-- Microphone Toggle Button -->
+            <div class="tooltip tooltip-left shrink-0"
+                :data-tip="inputMode === 'voice' ? 'Switch to typing' : 'Switch to voice input'">
+                <button @click="toggleInputMode" type="button"
+                    class="w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200 shrink-0 border"
+                    :class="inputMode === 'voice' ? 'bg-primary border-primary text-primary-content hover:bg-primary/80' : 'bg-white/5 border-white/10 text-white/50 hover:bg-white/10 hover:text-white/80'"
+                    aria-label="Voice input">
+                    <Mic class="w-6 h-6" />
+                </button>
+            </div>
+
+            <!-- Send Button -->
+            <div class="tooltip tooltip-left shrink-0" data-tip="Send (Enter)">
+                <button @click="handleSend" :disabled="(!inputText.trim() && !photoOn) || inputMode === 'voice'"
+                    class="w-10 h-10 rounded-full flex items-center justify-center bg-primary hover:bg-primary/80 border-0 text-primary-content transition-colors duration-200 shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
+                    aria-label="Send">
+                    <SendHorizontal class="h-6 w-6" />
+                </button>
+            </div>
         </div>
     </div>
 </template>

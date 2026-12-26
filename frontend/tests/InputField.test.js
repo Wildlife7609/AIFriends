@@ -38,11 +38,15 @@ describe('InputField voice focus guard and getUserMedia race conditions', () => 
     let recorderInstances
     let originalMediaDevices
     let originalMediaRecorder
+    let deferRecorderStop
+    let mountedWrappers
 
     beforeEach(() => {
         setActivePinia(createPinia())
         vi.clearAllMocks()
         recorderInstances = []
+        deferRecorderStop = false
+        mountedWrappers = []
 
         getUserMediaMock = vi.fn()
         originalMediaDevices = navigator.mediaDevices
@@ -65,10 +69,15 @@ describe('InputField voice focus guard and getUserMedia race conditions', () => 
                 this.start = vi.fn(() => {
                     this.state = 'recording'
                 })
-                this.stop = vi.fn(() => {
-                    this.state = 'inactive'
+                this.finishStop = () => {
                     this.ondataavailable?.({ data: new Blob(['x'.repeat(3000)], { type: 'audio/webm' }) })
                     this.onstop?.()
+                }
+                this.stop = vi.fn(() => {
+                    this.state = 'inactive'
+                    if (!deferRecorderStop) {
+                        this.finishStop()
+                    }
                 })
                 recorderInstances.push(this)
             }
@@ -77,6 +86,10 @@ describe('InputField voice focus guard and getUserMedia race conditions', () => 
     })
 
     afterEach(() => {
+        for (const wrapper of mountedWrappers) {
+            wrapper.unmount()
+        }
+        mountedWrappers = []
         Object.defineProperty(navigator, 'mediaDevices', {
             configurable: true,
             value: originalMediaDevices,
@@ -89,6 +102,7 @@ describe('InputField voice focus guard and getUserMedia race conditions', () => 
             props: { friendId: 42 },
             attachTo: document.body,
         })
+        mountedWrappers.push(wrapper)
         await wrapper.find('button[aria-label="Voice input"]').trigger('click')
         await nextTick()
         return wrapper
@@ -204,7 +218,49 @@ describe('InputField voice focus guard and getUserMedia race conditions', () => 
         expect(recorderInstances[0].stop).toHaveBeenCalledTimes(1)
         expect(track.stop).toHaveBeenCalledTimes(1)
         expect(mockTranscribeAudio).not.toHaveBeenCalled()
+    })
 
-        wrapper.unmount()
+    it('keeps discarded recording discarded even if a new recording starts before async onstop fires', async () => {
+        deferRecorderStop = true
+        const first = createFakeStream()
+        const second = createFakeStream()
+        getUserMediaMock.mockResolvedValueOnce(first.stream).mockResolvedValueOnce(second.stream)
+
+        const wrapper = await mountInVoiceMode()
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', bubbles: true, cancelable: true }))
+        await vi.waitFor(() => expect(recorderInstances).toHaveLength(1))
+
+        // Switch voice -> text (discards recording 1; onstop has NOT fired yet) -> back to voice -> start recording 2
+        await wrapper.find('button[aria-label="Voice input"]').trigger('click')
+        await nextTick()
+        await wrapper.find('button[aria-label="Voice input"]').trigger('click')
+        await nextTick()
+
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', bubbles: true, cancelable: true }))
+        await vi.waitFor(() => expect(recorderInstances).toHaveLength(2))
+
+        // Now recording 1's async onstop finally fires: must still be discarded
+        recorderInstances[0].finishStop()
+        await Promise.resolve()
+
+        expect(first.track.stop).toHaveBeenCalledTimes(1)
+        expect(mockTranscribeAudio).not.toHaveBeenCalled()
+    })
+
+    it('stops acquired microphone tracks if MediaRecorder fails to start', async () => {
+        const { stream, track } = createFakeStream()
+        getUserMediaMock.mockResolvedValueOnce(stream)
+        globalThis.MediaRecorder = class FailingMediaRecorder {
+            static isTypeSupported() {
+                return true
+            }
+            constructor() {
+                throw new Error('NotSupportedError')
+            }
+        }
+
+        await mountInVoiceMode()
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', bubbles: true, cancelable: true }))
+        await vi.waitFor(() => expect(track.stop).toHaveBeenCalledTimes(1))
     })
 })
