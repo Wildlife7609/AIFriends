@@ -154,7 +154,10 @@ class AgentService:
                 "[Web Search]\n"
                 "You can use google_search. Use it only when the user asks about real-world facts you can't be sure of, "
                 "such as news, weather, prices, scores or recent events. Don't search for casual chat or for things in "
-                "your own story and world. Answer in character."
+                "your own story and world.\n"
+                "IMPORTANT: Always stay in character and strictly follow any language, tone, and output format rules defined "
+                "in your character instructions above—even if search results are in another language. "
+                "Never switch languages or drop your required format just because search snippets are in a different language."
             )
         else:
             parts.append(
