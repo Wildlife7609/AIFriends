@@ -35,7 +35,7 @@ def _setup(username):
 
 
 def _chat(user, friend, fake, **flags):
-    with patch('web.services.agent_service._create_base_llm', lambda key: fake):
+    with patch('web.services.agent_service._create_base_llm', lambda key, **kwargs: fake):
         response = call_view(FriendChatView, 'post', user, {'friend_id': friend.id, 'message': 'hi', **flags})
         return response, sse_events(response)
 
@@ -298,7 +298,7 @@ def test_interrupted_reply_keeps_what_was_generated():
     print("=== Testing Interrupted Reply ===")
     with transaction.atomic():
         user, friend = _setup('tmp_chat_interrupted')
-        with patch('web.services.agent_service._create_base_llm', lambda key: FakeGemini(reply='one two three four')):
+        with patch('web.services.agent_service._create_base_llm', lambda key, **kwargs: FakeGemini(reply='one two three four')):
             response = call_view(FriendChatView, 'post', user, {'friend_id': friend.id, 'message': 'hi'})
             chunks = iter(response.streaming_content)
             first = next(chunks).decode()
@@ -320,7 +320,7 @@ def test_chat_without_key():
         character = Character.objects.create(author=user.userprofile, name='tmp')
         friend = Friend.objects.create(me=user.userprofile, character=character)
         fake = FakeGemini()
-        with patch('web.services.agent_service._create_base_llm', lambda key: fake):
+        with patch('web.services.agent_service._create_base_llm', lambda key, **kwargs: fake):
             response = call_view(FriendChatView, 'post', user, {'friend_id': friend.id, 'message': 'hi'})
         assert response.status_code == 400 and response.data['code'] == 'gemini_key_missing'
         assert not fake.calls and not Message.objects.filter(friend=friend).exists()

@@ -21,12 +21,12 @@ from web.utils.gemini_key import classify_gemini_error, GEMINI_TIMEOUT_SECONDS, 
 logger = logging.getLogger('chat')
 
 
-def _create_base_llm(api_key: str) -> ChatGoogleGenerativeAI:
+def _create_base_llm(api_key: str, *, thinking_level: str = "minimal") -> ChatGoogleGenerativeAI:
     # 每个请求使用当前聊天用户自己的 Gemini Key，因此不能再共用全局单例
     return ChatGoogleGenerativeAI(
         model=CHAT_MODEL,
         google_api_key=api_key,
-        thinking_level="minimal",
+        thinking_level=thinking_level,
         timeout=GEMINI_TIMEOUT_SECONDS,
         max_retries=GEMINI_MAX_RETRIES,  # 改为 2 次：LangChain 默认重试 6 次，额度用完时会长时间占用线程
     )
@@ -240,7 +240,11 @@ class AgentService:
             bound_tools.append({"google_search": {}})
             logger.info("🌐 [工具挂载] 用户点了联网按钮，挂载 google_search")
 
-        base_llm = _create_base_llm(self.api_key)
+        # 联网搜索时给少量思考预算，减少搜索结果把角色语种/回复格式拉偏的概率；纯聊天保持 minimal 最低延迟
+        base_llm = _create_base_llm(
+            self.api_key,
+            thinking_level="low" if self.search_allowed else "minimal",
+        )
         llm_with_tools = base_llm.bind_tools(
             bound_tools,
             tool_config={"include_server_side_tool_invocations": True},
