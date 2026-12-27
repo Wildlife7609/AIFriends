@@ -1,10 +1,13 @@
 <script setup>
 import { nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useUserStore } from '@/stores/user'
-import { initGoogleConnect } from '@/modules/account.js'
+import { disconnectGoogle, initGoogleConnect } from '@/modules/account.js'
+
+const emit = defineEmits(['toast'])
 
 const user = useUserStore()
 const showConnectForm = ref(false)
+const showDisconnectForm = ref(false)
 const password = ref('')
 const errorMessage = ref('')
 const isSubmitting = ref(false)
@@ -28,10 +31,26 @@ function cancelConnectForm() {
     showConnectForm.value = false
 }
 
+function openDisconnectForm() {
+    password.value = ''
+    errorMessage.value = ''
+    showDisconnectForm.value = true
+}
+
+function cancelDisconnectForm() {
+    password.value = ''
+    errorMessage.value = ''
+    showDisconnectForm.value = false
+}
+
 async function handleConnectSubmit() {
     errorMessage.value = ''
-    if (!password.value) {
+    if (!password.value || !password.value.trim()) {
         errorMessage.value = 'Please enter your current password.'
+        return
+    }
+    if (password.value !== password.value.trim()) {
+        errorMessage.value = 'Password cannot start or end with spaces.'
         return
     }
     isSubmitting.value = true
@@ -41,7 +60,35 @@ async function handleConnectSubmit() {
         connectToken.value = tokens.connectToken
         password.value = ''
         await nextTick()
-        oauthFormRef.value?.submit()
+        if (oauthFormRef.value) {
+            oauthFormRef.value.submit()
+            return
+        }
+        isSubmitting.value = false
+    } catch (err) {
+        errorMessage.value = err.message
+        isSubmitting.value = false
+    }
+}
+
+async function handleDisconnectSubmit() {
+    errorMessage.value = ''
+    if (!password.value || !password.value.trim()) {
+        errorMessage.value = 'Please enter your current password.'
+        return
+    }
+    if (password.value !== password.value.trim()) {
+        errorMessage.value = 'Password cannot start or end with spaces.'
+        return
+    }
+    isSubmitting.value = true
+    try {
+        const data = await disconnectGoogle(password.value)
+        if (data?.access_token) user.setAccessToken(data.access_token)
+        if (data?.auth_methods) user.setAuthMethods(data.auth_methods)
+        password.value = ''
+        showDisconnectForm.value = false
+        emit('toast', 'Google account disconnected.', true)
     } catch (err) {
         errorMessage.value = err.message
     } finally {
@@ -58,13 +105,49 @@ async function handleConnectSubmit() {
             <span v-else class="badge badge-ghost">Not connected</span>
         </div>
 
-        <div v-if="user.authMethods.google.connected" class="space-y-2">
-            <p class="text-sm text-base-content/80">
-                Connected<span v-if="user.authMethods.google.email"> · {{ user.authMethods.google.email }}</span>
-            </p>
-            <p v-if="!user.authMethods.password" class="text-sm text-base-content/60">
-                Set a password before disconnecting Google so you can still sign in to your account.
-            </p>
+        <div v-if="user.authMethods.google.connected" class="space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div class="space-y-1">
+                    <p class="text-sm text-base-content/80">
+                        Connected<span v-if="user.authMethods.google.email"> · {{ user.authMethods.google.email }}</span>
+                    </p>
+                    <p v-if="!user.authMethods.password" class="text-sm text-base-content/60">
+                        Set a password before disconnecting Google so you can still sign in to your account.
+                    </p>
+                </div>
+                <button v-if="!user.authMethods.password" type="button" disabled class="btn btn-outline btn-error btn-sm">
+                    Disconnect
+                </button>
+                <button v-else-if="!showDisconnectForm" type="button" class="btn btn-outline btn-error btn-sm"
+                    @click="openDisconnectForm">
+                    Disconnect
+                </button>
+            </div>
+
+            <form v-if="user.authMethods.password && showDisconnectForm" @submit.prevent="handleDisconnectSubmit"
+                class="p-4 rounded-box bg-base-200/50 border border-base-200 space-y-4">
+                <fieldset class="fieldset p-0">
+                    <legend class="fieldset-legend font-semibold text-base-content/80">
+                        Confirm Current Password
+                    </legend>
+                    <input v-model="password" type="password" autocomplete="current-password"
+                        :aria-invalid="!!errorMessage"
+                        placeholder="Enter your current password to disconnect Google"
+                        class="input input-bordered w-full max-w-md"
+                        :class="{ 'input-error': errorMessage }" />
+                    <p v-if="errorMessage" role="alert" class="text-xs text-error mt-1">{{ errorMessage }}</p>
+                </fieldset>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="submit" :disabled="isSubmitting" class="btn btn-error btn-sm">
+                        <span v-if="isSubmitting" class="loading loading-spinner loading-xs"></span>
+                        Disconnect Google
+                    </button>
+                    <button type="button" :disabled="isSubmitting" class="btn btn-ghost btn-sm"
+                        @click="cancelDisconnectForm">
+                        Cancel
+                    </button>
+                </div>
+            </form>
         </div>
 
         <div v-else class="space-y-4">

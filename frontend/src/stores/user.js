@@ -22,6 +22,7 @@ export const useUserStore = defineStore('user', () => {
     const accessToken = ref('')
     const hasPulledUserInfo = ref(false)
     const authMethods = ref(defaultAuthMethods())
+    const reauthSetPasswordValid = ref(false)
     const hasUsablePassword = computed(() => authMethods.value.password)
 
     function isLogin() {
@@ -51,6 +52,10 @@ export const useUserStore = defineStore('user', () => {
         }
     }
 
+    function setReauthSetPasswordValid(value) {
+        reauthSetPasswordValid.value = Boolean(value)
+    }
+
     function setUserInfo(data) {
         id.value = data.user_id
         setProfile(data)
@@ -62,6 +67,9 @@ export const useUserStore = defineStore('user', () => {
                 password: data.has_usable_password,
             }
         }
+        if (typeof data.reauth_set_password_valid === 'boolean') {
+            reauthSetPasswordValid.value = data.reauth_set_password_valid
+        }
     }
 
     function logout() {
@@ -71,6 +79,7 @@ export const useUserStore = defineStore('user', () => {
         profile.value = ''
         accessToken.value = ''
         authMethods.value = defaultAuthMethods()
+        reauthSetPasswordValid.value = false
         useBackgroundStore().forgetAccountImage()
         useGeminiKeyStore().reset()
     }
@@ -89,11 +98,13 @@ export const useUserStore = defineStore('user', () => {
         isLogin,
         setProfile,
         setAuthMethods,
+        setReauthSetPasswordValid,
         setUserInfo,
         logout,
         hasPulledUserInfo,
         hasUsablePassword,
         authMethods,
+        reauthSetPasswordValid,
         setHasPulledUserInfo,
     }
 })

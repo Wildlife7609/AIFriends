@@ -56,12 +56,17 @@ class LoginInput(serializers.Serializer):
         },
     )
     password = serializers.CharField(
-        trim_whitespace=True,
+        trim_whitespace=False,
         error_messages={
             'required': 'Please fill in your password.',
             'blank': 'Please fill in your password.',
         },
     )
+
+    def validate_password(self, value):
+        if value != value.strip():
+            raise serializers.ValidationError('Password cannot start or end with spaces.')
+        return value
 
 
 class RegisterInput(serializers.Serializer):
@@ -73,31 +78,42 @@ class RegisterInput(serializers.Serializer):
         },
     )
     password = serializers.CharField(
-        min_length=6,
-        trim_whitespace=True,
+        trim_whitespace=False,
         error_messages={
             'required': 'Please fill in your password.',
             'blank': 'Please fill in your password.',
-            'min_length': 'The password must be at least 6 characters long.',
         },
     )
 
 
 class ChangePasswordInput(serializers.Serializer):
     old_password = serializers.CharField(
-        trim_whitespace=True,
+        trim_whitespace=False,
         error_messages={
             'required': 'Please enter your current password.',
             'blank': 'Please enter your current password.',
         },
     )
     new_password = serializers.CharField(
-        min_length=6,
-        trim_whitespace=True,
+        trim_whitespace=False,
         error_messages={
             'required': 'Please enter a new password.',
             'blank': 'Please enter a new password.',
-            'min_length': 'The new password must be at least 6 characters long.',
+        },
+    )
+
+    def validate_old_password(self, value):
+        if value != value.strip():
+            raise serializers.ValidationError('Password cannot start or end with spaces.')
+        return value
+
+
+class SetPasswordInput(serializers.Serializer):
+    new_password = serializers.CharField(
+        trim_whitespace=False,
+        error_messages={
+            'required': 'Please enter a new password.',
+            'blank': 'Please enter a new password.',
         },
     )
 

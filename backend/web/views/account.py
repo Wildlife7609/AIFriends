@@ -2,6 +2,8 @@
 import logging
 
 from django.conf import settings
+from django.utils.decorators import method_decorator
+from django.views.decorators.cache import never_cache
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -15,13 +17,18 @@ from web.serializers.account import (
     LoginInput,
     ProfileUpdateInput,
     RegisterInput,
+    SetPasswordInput,
     delete_account_summary_to_dict,
     gemini_key_status_to_dict,
 )
 from web.serializers.common import parse_input
 from web.services import account_service
 from web.services.auth_methods import build_user_auth_payload, set_refresh_cookie
-from web.services.google_auth import clear_auth_flow_session_markers
+from web.services.google_auth import (
+    REAUTH_VERIFIED_MARKER,
+    clear_auth_flow_session_markers,
+    has_valid_reauth_set_password,
+)
 from web.utils.errors import BadRequestError
 from web.utils.throttling import RealIPScopedRateThrottle
 
@@ -106,20 +113,63 @@ class GetUserInfoView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
+        data = build_user_auth_payload(request.user)
+        data['reauth_set_password_valid'] = has_valid_reauth_set_password(
+            request._request.session,
+            request.user,
+        )
         return Response({
             'msg': 'Success',
-            'data': build_user_auth_payload(request.user),
+            'data': data,
         })
 
 
+@method_decorator(never_cache, name='dispatch')
 class ChangePasswordView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [RealIPScopedRateThrottle]
+    throttle_scope = 'account_security'
 
     def post(self, request):
         data = parse_input(ChangePasswordInput, request.data)
-        account_service.change_password(request.user, data['old_password'], data['new_password'])
+        new_refresh = account_service.change_password(
+            request.user,
+            data['old_password'],
+            data['new_password'],
+        )
         clear_auth_flow_session_markers(request._request.session)
-        return Response({'msg': 'Password changed successfully!'})
+        response = Response({
+            'msg': 'Password changed successfully!',
+            'data': {
+                'access_token': str(new_refresh.access_token),
+            },
+        })
+        set_refresh_cookie(response, new_refresh)
+        return response
+
+
+@method_decorator(never_cache, name='dispatch')
+class SetPasswordView(APIView):
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [RealIPScopedRateThrottle]
+    throttle_scope = 'account_security'
+
+    def post(self, request):
+        data = parse_input(SetPasswordInput, request.data)
+        target_user, new_refresh = account_service.set_initial_password(
+            request.user,
+            data['new_password'],
+            request._request.session.get(REAUTH_VERIFIED_MARKER),
+        )
+        clear_auth_flow_session_markers(request._request.session)
+        payload = build_user_auth_payload(target_user, access_token=new_refresh.access_token)
+        payload['reauth_set_password_valid'] = False
+        response = Response({
+            'msg': 'Password set successfully!',
+            'data': payload,
+        })
+        set_refresh_cookie(response, new_refresh)
+        return response
 
 
 class DeleteAccountView(APIView):
@@ -144,6 +194,7 @@ class DeleteAccountView(APIView):
             password=data.get('password') or '',
             username_confirmation=data.get('username_confirmation') or '',
         )
+        clear_auth_flow_session_markers(request._request.session)
         response = Response({'msg': 'Your account has been deleted.'})
         response.delete_cookie('refresh_token')
         return response

@@ -1,6 +1,6 @@
 # AIFriends 多认证方式架构设计方案（Identity + Authentication Methods）
 
-> 进度摘要：任务 1、任务 2 已完成；任务 3、任务 4 待实施。
+> 进度摘要：任务 1、任务 2、任务 3、任务 4 均已完成。
 
 ## 1. 设计目标与核心原则
 
@@ -148,7 +148,7 @@ sequenceDiagram
    封装公共密码校验函数（统一用于注册、修改密码和首次设置密码，不影响已注册老用户正常登录）：
    - **启用 Django 内置 4 个校验器**（[settings.py](../backend/backend/settings.py#L149-L154) 的 `AUTH_PASSWORD_VALIDATORS`）：调用 `validate_password(password, user=user)`，涵盖最小长度 **8 位**、禁用常见弱密码黑名单、禁止纯数字、禁止与用户名过于相似；
    - **最大长度上限 128 位**：防止超长密码引发 PBKDF2 哈希计算 DoS；
-   - **不再对密码执行 `.strip()`**：保留空格（仅校验非空且不全为空白），符合 NIST SP 800-63B 规范；
+   - **不再对密码执行 `.strip()`**：明确拒绝首尾空格，保留中间空格以支持短语密码（并校验非空且不全为空白）；
    - 前端注册、改密、首次设密表单同步更新提示文案为 `Min 8 characters` 并透传后端返回的明确校验失败原因。
 2. **按用户维度限流（Per-User Rate Limiting）**：
    - 在 [settings.py](../backend/backend/settings.py#L219-L227) 新增独立 scope（如 `account_security: '5/minute'`），挂在 `RealIPScopedRateThrottle`（[throttling.py](../backend/web/utils/throttling.py)）上；
@@ -254,14 +254,14 @@ sequenceDiagram
   - 更新 [LoginIndex.vue](../frontend/src/views/user/account/LoginIndex.vue#L113) 提示文案（去掉“Linking an existing account is not currently available”）。
 - **验收标准**：普通用户和 `is_superuser` 输入密码后可成功绑定 Google 并用 Google 登录；匿名 `request.user` 回调严格按 `state['aifriends_user_id']` 定位目标用户（缺失/异常 `aifriends_user_id` 时拒绝）；已被他人绑定的 Google 或并发双绑均被拒绝并提示；`ALLOW_REGISTRATION=False` 下仍可绑定；完整单测覆盖。
 
-### 任务 3：解绑 Google（Disconnect Google）
+### 任务 3：解绑 Google（Disconnect Google）✅ 已完成
 - **后端**：
   - 实现 `GoogleDisconnectView`（密码二次确认 + 事务串行化 + `can_disconnect_provider` 核心不变量校验 + 删除 `SocialAccount` + 拉黑旧 `refresh_token` 并重签 + 清理 Session 残留认证标记）。
 - **前端**：
   - 在 `GoogleAuth.vue` 中为“密码 + Google”状态启用 `Disconnect`（需输当前密码确认）；为“仅 Google”状态禁用 `Disconnect` 并展示提示 `Set a password before disconnecting Google so you can still sign in to your account.`。
 - **验收标准**：双认证账号可正常解绑并立即无法再用该 Google 登录原账号；仅 Google 账号即使直接调接口也会被后端 400 拒绝（不变量兜底）；完整单测覆盖。
 
-### 任务 4：统一密码策略 + 无密码账号经 Google Re-Auth 首次设置密码（Set Password）
+### 任务 4：统一密码策略 + 无密码账号经 Google Re-Auth 首次设置密码（Set Password）✅ 已完成
 - **后端**：
   - 封装统一密码校验函数（基于 `validate_password`：8–128 位、禁常见弱密码/纯数字/与用户名相似、不 `.strip()`），同步升级 [register.py](../backend/web/views/user/account/register.py) 与 [change_password.py](../backend/web/views/user/account/change_password.py)，并用于新的 `SetPasswordView`。
   - 实现 `GoogleReauthInitView`、`google_reauth_start`，以及 `GoogleSocialAdapter` 对 `aifriends_intent == 'reauth_set_password'` 的处理（严格比对 `expected_sub` 与 ID Token `auth_time`，签发 5 分钟一次性 Session 凭证，错误跳回 `/profile`）。

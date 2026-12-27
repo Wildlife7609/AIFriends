@@ -85,7 +85,7 @@ async function handleRegister() {
                         :aria-invalid="!!fieldErrors.password"
                         class="input input-bordered w-full"
                         :class="fieldErrors.password ? 'input-error' : 'input-primary'"
-                        placeholder="••••••••" />
+                        placeholder="Min 8 characters" />
                     <p v-if="fieldErrors.password" role="alert" class="text-xs text-error mt-1">
                         {{ fieldErrors.password }}
                     </p>

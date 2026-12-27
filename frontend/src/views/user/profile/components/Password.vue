@@ -1,9 +1,12 @@
 <script setup>
 import { ref, watch } from 'vue'
+import { useUserStore } from '@/stores/user'
 import { changePassword, validateChangePasswordForm } from '@/modules/account.js'
 import { useFormErrors } from '@/composables/useFormErrors'
 
 const emit = defineEmits(['toast'])
+
+const user = useUserStore()
 
 const oldPassword = ref('')
 const newPassword = ref('')
@@ -32,10 +35,11 @@ async function handleChangePassword() {
 
     isLoading.value = true
     try {
-        await changePassword({
+        const res = await changePassword({
             oldPassword: oldPassword.value,
             newPassword: newPassword.value,
         })
+        if (res?.data?.access_token) user.setAccessToken(res.data.access_token)
         emit('toast', 'Password updated successfully!', true)
         oldPassword.value = ''
         newPassword.value = ''
@@ -64,7 +68,7 @@ async function handleChangePassword() {
 
             <fieldset class="fieldset p-0">
                 <legend class="fieldset-legend font-semibold text-base-content/80">New Password</legend>
-                <input v-model="newPassword" type="password" autocomplete="new-password" placeholder="Min 6 characters"
+                <input v-model="newPassword" type="password" autocomplete="new-password" placeholder="Min 8 characters"
                     :aria-invalid="!!fieldErrors.new_password"
                     class="input input-bordered w-full"
                     :class="fieldErrors.new_password ? 'input-error' : 'input-primary'" />

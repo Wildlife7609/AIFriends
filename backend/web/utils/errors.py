@@ -17,6 +17,7 @@ class ErrorCode(StrEnum):
 
     # 业务错误码（仅保留前端联动或区分细分语义所需的码）
     SESSION_MISMATCH = 'session_mismatch'
+    REAUTH_REQUIRED = 'reauth_required'
     GEMINI_KEY_MISSING = 'gemini_key_missing'
     GEMINI_KEY_INVALID = 'gemini_key_invalid'
     GEMINI_KEY_FORBIDDEN = 'gemini_key_forbidden'

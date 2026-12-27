@@ -10,17 +10,25 @@ import { assertOk } from '@/modules/common.js'
 export function validateLoginForm({ username = '', password = '' } = {}) {
     const errors = {}
     if (!username.trim()) errors.username = 'Please fill in your username.'
-    if (!password.trim()) errors.password = 'Please fill in your password.'
+    if (!password || !password.trim()) {
+        errors.password = 'Please fill in your password.'
+    } else if (password !== password.trim()) {
+        errors.password = 'Password cannot start or end with spaces.'
+    }
     return errors
 }
 
 export function validateRegisterForm({ username = '', password = '', confirmPassword = '' } = {}) {
     const errors = {}
     if (!username.trim()) errors.username = 'Please fill in your username.'
-    if (!password.trim()) {
+    if (!password || !password.trim()) {
         errors.password = 'Please fill in your password.'
-    } else if (password.length < 6) {
-        errors.password = 'The password must be at least 6 characters long.'
+    } else if (password !== password.trim()) {
+        errors.password = 'Password cannot start or end with spaces.'
+    } else if (password.length < 8) {
+        errors.password = 'The password must be at least 8 characters long.'
+    } else if (password.length > 128) {
+        errors.password = 'The password must be at most 128 characters long.'
     }
     if (password && password !== confirmPassword) {
         errors.confirmPassword = 'Passwords do not match.'
@@ -30,11 +38,36 @@ export function validateRegisterForm({ username = '', password = '', confirmPass
 
 export function validateChangePasswordForm({ oldPassword = '', newPassword = '', confirmPassword = '' } = {}) {
     const errors = {}
-    if (!oldPassword) errors.old_password = 'Please enter your current password.'
-    if (!newPassword) {
+    if (!oldPassword || !oldPassword.trim()) {
+        errors.old_password = 'Please enter your current password.'
+    } else if (oldPassword !== oldPassword.trim()) {
+        errors.old_password = 'Password cannot start or end with spaces.'
+    }
+    if (!newPassword || !newPassword.trim()) {
         errors.new_password = 'Please enter a new password.'
-    } else if (newPassword.length < 6) {
-        errors.new_password = 'New password must be at least 6 characters long.'
+    } else if (newPassword !== newPassword.trim()) {
+        errors.new_password = 'Password cannot start or end with spaces.'
+    } else if (newPassword.length < 8) {
+        errors.new_password = 'New password must be at least 8 characters long.'
+    } else if (newPassword.length > 128) {
+        errors.new_password = 'New password must be at most 128 characters long.'
+    }
+    if (newPassword && newPassword !== confirmPassword) {
+        errors.confirm_password = 'New passwords do not match.'
+    }
+    return errors
+}
+
+export function validateSetPasswordForm({ newPassword = '', confirmPassword = '' } = {}) {
+    const errors = {}
+    if (!newPassword || !newPassword.trim()) {
+        errors.new_password = 'Please enter a new password.'
+    } else if (newPassword !== newPassword.trim()) {
+        errors.new_password = 'Password cannot start or end with spaces.'
+    } else if (newPassword.length < 8) {
+        errors.new_password = 'New password must be at least 8 characters long.'
+    } else if (newPassword.length > 128) {
+        errors.new_password = 'New password must be at most 128 characters long.'
     }
     if (newPassword && newPassword !== confirmPassword) {
         errors.confirm_password = 'New passwords do not match.'
@@ -84,6 +117,13 @@ export async function changePassword({ oldPassword, newPassword }) {
     return assertOk(data, 'Failed to update password.')
 }
 
+export async function setPassword({ newPassword }) {
+    const { data } = await api.post('/api/user/account/set_password/', {
+        new_password: newPassword,
+    })
+    return assertOk(data, 'Failed to set password.').data
+}
+
 export async function getDeleteAccountSummary() {
     const { data } = await api.get('/api/user/account/delete/')
     return assertOk(data, 'Could not load account summary.').data
@@ -115,6 +155,25 @@ export async function initGoogleConnect(password) {
     return {
         csrfToken: ok.data.csrf_token,
         connectToken: ok.data.connect_token,
+    }
+}
+
+export async function disconnectGoogle(password) {
+    const { data } = await api.post('/api/user/account/google/disconnect/', { password })
+    return assertOk(data, 'Could not disconnect Google account.').data
+}
+
+export async function initGoogleReauth() {
+    const { data } = await api.post('/api/user/account/google/reauth/init/')
+    const ok = assertOk(data, 'Could not start Google verification.')
+    if (!ok.data?.csrf_token || !ok.data?.reauth_token) {
+        const err = new Error(ok.msg || 'Could not start Google verification.')
+        err.isApiError = true
+        throw err
+    }
+    return {
+        csrfToken: ok.data.csrf_token,
+        reauthToken: ok.data.reauth_token,
     }
 }
 

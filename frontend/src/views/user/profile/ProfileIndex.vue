@@ -10,6 +10,7 @@ import Username from './components/Username.vue'
 import Photo from '@/components/photo/Photo.vue'
 import Profile from './components/Profile.vue'
 import Password from './components/Password.vue'
+import SetPassword from './components/SetPassword.vue'
 import GoogleAuth from './components/GoogleAuth.vue'
 import GeminiKey from './components/GeminiKey.vue'
 import DeleteAccount from './components/DeleteAccount.vue'
@@ -24,22 +25,56 @@ const GOOGLE_CONNECT_MESSAGES = {
     error: { msg: 'Could not connect Google account. Please try again.', ok: false },
 }
 
+const GOOGLE_REAUTH_MESSAGES = {
+    verified: { msg: 'Google identity verified. You can set your password now.', ok: true },
+    mismatch: { msg: 'Please verify with the Google account linked to this account.', ok: false },
+    cancelled: { msg: 'Google verification was cancelled.', ok: false },
+    expired: { msg: 'Google verification expired. Please try again.', ok: false },
+    error: { msg: 'Could not verify with Google. Please try again.', ok: false },
+}
+
 // 从全局提示条跳转过来（/profile#gemini-key）或 OAuth 回调跳回（/profile?google_connect=...#security）
 const route = useRoute()
 const router = useRouter()
 onMounted(async () => {
     const connectCode = route.query.google_connect
+    const reauthCode = route.query.google_reauth
+    const nextQuery = { ...route.query }
+    let shouldReplace = false
+    let shouldRefreshUserInfo = false
+
+    if (typeof connectCode === 'string' && connectCode) {
+        shouldReplace = true
+        delete nextQuery.google_connect
+        if (connectCode === 'success' || connectCode === 'already_connected') {
+            shouldRefreshUserInfo = true
+        }
+    }
+    if (typeof reauthCode === 'string' && reauthCode) {
+        shouldReplace = true
+        delete nextQuery.google_reauth
+        if (reauthCode === 'verified') {
+            shouldRefreshUserInfo = true
+        }
+    }
+
+    if (shouldRefreshUserInfo) {
+        try {
+            const userInfo = await getUserInfo()
+            if (userInfo) user.setUserInfo(userInfo)
+        } catch { /* Toast still informs the user of the callback result. */ }
+    }
+
     if (typeof connectCode === 'string' && connectCode) {
         const entry = GOOGLE_CONNECT_MESSAGES[connectCode] || GOOGLE_CONNECT_MESSAGES.error
-        if (connectCode === 'success' || connectCode === 'already_connected') {
-            try {
-                const userInfo = await getUserInfo()
-                if (userInfo) user.setUserInfo(userInfo)
-            } catch { /* Toast still informs the user of the callback result. */ }
-        }
         showToast(entry.msg, entry.ok)
-        const nextQuery = { ...route.query }
-        delete nextQuery.google_connect
+    }
+    if (typeof reauthCode === 'string' && reauthCode) {
+        const entry = GOOGLE_REAUTH_MESSAGES[reauthCode] || GOOGLE_REAUTH_MESSAGES.error
+        showToast(entry.msg, entry.ok)
+    }
+
+    if (shouldReplace) {
         router.replace({ query: nextQuery, hash: route.hash }).catch(() => { })
     }
     if (route.hash) document.querySelector(route.hash)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -164,14 +199,12 @@ async function saveChanges() {
                     </div>
 
                     <Password v-if="user.authMethods.password" @toast="showToast" />
-                    <p v-else class="text-base-content/70">
-                        Sign in with Google to access this account. Password setup is not yet available.
-                    </p>
+                    <SetPassword v-else @toast="showToast" />
                 </div>
 
                 <!-- Sign-in Method 2: Google -->
                 <div v-if="user.authMethods.google.enabled" class="mt-8 pt-8 border-t border-base-200">
-                    <GoogleAuth />
+                    <GoogleAuth @toast="showToast" />
                 </div>
             </div>
         </div>

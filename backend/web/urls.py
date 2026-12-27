@@ -13,9 +13,15 @@ from web.views.account import (
     LogoutView,
     RefreshTokenView,
     RegisterView,
+    SetPasswordView,
     UpdateProfileView,
 )
-from web.views.google import GoogleConfigView, GoogleConnectInitView
+from web.views.google import (
+    GoogleConfigView,
+    GoogleConnectInitView,
+    GoogleDisconnectView,
+    GoogleReauthInitView,
+)
 
 # ── 2. Character & Homepage Views ────────────────────────────────────
 from web.views.character import (
@@ -45,11 +51,14 @@ urlpatterns = [
     path('api/user/account/login/', LoginView.as_view(), name='user_account_login'),
     path('api/user/account/google/config/', GoogleConfigView.as_view(), name='google_config'),
     path('api/user/account/google/connect/init/', GoogleConnectInitView.as_view(), name='google_connect_init'),
+    path('api/user/account/google/disconnect/', GoogleDisconnectView.as_view(), name='google_disconnect'),
+    path('api/user/account/google/reauth/init/', GoogleReauthInitView.as_view(), name='google_reauth_init'),
     path('api/user/account/register/', RegisterView.as_view(), name='user_account_register'),
     path('api/user/account/logout/', LogoutView.as_view(), name='user_account_logout'),
     path('api/user/account/refresh_token/', RefreshTokenView.as_view(), name='user_account_token_refresh'),
     path('api/user/account/get_user_info/', GetUserInfoView.as_view(), name='user_account_get_user_info'),
     path('api/user/account/change_password/', ChangePasswordView.as_view(), name='user_account_change_password'),
+    path('api/user/account/set_password/', SetPasswordView.as_view(), name='user_account_set_password'),
     path('api/user/account/delete/', DeleteAccountView.as_view(), name='user_account_delete'),
     path('api/user/profile/update/', UpdateProfileView.as_view(), name='user_profile_update'),
     path('api/user/gemini_key/', GeminiKeyView.as_view(), name='user_gemini_key'),

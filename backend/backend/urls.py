@@ -33,12 +33,19 @@ def accounts_unavailable(request):
     return HttpResponseNotFound()
 
 
-from web.views.google import google_start, google_connect_start, google_callback, google_bridge
+from web.views.google import (
+    google_bridge,
+    google_callback,
+    google_connect_start,
+    google_reauth_start,
+    google_start,
+)
 
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('accounts/google/login/', google_route(google_start), name='google_login'),
     path('accounts/google/connect/', google_route(google_connect_start), name='google_connect'),
+    path('accounts/google/reauth/', google_route(google_reauth_start), name='google_reauth'),
     path('accounts/google/login/callback/', google_route(google_callback), name='google_callback'),
     re_path(r'^accounts/', accounts_unavailable, name='accounts_unavailable'),
     path('api/user/account/google/bridge/', google_route(google_bridge), name='google_bridge'),

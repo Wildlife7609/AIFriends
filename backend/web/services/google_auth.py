@@ -11,20 +11,28 @@ from django.http import HttpResponseRedirect
 from allauth.core.exceptions import ImmediateHttpResponse
 from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
 from allauth.socialaccount.models import SocialAccount
+from web.services.auth_methods import has_usable_password
 
 BRIDGE_MARKER = 'aifriends_google_bridge'
 CONNECT_INTENT_MARKER = 'aifriends_google_connect_intent'
+REAUTH_INTENT_MARKER = 'aifriends_google_reauth_intent'
+REAUTH_VERIFIED_MARKER = 'aifriends_google_reauth_verified'
 OAUTH_INTENT_MAP_KEY = 'aifriends_oauth_intents'
 
 INTENT_TTL_SECONDS = 120
 OAUTH_STATE_TTL_SECONDS = 300
+REAUTH_VERIFIED_TTL_SECONDS = 300
+REAUTH_AUTH_TIME_MIN_SKEW_SECONDS = -30
+REAUTH_AUTH_TIME_MAX_AGE_SECONDS = 120
 MAX_TRACKED_INTENTS = 10
 
 
 def clear_auth_flow_session_markers(session):
-    """Remove any pending connect/OAuth flow markers from Django session."""
+    """Remove any pending connect/reauth/OAuth flow markers from Django session."""
     for key in (
         CONNECT_INTENT_MARKER,
+        REAUTH_INTENT_MARKER,
+        REAUTH_VERIFIED_MARKER,
         BRIDGE_MARKER,
         OAUTH_INTENT_MAP_KEY,
         'socialaccount_states',
@@ -50,6 +58,43 @@ def error_redirect(code):
 
 def connect_redirect(code):
     return HttpResponseRedirect(f'/profile?google_connect={code}#security')
+
+
+def reauth_redirect(code):
+    return HttpResponseRedirect(f'/profile?google_reauth={code}#security')
+
+
+def intent_error_redirect(intent, code='error'):
+    if intent == 'connect':
+        return connect_redirect(code)
+    if intent == 'reauth_set_password':
+        return reauth_redirect(code)
+    return error_redirect(code if code.startswith('google_') else f'google_{code}')
+
+
+def has_valid_reauth_set_password(session, user) -> bool:
+    """Return True when `session` holds a fresh, user-bound Google Re-Auth marker for `set_password`."""
+    if user is None or not getattr(user, 'is_authenticated', False) or not getattr(user, 'is_active', False):
+        return False
+    if has_usable_password(user):
+        return False
+    marker = session.get(REAUTH_VERIFIED_MARKER)
+    if not isinstance(marker, dict):
+        return False
+    marker_user_id = marker.get('user_id')
+    if not isinstance(marker_user_id, int) or isinstance(marker_user_id, bool) or marker_user_id != user.id:
+        return False
+    if marker.get('purpose') != 'set_password':
+        return False
+    sub = marker.get('sub')
+    if not isinstance(sub, str) or not sub:
+        return False
+    verified_at = marker.get('verified_at')
+    if not isinstance(verified_at, (int, float)) or isinstance(verified_at, bool):
+        return False
+    if not 0 <= time.time() - verified_at <= REAUTH_VERIFIED_TTL_SECONDS:
+        return False
+    return SocialAccount.objects.filter(user=user, provider='google', uid=sub).exists()
 
 
 def remember_state_intent(session, state_id, intent):
@@ -127,11 +172,56 @@ def _handle_connect_callback(sociallogin):
     raise ImmediateHttpResponse(connect_redirect(result_code))
 
 
+def _handle_reauth_callback(request, sociallogin):
+    issued_at = sociallogin.state.get('aifriends_issued_at')
+    if not isinstance(issued_at, (int, float)) or not 0 <= time.time() - issued_at <= OAUTH_STATE_TTL_SECONDS:
+        raise ImmediateHttpResponse(reauth_redirect('expired'))
+
+    # Callback arrives without a Django login session (request.user is anonymous).
+    # The ONLY trusted identity source is the server-side `aifriends_user_id` & `aifriends_expected_sub`.
+    target_user_id = sociallogin.state.get('aifriends_user_id')
+    expected_sub = sociallogin.state.get('aifriends_expected_sub')
+    if (
+        not isinstance(target_user_id, int)
+        or isinstance(target_user_id, bool)
+        or not isinstance(expected_sub, str)
+        or not expected_sub
+    ):
+        raise ImmediateHttpResponse(reauth_redirect('error'))
+
+    if not safe_compare_digest(sociallogin.account.uid, expected_sub):
+        raise ImmediateHttpResponse(reauth_redirect('mismatch'))
+
+    auth_time = sociallogin.account.extra_data.get('auth_time')
+    if (
+        not isinstance(auth_time, (int, float))
+        or isinstance(auth_time, bool)
+        or not (REAUTH_AUTH_TIME_MIN_SKEW_SECONDS <= time.time() - auth_time <= REAUTH_AUTH_TIME_MAX_AGE_SECONDS)
+    ):
+        raise ImmediateHttpResponse(reauth_redirect('expired'))
+
+    target_user = User.objects.filter(pk=target_user_id, is_active=True).first()
+    if (
+        target_user is None
+        or has_usable_password(target_user)
+        or not SocialAccount.objects.filter(user=target_user, provider='google', uid=expected_sub).exists()
+    ):
+        raise ImmediateHttpResponse(reauth_redirect('error'))
+
+    request.session[REAUTH_VERIFIED_MARKER] = {
+        'user_id': target_user.id,
+        'sub': expected_sub,
+        'purpose': 'set_password',
+        'verified_at': time.time(),
+    }
+    raise ImmediateHttpResponse(reauth_redirect('verified'))
+
+
 class GoogleSocialAdapter(DefaultSocialAccountAdapter):
     def pre_social_login(self, request, sociallogin):
         intent = sociallogin.state.get('aifriends_intent', 'login')
         if sociallogin.state.get('process') not in (None, 'login'):
-            raise ImmediateHttpResponse(connect_redirect('error') if intent == 'connect' else error_redirect('google_error'))
+            raise ImmediateHttpResponse(intent_error_redirect(intent, 'error'))
 
         expected_nonce = sociallogin.state.get('aifriends_nonce')
         actual_nonce = sociallogin.account.extra_data.get('nonce')
@@ -140,10 +230,14 @@ class GoogleSocialAdapter(DefaultSocialAccountAdapter):
             or not isinstance(actual_nonce, str)
             or not safe_compare_digest(expected_nonce, actual_nonce)
         ):
-            raise ImmediateHttpResponse(connect_redirect('error') if intent == 'connect' else error_redirect('google_error'))
+            raise ImmediateHttpResponse(intent_error_redirect(intent, 'error'))
 
         if intent == 'connect':
             _handle_connect_callback(sociallogin)
+            return
+
+        if intent == 'reauth_set_password':
+            _handle_reauth_callback(request, sociallogin)
             return
 
         if intent != 'login':
@@ -164,14 +258,14 @@ class GoogleSocialAdapter(DefaultSocialAccountAdapter):
     def on_authentication_error(self, request, provider, error=None, exception=None, extra_context=None):
         request.session.pop(BRIDGE_MARKER, None)
         intent = getattr(request, '_aifriends_oauth_intent', 'login')
-        if intent == 'connect':
+        if intent in ('connect', 'reauth_set_password'):
             if extra_context and 'state_id' in extra_context:
                 code = 'expired'
             elif str(error).lower() == 'cancelled':
                 code = 'cancelled'
             else:
                 code = 'error'
-            raise ImmediateHttpResponse(connect_redirect(code))
+            raise ImmediateHttpResponse(intent_error_redirect(intent, code))
 
         if extra_context and 'state_id' in extra_context:
             code = 'google_state_invalid'

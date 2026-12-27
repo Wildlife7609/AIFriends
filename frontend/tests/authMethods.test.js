@@ -15,6 +15,7 @@ vi.mock('@/stores/toast', () => ({ useToastStore: () => ({ show: toastShow }) })
 import { useUserStore } from '@/stores/user'
 import ProfileIndex from '@/views/user/profile/ProfileIndex.vue'
 import GoogleAuth from '@/views/user/profile/components/GoogleAuth.vue'
+import SetPassword from '@/views/user/profile/components/SetPassword.vue'
 
 const stubs = {
     Username: true,
@@ -241,4 +242,248 @@ describe('GoogleAuth connect flow & ProfileIndex callback toasts', () => {
             expect(replace).toHaveBeenCalledWith({ query: {}, hash: '#security' })
         }
     )
+
+    const reauthCallbackCases = [
+        ['verified', 'Google identity verified. You can set your password now.', 'success', true],
+        ['mismatch', 'Please verify with the Google account linked to this account.', 'error', false],
+        ['cancelled', 'Google verification was cancelled.', 'error', false],
+        ['expired', 'Google verification expired. Please try again.', 'error', false],
+        ['error', 'Could not verify with Google. Please try again.', 'error', false],
+        ['unknown_code', 'Could not verify with Google. Please try again.', 'error', false],
+    ]
+
+    it.each(reauthCallbackCases)(
+        'handles ?google_reauth=%s callback toast and cleans URL query',
+        async (code, expectedMsg, expectedType, shouldRefresh) => {
+            route.query = { google_reauth: code }
+            route.hash = '#security'
+            api.get.mockResolvedValue({
+                data: {
+                    data: {
+                        user_id: 2,
+                        username: 'google_solo',
+                        has_usable_password: false,
+                        reauth_set_password_valid: true,
+                        auth_methods: {
+                            password: false,
+                            google: { enabled: true, connected: true, email: 'solo@example.invalid' },
+                        },
+                    },
+                },
+            })
+
+            mount(ProfileIndex, { global: { stubs } })
+            await flushPromises()
+
+            if (shouldRefresh) {
+                expect(api.get).toHaveBeenCalledWith('/api/user/account/get_user_info/')
+                expect(useUserStore().reauthSetPasswordValid).toBe(true)
+            } else {
+                expect(api.get).not.toHaveBeenCalled()
+            }
+            expect(toastShow).toHaveBeenCalledWith(expectedMsg, expectedType, expectedType === 'success' ? 2000 : 3000)
+            expect(replace).toHaveBeenCalledWith({ query: {}, hash: '#security' })
+        }
+    )
+})
+
+describe('GoogleAuth disconnect flow & SetPassword flow', () => {
+    it('disables Disconnect button for Google-only users', () => {
+        const user = useUserStore()
+        user.setUserInfo({
+            user_id: 2,
+            username: 'google_solo',
+            has_usable_password: false,
+            auth_methods: {
+                password: false,
+                google: { enabled: true, connected: true, email: 'solo@example.invalid' },
+            },
+        })
+        const wrapper = mount(GoogleAuth)
+        const disconnectBtn = wrapper.find('button')
+        expect(disconnectBtn.text()).toBe('Disconnect')
+        expect(disconnectBtn.attributes('disabled')).toBeDefined()
+    })
+
+    it('disconnects Google for password+Google users and updates store + accessToken', async () => {
+        const user = useUserStore()
+        user.setAccessToken('old-access')
+        user.setUserInfo({
+            user_id: 3,
+            username: 'both_user',
+            has_usable_password: true,
+            auth_methods: {
+                password: true,
+                google: { enabled: true, connected: true, email: 'both@example.invalid' },
+            },
+        })
+        api.post.mockResolvedValue({
+            data: {
+                msg: 'Google account disconnected.',
+                data: {
+                    access_token: 'fresh-access',
+                    auth_methods: {
+                        password: true,
+                        google: { enabled: true, connected: false, email: null },
+                    },
+                },
+            },
+        })
+
+        const wrapper = mount(GoogleAuth)
+        await wrapper.find('button').trigger('click')
+        await wrapper.find('input[type="password"]').setValue('CurrentPass!9')
+        await wrapper.find('form').trigger('submit.prevent')
+        await flushPromises()
+
+        expect(api.post).toHaveBeenCalledWith('/api/user/account/google/disconnect/', {
+            password: 'CurrentPass!9',
+        })
+        expect(user.accessToken).toBe('fresh-access')
+        expect(user.authMethods.google.connected).toBe(false)
+        expect(wrapper.emitted('toast')).toEqual([['Google account disconnected.', true]])
+    })
+
+    it('starts Google Re-Auth via hidden form when unverified', async () => {
+        const user = useUserStore()
+        user.setUserInfo({
+            user_id: 2,
+            username: 'google_solo',
+            has_usable_password: false,
+            reauth_set_password_valid: false,
+            auth_methods: {
+                password: false,
+                google: { enabled: true, connected: true, email: 'solo@example.invalid' },
+            },
+        })
+        api.post.mockResolvedValue({
+            data: { data: { csrf_token: 'csrf-r', reauth_token: 'reauth-tok' } },
+        })
+        const submitSpy = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {})
+
+        const wrapper = mount(SetPassword)
+        expect(wrapper.text()).toContain('google_solo')
+        await wrapper.find('button').trigger('click')
+        await flushPromises()
+
+        expect(api.post).toHaveBeenCalledWith('/api/user/account/google/reauth/init/')
+        expect(wrapper.find('input[name="csrfmiddlewaretoken"]').element.value).toBe('csrf-r')
+        expect(wrapper.find('input[name="reauth_token"]').element.value).toBe('reauth-tok')
+        expect(submitSpy).toHaveBeenCalledTimes(1)
+        submitSpy.mockRestore()
+    })
+
+    it('sets initial password after Google Re-Auth and switches user state', async () => {
+        const user = useUserStore()
+        user.setAccessToken('old-access')
+        user.setUserInfo({
+            user_id: 2,
+            username: 'google_solo',
+            has_usable_password: false,
+            reauth_set_password_valid: true,
+            auth_methods: {
+                password: false,
+                google: { enabled: true, connected: true, email: 'solo@example.invalid' },
+            },
+        })
+        api.post.mockResolvedValue({
+            data: {
+                msg: 'Password set successfully!',
+                data: {
+                    user_id: 2,
+                    username: 'google_solo',
+                    photo: '',
+                    profile: '',
+                    access_token: 'new-set-access',
+                    has_usable_password: true,
+                    reauth_set_password_valid: false,
+                    auth_methods: {
+                        password: true,
+                        google: { enabled: true, connected: true, email: 'solo@example.invalid' },
+                    },
+                },
+            },
+        })
+
+        const wrapper = mount(SetPassword)
+        expect(wrapper.text()).toContain('google_solo')
+        expect(wrapper.text()).toContain('5 minutes')
+        const inputs = wrapper.findAll('input[type="password"]')
+        await inputs[0].setValue('StrongPass!2026')
+        await inputs[1].setValue('StrongPass!2026')
+        await wrapper.find('form').trigger('submit.prevent')
+        await flushPromises()
+
+        expect(api.post).toHaveBeenCalledWith('/api/user/account/set_password/', {
+            new_password: 'StrongPass!2026',
+        })
+        expect(user.accessToken).toBe('new-set-access')
+        expect(user.hasUsablePassword).toBe(true)
+        expect(user.reauthSetPasswordValid).toBe(false)
+        expect(wrapper.emitted('toast')).toEqual([['Password set successfully!', true]])
+    })
+
+    it('recovers to Verify with Google view when set_password returns reauth_required', async () => {
+        const user = useUserStore()
+        user.setUserInfo({
+            user_id: 2,
+            username: 'google_solo',
+            has_usable_password: false,
+            reauth_set_password_valid: true,
+            auth_methods: {
+                password: false,
+                google: { enabled: true, connected: true, email: 'solo@example.invalid' },
+            },
+        })
+        api.post.mockRejectedValue(
+            Object.assign(new Error('Google verification has expired. Please verify with Google again.'), {
+                code: 'reauth_required',
+                status: 400,
+                isApiError: true,
+            })
+        )
+
+        const wrapper = mount(SetPassword)
+        const inputs = wrapper.findAll('input[type="password"]')
+        await inputs[0].setValue('StrongPass!2026')
+        await inputs[1].setValue('StrongPass!2026')
+        await wrapper.find('form').trigger('submit.prevent')
+        await flushPromises()
+
+        expect(user.reauthSetPasswordValid).toBe(false)
+        expect(wrapper.find('button').text()).toBe('Verify with Google')
+        expect(wrapper.find('[role="alert"]').text()).toBe(
+            'Google verification has expired. Please verify with Google again.'
+        )
+    })
+
+    it('surfaces 429 rate-limit message on Google disconnect', async () => {
+        const user = useUserStore()
+        user.setUserInfo({
+            user_id: 3,
+            username: 'both_user',
+            has_usable_password: true,
+            auth_methods: {
+                password: true,
+                google: { enabled: true, connected: true, email: 'both@example.invalid' },
+            },
+        })
+        api.post.mockRejectedValue(
+            Object.assign(new Error('Too many attempts. Please wait 30 seconds and try again.'), {
+                code: 'throttled',
+                status: 429,
+                isApiError: true,
+            })
+        )
+
+        const wrapper = mount(GoogleAuth)
+        await wrapper.find('button').trigger('click')
+        await wrapper.find('input[type="password"]').setValue('CurrentPass!9')
+        await wrapper.find('form').trigger('submit.prevent')
+        await flushPromises()
+
+        expect(wrapper.find('[role="alert"]').text()).toBe(
+            'Too many attempts. Please wait 30 seconds and try again.'
+        )
+    })
 })

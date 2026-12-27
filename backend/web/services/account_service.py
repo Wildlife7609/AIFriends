@@ -5,10 +5,12 @@ Pure business logic — never touches DRF `Request` or `Response` objects.
 """
 import base64
 import logging
+import time
 
 from allauth.socialaccount.models import SocialAccount
 from django.conf import settings
 from django.contrib.auth import authenticate
+from django.contrib.auth.hashers import make_password
 from django.contrib.auth.models import User
 from django.db import transaction
 from rest_framework_simplejwt.exceptions import TokenError
@@ -18,6 +20,13 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from web.models.character import Character
 from web.models.friend import Friend
 from web.models.user import UserGeminiKey
+from web.services.auth_methods import (
+    check_password_bounded,
+    has_usable_password,
+    revoke_all_and_reissue_tokens,
+    validate_new_password,
+)
+from web.services.google_auth import REAUTH_VERIFIED_TTL_SECONDS, safe_compare_digest
 from web.tasks import delete_storage_files
 from web.utils.backgrounds import IMAGE_SIDE, background_prompt
 from web.utils.errors import AppError, BadRequestError, ConflictError, ErrorCode
@@ -59,6 +68,7 @@ def register_user(username: str, password: str) -> tuple[User, RefreshToken]:
             details={'username': ['Username already exists.']},
         )
 
+    validate_new_password(password, user=User(username=username), field='password')
     user = User.objects.create_user(username=username, password=password)
     return user, RefreshToken.for_user(user)
 
@@ -101,14 +111,100 @@ def rotate_refresh_token(refresh_token: str) -> RefreshToken | None:
     return new
 
 
-def change_password(user: User, old_password: str, new_password: str) -> None:
-    if not user.check_password(old_password):
+def change_password(user: User, old_password: str, new_password: str) -> RefreshToken:
+    # Run PBKDF2 verification and hashing OUTSIDE transaction.atomic() so we never hold
+    # SQLite's global IMMEDIATE write lock during slow password hashing.
+    if not check_password_bounded(user, old_password):
         raise BadRequestError(
             'The original password is incorrect.',
             details={'old_password': ['The original password is incorrect.']},
         )
-    user.set_password(new_password)
-    user.save()
+    expected_pw_hash = user.password
+    validate_new_password(new_password, user=user, field='new_password')
+    new_pw_hash = make_password(new_password)
+
+    with transaction.atomic():
+        target_user = User.objects.select_for_update().filter(pk=user.pk, is_active=True).first()
+        if target_user is None:
+            raise BadRequestError('Account unavailable.')
+        if not has_usable_password(target_user) or not safe_compare_digest(target_user.password, expected_pw_hash):
+            raise BadRequestError(
+                'The original password is incorrect.',
+                details={'old_password': ['The original password is incorrect.']},
+            )
+        target_user.password = new_pw_hash
+        target_user.save(update_fields=['password'])
+        return revoke_all_and_reissue_tokens(target_user)
+
+
+def set_initial_password(user: User, new_password: str, reauth_marker) -> tuple[User, RefreshToken]:
+    """
+    Set an initial password for a passwordless (Google-only) user after fresh Google Re-Auth.
+    Validates Re-Auth binding first, then password policy & PBKDF2 hashing outside the write lock
+    (leaving the Re-Auth marker intact on policy errors), then re-checks all invariants under an
+    atomic lock before mutating password and revoking/reissuing tokens.
+    """
+    if not isinstance(reauth_marker, dict):
+        raise BadRequestError(
+            'Google verification is required before setting a password.',
+            ErrorCode.REAUTH_REQUIRED,
+        )
+
+    marker_user_id = reauth_marker.get('user_id')
+    sub = reauth_marker.get('sub')
+    purpose = reauth_marker.get('purpose')
+    verified_at = reauth_marker.get('verified_at')
+
+    if (
+        not isinstance(marker_user_id, int)
+        or isinstance(marker_user_id, bool)
+        or marker_user_id != user.id
+        or purpose != 'set_password'
+        or not isinstance(sub, str)
+        or not sub
+        or not isinstance(verified_at, (int, float))
+        or isinstance(verified_at, bool)
+        or not 0 <= time.time() - verified_at <= REAUTH_VERIFIED_TTL_SECONDS
+    ):
+        raise BadRequestError(
+            'Google verification has expired. Please verify with Google again.',
+            ErrorCode.REAUTH_REQUIRED,
+        )
+
+    if has_usable_password(user):
+        raise BadRequestError('Your account already has a password. Use Change Password instead.')
+
+    if not SocialAccount.objects.filter(user=user, provider='google', uid=sub).exists():
+        raise BadRequestError(
+            'Google verification is no longer valid. Please verify with Google again.',
+            ErrorCode.REAUTH_REQUIRED,
+        )
+
+    # Validate password policy and pre-hash outside transaction.atomic(); caller keeps marker intact if this raises.
+    validate_new_password(new_password, user=user, field='new_password')
+    new_pw_hash = make_password(new_password)
+
+    with transaction.atomic():
+        target_user = User.objects.select_for_update().filter(pk=user.pk, is_active=True).first()
+        if target_user is None:
+            raise BadRequestError('Account unavailable.')
+        if has_usable_password(target_user):
+            raise BadRequestError('Your account already has a password. Use Change Password instead.')
+        if not 0 <= time.time() - verified_at <= REAUTH_VERIFIED_TTL_SECONDS:
+            raise BadRequestError(
+                'Google verification has expired. Please verify with Google again.',
+                ErrorCode.REAUTH_REQUIRED,
+            )
+        if not SocialAccount.objects.filter(user=target_user, provider='google', uid=sub).exists():
+            raise BadRequestError(
+                'Google verification is no longer valid. Please verify with Google again.',
+                ErrorCode.REAUTH_REQUIRED,
+            )
+
+        target_user.password = new_pw_hash
+        target_user.save(update_fields=['password'])
+        new_refresh = revoke_all_and_reissue_tokens(target_user)
+        return target_user, new_refresh
 
 
 def get_delete_account_summary(user: User) -> tuple[int, int]:
@@ -123,7 +219,7 @@ def delete_account(user: User, *, password: str = '', username_confirmation: str
         raise BadRequestError("Admin accounts can't be deleted here.")
 
     if user.has_usable_password():
-        if not user.check_password(password or ''):
+        if not check_password_bounded(user, password or ''):
             raise BadRequestError('Incorrect password.')
     else:
         if not SocialAccount.objects.filter(user=user, provider='google').exists():
