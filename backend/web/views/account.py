@@ -81,7 +81,7 @@ class LogoutView(APIView):
 
     def post(self, request):
         account_service.revoke_refresh_token(request.user, request.COOKIES.get('refresh_token'))
-        clear_auth_flow_session_markers(request._request.session)
+        clear_auth_flow_session_markers(getattr(request._request, 'session', None))
         response = Response({'msg': 'Logout success.'})
         response.delete_cookie('refresh_token')
         return response
@@ -115,7 +115,7 @@ class GetUserInfoView(APIView):
     def get(self, request):
         data = build_user_auth_payload(request.user)
         data['reauth_set_password_valid'] = has_valid_reauth_set_password(
-            request._request.session,
+            getattr(request._request, 'session', None),
             request.user,
         )
         return Response({
@@ -137,7 +137,7 @@ class ChangePasswordView(APIView):
             data['old_password'],
             data['new_password'],
         )
-        clear_auth_flow_session_markers(request._request.session)
+        clear_auth_flow_session_markers(getattr(request._request, 'session', None))
         response = Response({
             'msg': 'Password changed successfully!',
             'data': {
@@ -156,12 +156,13 @@ class SetPasswordView(APIView):
 
     def post(self, request):
         data = parse_input(SetPasswordInput, request.data)
+        session = getattr(request._request, 'session', None)
         target_user, new_refresh = account_service.set_initial_password(
             request.user,
             data['new_password'],
-            request._request.session.get(REAUTH_VERIFIED_MARKER),
+            session.get(REAUTH_VERIFIED_MARKER) if session is not None else None,
         )
-        clear_auth_flow_session_markers(request._request.session)
+        clear_auth_flow_session_markers(session)
         payload = build_user_auth_payload(target_user, access_token=new_refresh.access_token)
         payload['reauth_set_password_valid'] = False
         response = Response({
@@ -194,7 +195,7 @@ class DeleteAccountView(APIView):
             password=data.get('password') or '',
             username_confirmation=data.get('username_confirmation') or '',
         )
-        clear_auth_flow_session_markers(request._request.session)
+        clear_auth_flow_session_markers(getattr(request._request, 'session', None))
         response = Response({'msg': 'Your account has been deleted.'})
         response.delete_cookie('refresh_token')
         return response

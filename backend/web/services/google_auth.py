@@ -29,6 +29,8 @@ MAX_TRACKED_INTENTS = 10
 
 def clear_auth_flow_session_markers(session):
     """Remove any pending connect/reauth/OAuth flow markers from Django session."""
+    if session is None:
+        return
     for key in (
         CONNECT_INTENT_MARKER,
         REAUTH_INTENT_MARKER,
@@ -74,7 +76,7 @@ def intent_error_redirect(intent, code='error'):
 
 def has_valid_reauth_set_password(session, user) -> bool:
     """Return True when `session` holds a fresh, user-bound Google Re-Auth marker for `set_password`."""
-    if user is None or not getattr(user, 'is_authenticated', False) or not getattr(user, 'is_active', False):
+    if session is None or user is None or not getattr(user, 'is_authenticated', False) or not getattr(user, 'is_active', False):
         return False
     if has_usable_password(user):
         return False

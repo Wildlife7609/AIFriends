@@ -146,7 +146,7 @@ class GoogleDisconnectView(APIView):
             SocialAccount.objects.filter(user=target_user, provider='google').delete()
             new_refresh = revoke_all_and_reissue_tokens(target_user)
 
-        clear_auth_flow_session_markers(request._request.session)
+        clear_auth_flow_session_markers(getattr(request._request, 'session', None))
         response = Response({
             'msg': 'Google account disconnected.',
             'data': {
